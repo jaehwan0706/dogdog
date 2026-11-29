@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 소셜 가입 시 닉네임 자동 생성. 원하는 닉네임이 비었거나 이미 있으면 "{접두어}_{6자리 숫자}" 로 만든다.
+ * 가입 시 닉네임 자동 생성. 원하는 닉네임이 비었거나 이미 있으면 "{접두어}_{6자리 숫자}" 로 만든다.
  */
 @Component
 @RequiredArgsConstructor

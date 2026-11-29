@@ -1,9 +1,9 @@
-import type { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
 import type { AirGrade, PrecipitationType, RecommendationLevel, SkyCondition } from '../types/recommendation';
 import { colors } from '../theme';
 import { toDateKey } from './walkStats';
 
-type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+type IconName = keyof typeof Ionicons.glyphMap;
 
 // "2026-11-17T19:00:00" (한국 시각) → 시
 const slotHour = (time: string) => Number(time.slice(11, 13));
@@ -24,31 +24,31 @@ export function slotLabel(time: string, isFirst = false) {
 
 export function conditionIcon(sky: SkyCondition | null, precipitation: PrecipitationType | null, time?: string): IconName {
   switch (precipitation) {
-    case 'RAIN': return 'weather-rainy';
-    case 'RAIN_SNOW': return 'weather-snowy-rainy';
-    case 'SNOW': return 'weather-snowy';
-    case 'SHOWER': return 'weather-pouring';
+    case 'RAIN': return 'rainy-outline';
+    case 'RAIN_SNOW': return 'rainy-outline';
+    case 'SNOW': return 'snow-outline';
+    case 'SHOWER': return 'umbrella-outline';
     default: break;
   }
   const hour = time ? slotHour(time) : new Date().getHours();
   const night = hour < 6 || hour >= 19;
   switch (sky) {
-    case 'CLEAR': return night ? 'weather-night' : 'white-balance-sunny';
-    case 'CLOUDY': return night ? 'weather-night-partly-cloudy' : 'weather-partly-cloudy';
-    case 'OVERCAST': return 'weather-cloudy';
-    default: return 'thermometer';
+    case 'CLEAR': return night ? 'moon-outline' : 'sunny-outline';
+    case 'CLOUDY': return night ? 'cloudy-night-outline' : 'partly-sunny-outline';
+    case 'OVERCAST': return 'cloudy-outline';
+    default: return 'thermometer-outline';
   }
 }
 
 export const AIR_GRADE_COLOR: Record<AirGrade, string> = {
-  GOOD: '#3D7DD8',
+  GOOD: colors.info,
   MODERATE: colors.success,
   BAD: colors.orange,
   VERY_BAD: colors.danger,
 };
 
 export const LEVEL_COLOR: Record<RecommendationLevel, string> = {
-  GOOD: colors.forest,
+  GOOD: colors.success,
   FAIR: colors.orange,
   POOR: colors.inkFaint,
 };

@@ -19,7 +19,7 @@ export function AdminHomeScreen({ navigation }: ProfileScreenProps<'AdminHome'>)
         <Pressable key={menu.screen} accessibilityRole="button" onPress={() => navigation.navigate(menu.screen)}>
           <AppCard>
             <View style={styles.row}>
-              <View style={styles.icon}><MaterialCommunityIcons name={menu.icon} size={22} color={colors.forest} /></View>
+              <View style={styles.icon}><MaterialCommunityIcons name={menu.icon} size={22} color={colors.inkSoft} /></View>
               <View style={styles.flex}>
                 <Text style={styles.title}>{menu.title}</Text>
                 <Text style={styles.body}>{menu.body}</Text>
@@ -35,7 +35,7 @@ export function AdminHomeScreen({ navigation }: ProfileScreenProps<'AdminHome'>)
 
 const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  icon: { alignItems: 'center', backgroundColor: colors.forestSoft, borderRadius: radius.md, height: 44, justifyContent: 'center', width: 44 },
+  icon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 44, justifyContent: 'center', width: 44 },
   flex: { flex: 1 },
   title: { color: colors.ink, ...typography.heading },
   body: { color: colors.inkSoft, marginTop: 2, ...typography.caption },

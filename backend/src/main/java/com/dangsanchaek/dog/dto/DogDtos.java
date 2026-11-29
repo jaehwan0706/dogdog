@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,6 +23,7 @@ public final class DogDtos {
             @Size(max = 20, message = "이름은 20자 이하여야 합니다.") String name,
             @Size(max = 50) String breed,
             DogGender gender,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             @PastOrPresent(message = "생일은 오늘 이전이어야 합니다.") LocalDate birthDate,
             @DecimalMin(value = "0.1") @DecimalMax(value = "150.0") BigDecimal weightKg,
             Boolean neutered,
@@ -34,6 +36,7 @@ public final class DogDtos {
             @Size(min = 1, max = 20, message = "이름은 1~20자여야 합니다.") String name,
             @Size(max = 50) String breed,
             DogGender gender,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             @PastOrPresent(message = "생일은 오늘 이전이어야 합니다.") LocalDate birthDate,
             @DecimalMin(value = "0.1") @DecimalMax(value = "150.0") BigDecimal weightKg,
             Boolean neutered,
@@ -54,10 +57,10 @@ public final class DogDtos {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        public static DogResponse from(Dog dog) {
+        public static DogResponse from(Dog dog, String profileImageUrl) {
             return new DogResponse(dog.getId(), dog.getOwner().getId(), dog.getName(), dog.getBreed(),
                     dog.getGender(), dog.getBirthDate(), dog.getWeightKg(), dog.getNeutered(),
-                    dog.getProfileImageUrl(), dog.getCreatedAt(), dog.getUpdatedAt());
+                    profileImageUrl, dog.getCreatedAt(), dog.getUpdatedAt());
         }
     }
 }

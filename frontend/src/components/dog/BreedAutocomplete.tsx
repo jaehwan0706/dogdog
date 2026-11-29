@@ -48,7 +48,7 @@ export function BreedAutocomplete({ value, onChange }: { value: string; onChange
               onPress={() => select(breed)}
               style={({ pressed }) => [styles.suggestion, index < suggestions.length - 1 && styles.suggestionDivider, pressed && styles.suggestionPressed]}
             >
-              <MaterialCommunityIcons name="dog-side" size={19} color={colors.forest} />
+              <MaterialCommunityIcons name="dog-side" size={19} color={colors.inkSoft} />
               <Text style={styles.suggestionText}>{breed}</Text>
               <MaterialCommunityIcons name="chevron-right" size={19} color={colors.inkFaint} />
             </Pressable>
@@ -66,12 +66,12 @@ export function BreedAutocomplete({ value, onChange }: { value: string; onChange
 
 const styles = StyleSheet.create({
   inputFrame: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 50, paddingHorizontal: spacing.md },
-  inputFrameActive: { borderColor: colors.forest },
+  inputFrameActive: { borderColor: colors.inkSoft },
   input: { color: colors.ink, flex: 1, minHeight: 48, ...typography.body },
   suggestionBox: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, marginTop: spacing.xs, overflow: 'hidden' },
   suggestion: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 46, paddingHorizontal: spacing.md },
   suggestionDivider: { borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth },
-  suggestionPressed: { backgroundColor: colors.forestSoft },
+  suggestionPressed: { backgroundColor: colors.ivorySoft },
   suggestionText: { color: colors.ink, flex: 1, ...typography.body },
   emptySuggestion: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
   emptyText: { color: colors.inkSoft, flex: 1, ...typography.caption },

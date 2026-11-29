@@ -29,6 +29,11 @@ export const dogStore = {
     const dogs = state.dogs ?? [];
     setState({ ...state, dogs: dogs.some((item) => item.id === dog.id) ? dogs.map((item) => (item.id === dog.id ? dog : item)) : [...dogs, dog] });
   },
+  async refreshPhoto(dogId: number, expiredUrl: string) {
+    const { profileImageUrl } = await dogService.getDog(dogId);
+    const dog = state.dogs?.find((item) => item.id === dogId);
+    if (dog?.profileImageUrl === expiredUrl) dogStore.upsert({ ...dog, profileImageUrl });
+  },
   remove(dogId: number) {
     setState({ ...state, dogs: (state.dogs ?? []).filter((item) => item.id !== dogId) });
   },

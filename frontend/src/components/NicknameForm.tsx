@@ -8,10 +8,11 @@ const MIN_LENGTH = 2;
 const MAX_LENGTH = 20;
 
 // 닉네임 입력 → 길이 확인 → 중복 확인 → 저장. 가입 직후 화면과 마이페이지 변경 화면이 같이 쓴다
-export function NicknameForm({ initialNickname, submitLabel, onSaved }: {
+export function NicknameForm({ initialNickname, submitLabel, onSaved, saveUnchanged = false }: {
   initialNickname: string;
   submitLabel: string;
-  onSaved: () => void;
+  onSaved?: () => void;
+  saveUnchanged?: boolean;
 }) {
   const [nickname, setNickname] = useState(initialNickname);
   const [saving, setSaving] = useState(false);
@@ -29,15 +30,14 @@ export function NicknameForm({ initialNickname, submitLabel, onSaved }: {
     setSaving(true);
     setError(null);
     try {
-      // 그대로 쓰는 경우는 확인·저장 없이 넘어간다
-      if (!unchanged) {
-        if (!(await userService.isNicknameAvailable(trimmed))) {
-          setError('이미 쓰고 있는 닉네임이에요. 다른 닉네임을 입력해 주세요.');
-          return;
-        }
+      if (!unchanged && !(await userService.isNicknameAvailable(trimmed))) {
+        setError('이미 쓰고 있는 닉네임이에요. 다른 닉네임을 입력해 주세요.');
+        return;
+      }
+      if (!unchanged || saveUnchanged) {
         await userService.updateNickname(trimmed);
       }
-      onSaved();
+      onSaved?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : '닉네임을 저장하지 못했어요.');
     } finally {

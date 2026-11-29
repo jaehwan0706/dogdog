@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { courseService } from '../../api/course/courseService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
@@ -61,7 +61,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
             <Text style={styles.body}>{recommendation.error}</Text>
             <AppButton label="다시 시도" variant="ghost" onPress={recommendation.reload} />
           </>
-        ) : <ActivityIndicator color={colors.forest} />}
+        ) : <ActivityIndicator color={colors.inkSoft} />}
       </View>
     );
   } else {
@@ -132,7 +132,7 @@ function CourseCard({ course, rank, selected, onPress }: { course: Course; rank:
       </View>
       {course.reasons.map((reason) => (
         <View key={reason} style={styles.reasonRow}>
-          <MaterialCommunityIcons name="paw" size={12} color={colors.orange} />
+          <Ionicons name="checkmark-outline" size={12} color={colors.orange} />
           <Text style={styles.reason}>{reason}</Text>
         </View>
       ))}
@@ -155,11 +155,11 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.section },
   body: { ...typography.body, color: colors.ink },
   actionSpacing: { marginTop: spacing.md },
-  target: { ...typography.label, color: colors.forest },
+  target: { ...typography.label, color: colors.inkSoft },
   mapCard: { borderRadius: radius.lg, height: 260, overflow: 'hidden' },
   map: { flex: 1 },
   card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.lg },
-  cardSelected: { borderColor: colors.forest, borderWidth: 2 },
+  cardSelected: { borderColor: colors.orange, borderWidth: 2 },
   cardHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
   badge: { alignItems: 'center', backgroundColor: colors.white, borderRadius: 99, borderWidth: 3, height: 40, justifyContent: 'center', width: 40 },
   badgeEmoji: { fontSize: 18 },
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   title: { ...typography.heading, color: colors.ink },
   caption: { ...typography.caption, color: colors.inkSoft },
   meta: { alignItems: 'flex-end' },
-  metaValue: { ...typography.heading, color: colors.forest },
+  metaValue: { ...typography.heading, color: colors.inkSoft },
   reasonRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   reason: { ...typography.body, color: colors.ink, flex: 1 },
   nearby: { backgroundColor: colors.ivory, borderRadius: radius.md, gap: 2, marginTop: spacing.xs, padding: spacing.sm },

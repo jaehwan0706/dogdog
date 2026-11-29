@@ -31,7 +31,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
             <Text style={styles.body}>{detail.error}</Text>
             <AppButton label="다시 시도" variant="ghost" onPress={detail.reload} />
           </>
-        ) : <ActivityIndicator color={colors.forest} />}
+        ) : <ActivityIndicator color={colors.inkSoft} />}
       </View>
     );
   }
@@ -115,8 +115,8 @@ const styles = StyleSheet.create({
   row: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm },
   rowText: { flex: 1 },
   body: { color: colors.ink, ...typography.body },
-  link: { color: colors.forest, textDecorationLine: 'underline' },
+  link: { color: colors.inkSoft, textDecorationLine: 'underline' },
   petBox: { backgroundColor: colors.ivory, borderRadius: radius.md, gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md },
-  petTitle: { color: colors.forest, ...typography.label },
+  petTitle: { color: colors.inkSoft, ...typography.label },
   source: { color: colors.inkFaint, marginTop: spacing.xs, ...typography.caption },
 });

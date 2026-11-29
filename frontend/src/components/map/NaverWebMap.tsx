@@ -22,7 +22,7 @@ const BASE_URL = 'http://localhost';
 type WebViewHandle = { injectJavaScript: (script: string) => void };
 const WebView = RNWebView as ComponentType<ComponentProps<typeof RNWebView> & { ref?: Ref<WebViewHandle> }>;
 
-export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, photoPins, compactPhotoPins, onPhotoPinPress, route, showRouteEndpoints, routeSpeedSegments, fitRoute = false, guide, facilities, onFacilityPress, onCameraIdle, moveTo, style }: NaverWebMapProps) {
+export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, photoPins, compactPhotoPins, onPhotoPinPress, route, showRouteEndpoints, routeSpeedSegments, fitRoute = false, guide, facilities, onFacilityPress, onCameraIdle, moveTo, style, errorFallback }: NaverWebMapProps) {
   const webViewRef = useRef<WebViewHandle>(null);
   // 처음 한 번만 만들기 (다시 만들면 WebView 가 새로고침됨)
   const [html] = useState(() => buildNaverMapHtml(CLIENT_ID, initialCamera));
@@ -130,7 +130,7 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
   };
 
   if (error === 'missingClientId') {
-    return <MapErrorView style={style} message={ERROR_MESSAGES[error]} />;
+    return errorFallback ?? <MapErrorView style={style} message={ERROR_MESSAGES[error]} />;
   }
 
   return (
@@ -148,7 +148,7 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
         overScrollMode="never"
         setSupportMultipleWindows={false}
       />
-      {error && <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />}
+      {error && (errorFallback ?? <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />)}
     </View>
   );
 }

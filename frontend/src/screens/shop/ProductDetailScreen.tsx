@@ -77,7 +77,7 @@ export function ProductDetailScreen({ navigation, route }: ShopScreenProps<'Prod
 
 const styles = StyleSheet.create({
   info: { gap: spacing.xs },
-  category: { color: colors.forest, ...typography.label },
+  category: { color: colors.inkSoft, ...typography.label },
   name: { color: colors.ink, ...typography.title },
   price: { color: colors.ink, ...typography.heading, fontWeight: '800' },
   stock: { color: colors.success, ...typography.label },
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   quantityRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   quantityLabel: { color: colors.ink, ...typography.body, fontWeight: '600' },
   totalRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  total: { color: colors.forest, ...typography.heading, fontWeight: '800' },
+  total: { color: colors.inkSoft, ...typography.heading, fontWeight: '800' },
   actions: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1 },
 });

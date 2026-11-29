@@ -110,7 +110,7 @@ export function CheckoutScreen({ navigation, route }: ShopScreenProps<'Checkout'
       </AppCard>
 
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed((v) => !v)} style={styles.agree}>
-        <MaterialCommunityIcons name={agreed ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={agreed ? colors.forest : colors.inkFaint} />
+        <MaterialCommunityIcons name={agreed ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={agreed ? colors.inkSoft : colors.inkFaint} />
         <Text style={styles.agreeText}>주문 내용을 확인했으며 결제에 동의합니다.</Text>
       </Pressable>
 

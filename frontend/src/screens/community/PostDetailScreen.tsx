@@ -132,7 +132,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
         <>
           {data.hidden ? (
             <View style={styles.hiddenBanner}>
-              <MaterialCommunityIcons name="eye-off-outline" size={18} color={colors.coral} />
+              <MaterialCommunityIcons name="eye-off-outline" size={18} color={colors.danger} />
               <Text style={styles.hiddenText}>운영 정책에 따라 숨겨진 글이에요. 다른 사용자에게는 보이지 않아요.</Text>
             </View>
           ) : null}
@@ -144,7 +144,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>
-                <MaterialCommunityIcons name={data.likedByMe ? 'heart' : 'heart-outline'} size={20} color={data.likedByMe ? colors.coral : colors.inkSoft} />
+                <MaterialCommunityIcons name={data.likedByMe ? 'heart' : 'heart-outline'} size={20} color={data.likedByMe ? colors.orange : colors.inkSoft} />
                 <Text style={styles.actionText}>{data.likeCount}</Text>
               </Pressable>
               <View style={styles.action}>
@@ -203,8 +203,8 @@ function CommentItem({ comment, myId, onDelete, onReport, reply = false }: { com
 
 const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", gap: spacing.lg },
-  hiddenBanner: { alignItems: "center", backgroundColor: "#FBE3DA", borderRadius: radius.md, flexDirection: "row", gap: spacing.sm, padding: spacing.md },
-  hiddenText: { color: colors.coral, flex: 1, ...typography.label },
+  hiddenBanner: { alignItems: "center", backgroundColor: colors.dangerSoft, borderRadius: radius.md, flexDirection: "row", gap: spacing.sm, padding: spacing.md },
+  hiddenText: { color: colors.danger, flex: 1, ...typography.label },
   title: { color: colors.ink, marginTop: spacing.lg, ...typography.title },
   body: { color: colors.ink, marginTop: spacing.sm, ...typography.body },
   image: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 200, marginTop: spacing.md, width: '100%' },
@@ -223,6 +223,6 @@ const styles = StyleSheet.create({
   commentDeleted: { color: colors.inkFaint },
   commentBox: { alignItems: 'flex-end', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },
   commentInput: { color: colors.ink, flex: 1, maxHeight: 120, minHeight: 40, paddingHorizontal: spacing.sm, ...typography.body },
-  send: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: radius.md, height: 40, justifyContent: 'center', width: 40 },
+  send: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.md, height: 40, justifyContent: 'center', width: 40 },
   sendDisabled: { opacity: 0.4 },
 });

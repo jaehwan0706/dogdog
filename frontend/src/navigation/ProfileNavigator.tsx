@@ -1,5 +1,8 @@
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { userService } from '../api/user/userService';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import { SettingsScreen } from '../screens/profile/SettingsScreen';
 import { DogEditScreen } from '../screens/profile/DogEditScreen';
 import { MyPostsScreen } from '../screens/profile/MyPostsScreen';
 import { BlockedUsersScreen } from '../screens/profile/BlockedUsersScreen';
@@ -11,9 +14,10 @@ import { AdminProductsScreen } from '../screens/admin/AdminProductsScreen';
 import { AdminProductEditScreen } from '../screens/admin/AdminProductEditScreen';
 import { AdminOrdersScreen } from '../screens/admin/AdminOrdersScreen';
 
-// 프로필 탭 내부 이동: 마이페이지 → 반려견 추가/수정, 내가 쓴 글, 차단 목록, (ADMIN) 관리자 메뉴
+// 설정 탭 내부 이동: 프로필, 반려견 관리, 활동과 계정 설정
 export type ProfileStackParamList = {
-  ProfileHome: undefined;
+  SettingsHome: undefined;
+  ProfileHome: { section: 'account' | 'dogs' } | undefined;
   DogEdit: { dogId?: number }; // 없으면 새로 추가
   MyPosts: undefined;
   BlockedUsers: undefined;
@@ -31,9 +35,16 @@ export type ProfileScreenProps<Name extends keyof ProfileStackParamList> = Nativ
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
 export function ProfileNavigator() {
+  const me = useAsyncData(userService.getMe, []);
+
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="ProfileHome" component={ProfileScreen} />
+      <Stack.Screen name="SettingsHome">
+        {(props) => <SettingsScreen {...props} showAdmin={me.data?.role === 'ADMIN'} />}
+      </Stack.Screen>
+      <Stack.Screen name="ProfileHome">
+        {(props) => <ProfileScreen {...props} me={me} />}
+      </Stack.Screen>
       <Stack.Screen name="DogEdit" component={DogEditScreen} />
       <Stack.Screen name="MyPosts" component={MyPostsScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />

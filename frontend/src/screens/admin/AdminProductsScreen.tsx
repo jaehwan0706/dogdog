@@ -63,6 +63,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   name: { color: colors.ink, ...typography.body, fontWeight: '700' },
   meta: { color: colors.inkFaint, marginTop: 2, ...typography.caption },
-  badge: { backgroundColor: colors.forestSoft, borderRadius: radius.pill, color: colors.forest, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
+  badge: { backgroundColor: colors.ivorySoft, borderRadius: radius.pill, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
   badgeHidden: { backgroundColor: colors.ivorySoft, color: colors.inkFaint },
 });

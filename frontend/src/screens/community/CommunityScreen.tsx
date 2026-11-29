@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -31,10 +31,20 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const items = posts.data?.content ?? [];
 
   return (
-    <Screen title="동네 댕친구" subtitle="우리 동네 보호자들과 산책 이야기를 나눠보세요.">
+    <Screen
+      title="동네 댕친구"
+      compact
+      headerRight={(
+        <Pressable accessibilityLabel="글쓰기" accessibilityRole="button" onPress={() => navigation.navigate('PostWrite')} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
+          <Ionicons name="create-outline" size={17} color={colors.white} />
+          <Text style={styles.writeText}>글쓰기</Text>
+        </Pressable>
+      )}
+    >
       <View style={styles.search}>
-        <MaterialCommunityIcons name="magnify" size={19} color={colors.inkSoft} />
+        <Ionicons name="search-outline" size={19} color={colors.inkSoft} />
         <TextInput
+          accessibilityLabel="게시글 검색"
           onChangeText={setKeywordInput}
           onSubmitEditing={() => setKeyword(keywordInput.trim())}
           placeholder="게시글을 검색해보세요"
@@ -51,25 +61,41 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           </Pressable>
         ))}
       </View>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PostWrite')} style={styles.write}>
-        <MaterialCommunityIcons name="pencil-plus-outline" size={20} color={colors.white} />
-        <Text style={styles.writeText}>글쓰기</Text>
-      </Pressable>
       {items.length > 0 && !posts.error
-        ? items.map((post) => <PostCard key={post.id} post={post} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)
-        : <LoadState loading={posts.loading} error={posts.error} empty emptyText={keyword ? '검색 결과가 없어요.' : '아직 게시글이 없어요. 첫 글을 남겨보세요!'} onRetry={posts.reload} />}
+        ? (
+          <View style={styles.feed}>
+            {items.map((post) => <PostCard key={post.id} post={post} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
+          </View>
+        )
+        : posts.loading || posts.error
+          ? <LoadState loading={posts.loading} error={posts.error} onRetry={posts.reload} />
+          : (
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name={keyword ? 'search-outline' : 'chatbubbles-outline'} size={24} color={colors.inkSoft} />
+              </View>
+              <Text style={styles.emptyTitle}>{keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'}</Text>
+              <Text style={styles.emptyText}>{keyword ? '다른 검색어로 찾아보세요.' : '동네 보호자에게 첫 이야기를 들려주세요.'}</Text>
+            </View>
+          )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
-  searchInput: { color: colors.ink, flex: 1, minHeight: 45, ...typography.body },
+  searchInput: { ...typography.body, color: colors.ink, flex: 1, minHeight: 44, paddingVertical: spacing.sm },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  filter: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  filterActive: { backgroundColor: colors.forest, borderColor: colors.forest },
-  filterText: { color: colors.inkSoft, ...typography.label },
-  filterTextActive: { color: colors.white },
-  write: { alignItems: 'center', alignSelf: 'flex-end', backgroundColor: colors.forest, borderRadius: 99, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  writeText: { color: colors.white, ...typography.label },
+  filter: { alignItems: 'center', borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  filterActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  filterText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
+  filterTextActive: { color: colors.orange },
+  feed: { gap: spacing.sm },
+  write: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  writeText: { ...typography.label, color: colors.white, fontSize: 13, lineHeight: 18 },
+  pressed: { opacity: 0.75 },
+  empty: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.section },
+  emptyIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 50, justifyContent: 'center', width: 50 },
+  emptyTitle: { ...typography.heading, color: colors.ink, textAlign: 'center' },
+  emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
 });
