@@ -48,7 +48,7 @@ export function OrderDetailScreen({ navigation, route }: ShopScreenProps<'OrderD
         <>
           {justPaid && order.status === 'PAID' ? (
             <View style={styles.done}>
-              <MaterialCommunityIcons name="check-circle" size={52} color={colors.forest} />
+              <MaterialCommunityIcons name="check-circle" size={52} color={colors.success} />
               <Text style={styles.doneTitle}>결제가 완료됐어요</Text>
               <Text style={styles.doneBody}>{withJosa(dogName, '과', '와')}의 산책이 더 즐거워질 거예요 🐾</Text>
             </View>

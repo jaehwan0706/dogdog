@@ -1,5 +1,8 @@
 import { apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
+import { dogService } from '../dog/dogService';
+import { photoPinService } from '../map/photoPinService';
+import { walkService } from '../walk/walkService';
 import { authStore } from '../../store/authStore';
 import type { User } from '../../types/auth';
 
@@ -15,14 +18,30 @@ export const userService = {
   async updateNickname(nickname: string): Promise<User> {
     const current = authStore.getSession()!.user;
     const user = isMockAuth
-      ? { ...current, nickname }
+      ? { ...current, nickname, nicknameSetupRequired: false }
       : await apiRequest<User>('/users/me', { method: 'PATCH', body: { nickname } });
     authStore.updateUser(user);
     return user;
   },
   // 회원 탈퇴: 서버에서 계정을 지운 뒤 세션도 비워 로그인 화면으로 돌아간다
   async withdraw() {
-    if (!isMockAuth) await apiRequest<void>('/users/me', { method: 'DELETE' });
+    if (isMockAuth) {
+      const [dogs, walks, activeWalk, pins] = await Promise.all([
+        dogService.getMyDogs(),
+        walkService.getMyWalks(),
+        walkService.getCurrent(),
+        photoPinService.getMyPins(),
+      ]);
+      const walkIds = walks.map(({ id }) => id);
+      if (activeWalk) walkIds.push(activeWalk.id);
+      await Promise.all([
+        ...dogs.map(({ id }) => dogService.deleteDog(id)),
+        ...walkIds.map((id) => walkService.remove(id)),
+        ...pins.map(({ id }) => photoPinService.deletePin(id)),
+      ]);
+    } else {
+      await apiRequest<void>('/users/me', { method: 'DELETE' });
+    }
     authStore.clear();
   },
 };

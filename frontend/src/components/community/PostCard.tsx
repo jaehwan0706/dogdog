@@ -1,6 +1,5 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppCard } from '../AppCard';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PostCategory, PostSummary, RecruitInfo } from '../../types/community';
 import { formatMeetAt, timeAgo } from '../../utils/format';
@@ -9,19 +8,22 @@ export const categoryLabel: Record<PostCategory, string> = { FREE: '자유', WAL
 
 export function PostCard({ post, onPress }: { post: PostSummary; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      <AppCard>
-        <AuthorRow nickname={post.author.nickname} meta={`${timeAgo(post.createdAt)} · ${categoryLabel[post.category]}`} />
-        {post.hidden ? <Text style={styles.hidden}>운영 정책에 따라 숨겨진 글</Text> : null}
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+      <View style={styles.copy}>
+        <Text style={styles.category}>{categoryLabel[post.category]}</Text>
         <Text style={styles.title}>{post.title}</Text>
-        <Text style={styles.body} numberOfLines={3}>{post.contentPreview}</Text>
-        {post.recruit ? <RecruitBadge recruit={post.recruit} /> : null}
-        {post.thumbnailUrl ? <Image source={{ uri: post.thumbnailUrl }} style={styles.image} resizeMode="cover" /> : null}
+        {post.hidden ? <Text style={styles.hidden}>운영 정책에 따라 숨겨진 글</Text> : null}
+      </View>
+      {post.recruit ? <RecruitBadge recruit={post.recruit} showRemaining /> : null}
+      <Text style={styles.body} numberOfLines={3}>{post.contentPreview}</Text>
+      {post.thumbnailUrl ? <Image source={{ uri: post.thumbnailUrl }} style={styles.image} resizeMode="cover" /> : null}
+      <View style={styles.footer}>
+        <Text style={styles.byline}>{post.author.nickname} · {timeAgo(post.createdAt)}</Text>
         <View style={styles.reactions}>
           <Reaction icon={post.likedByMe ? 'heart' : 'heart-outline'} value={post.likeCount} active={post.likedByMe} />
-          <Reaction icon="comment-outline" value={post.commentCount} />
+          <Reaction icon="chatbubble-outline" value={post.commentCount} />
         </View>
-      </AppCard>
+      </View>
     </Pressable>
   );
 }
@@ -38,45 +40,60 @@ export function AuthorRow({ nickname, meta }: { nickname: string; meta: string }
   );
 }
 
-export function RecruitBadge({ recruit }: { recruit: RecruitInfo }) {
+export function RecruitBadge({ recruit, showRemaining = false }: { recruit: RecruitInfo; showRemaining?: boolean }) {
   const closed = recruit.status === 'CLOSED';
+  const countLabel = showRemaining
+    ? `${Math.max(0, recruit.maxParticipants - recruit.participantCount)}자리 남음`
+    : `${recruit.participantCount}/${recruit.maxParticipants}명`;
   return (
-    <View style={styles.recruit}>
-      <MaterialCommunityIcons name="calendar-clock" size={15} color={colors.forest} />
-      <Text style={styles.recruitText} numberOfLines={1}>
-        {formatMeetAt(recruit.meetAt)}{recruit.placeName ? ` · ${recruit.placeName}` : ''}
-      </Text>
+    <View style={[styles.recruit, showRemaining && styles.recruitInFeed]}>
+      <MaterialCommunityIcons name="calendar-clock" size={15} color={colors.inkSoft} />
+      <View style={styles.recruitDetails}>
+        <Text style={styles.recruitText} numberOfLines={showRemaining ? undefined : 1}>
+          {formatMeetAt(recruit.meetAt)}{!showRemaining && recruit.placeName ? ` · ${recruit.placeName}` : ''}
+        </Text>
+        {showRemaining && recruit.placeName ? <Text style={styles.recruitPlace} numberOfLines={2}>{recruit.placeName}</Text> : null}
+      </View>
       <Text style={[styles.recruitCount, closed && styles.recruitClosed]}>
-        {closed ? '모집 마감' : `${recruit.participantCount}/${recruit.maxParticipants}명`}
+        {closed ? '모집 마감' : countLabel}
       </Text>
     </View>
   );
 }
 
-export function Reaction({ icon, value, active = false }: { icon: 'heart' | 'heart-outline' | 'comment-outline'; value: number; active?: boolean }) {
+export function Reaction({ icon, value, active = false }: { icon: 'heart' | 'heart-outline' | 'chatbubble-outline'; value: number; active?: boolean }) {
   return (
     <View style={styles.reaction}>
-      <MaterialCommunityIcons name={icon} size={17} color={active ? colors.coral : colors.inkSoft} />
+      <Ionicons name={icon} size={16} color={active ? colors.orange : colors.inkSoft} />
       <Text style={styles.reactionText}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.sm, padding: spacing.md },
+  cardPressed: { backgroundColor: colors.ivorySoft },
+  copy: { gap: spacing.xs },
+  category: { ...typography.label, color: colors.inkSoft },
   flex: { flex: 1 },
   head: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
-  avatar: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 99, height: 34, justifyContent: 'center', width: 34 },
+  avatar: { alignItems: 'center', backgroundColor: colors.inkSoft, borderRadius: 99, height: 34, justifyContent: 'center', width: 34 },
   author: { color: colors.ink, ...typography.label },
   meta: { color: colors.inkFaint, marginTop: 2, ...typography.caption },
-  hidden: { color: colors.coral, marginTop: spacing.md, ...typography.label },
-  title: { color: colors.ink, marginTop: spacing.lg, ...typography.heading },
-  body: { color: colors.inkSoft, marginTop: spacing.xs, ...typography.body },
-  image: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 170, marginTop: spacing.lg, width: '100%' },
-  recruit: { alignItems: 'center', backgroundColor: colors.forestSoft, borderRadius: radius.md, flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md, padding: spacing.sm },
-  recruitText: { color: colors.forest, flex: 1, ...typography.label },
-  recruitCount: { color: colors.forest, ...typography.label, fontWeight: '800' },
+  hidden: { ...typography.label, color: colors.danger },
+  title: { ...typography.heading, color: colors.ink },
+  body: { ...typography.body, color: colors.inkSoft },
+  image: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 170, width: '100%' },
+  recruit: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md, padding: spacing.sm },
+  recruitInFeed: { gap: spacing.sm, marginTop: 0, paddingVertical: 6 },
+  recruitDetails: { flex: 1, gap: 2 },
+  recruitText: { ...typography.label, color: colors.ink },
+  recruitPlace: { ...typography.label, color: colors.inkSoft, fontWeight: '400' },
+  recruitCount: { color: colors.inkSoft, ...typography.label, fontWeight: '800' },
   recruitClosed: { color: colors.inkFaint },
-  reactions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
+  footer: { alignItems: 'center', borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between', paddingTop: spacing.sm },
+  byline: { ...typography.label, color: colors.inkSoft, flexShrink: 1, fontWeight: '400' },
+  reactions: { flexDirection: 'row', gap: spacing.md },
   reaction: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   reactionText: { color: colors.inkSoft, ...typography.caption },
 });

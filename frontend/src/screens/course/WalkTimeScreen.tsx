@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppButton } from '../../components/AppButton';
@@ -34,7 +34,7 @@ export function WalkTimeScreen({ navigation }: RootScreenProps<'WalkTime'>) {
             <Text style={styles.body}>{recommendation.error}</Text>
             <AppButton label="다시 시도" variant="ghost" onPress={recommendation.reload} />
           </>
-        ) : <ActivityIndicator color={colors.forest} />}
+        ) : <ActivityIndicator color={colors.inkSoft} />}
       </View>
     );
   } else {
@@ -57,7 +57,7 @@ function RecommendationBody({ data }: { data: WalkTimeRecommendation }) {
       <AppCard>
         <View style={styles.currentRow}>
           <View style={styles.currentIcon}>
-            <MaterialCommunityIcons name={conditionIcon(current.sky, current.precipitation)} size={26} color={colors.orange} />
+            <Ionicons name={conditionIcon(current.sky, current.precipitation)} size={26} color={colors.inkSoft} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.headline}>{current.headline}</Text>
@@ -109,14 +109,14 @@ function BestSlotCard({ slot, rank, isNow }: { slot: WalkTimeSlot; rank: number;
           <Text style={styles.bestTitle}>{slotLabel(slot.time, isNow)}</Text>
         </View>
         <View style={styles.bestMeta}>
-          <MaterialCommunityIcons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={20} color={colors.inkSoft} />
+          <Ionicons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={20} color={colors.inkSoft} />
           <Text style={styles.body}>{formatTemperature(slot.temperature)}</Text>
           <ScoreBadge score={slot.score} level={slot.level} />
         </View>
       </View>
       {slot.reasons.map((reason) => (
         <View key={reason} style={styles.reasonRow}>
-          <MaterialCommunityIcons name="paw" size={12} color={colors.orange} />
+          <Ionicons name="checkmark-outline" size={12} color={colors.orange} />
           <Text style={styles.reason}>{reason}</Text>
         </View>
       ))}
@@ -134,7 +134,7 @@ function HourRow({ slot, isNow }: { slot: WalkTimeSlot; isNow: boolean }) {
   return (
     <View style={styles.hourRow}>
       <Text style={[styles.hourLabel, isNow && styles.hourLabelNow]}>{slotLabel(slot.time, isNow)}</Text>
-      <MaterialCommunityIcons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={18} color={colors.inkSoft} />
+      <Ionicons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={18} color={colors.inkSoft} />
       <Text style={styles.hourTemp}>{formatTemperature(slot.temperature)}</Text>
       <Text style={styles.hourPop}>{slot.precipitationProbability === null ? '' : `☂ ${slot.precipitationProbability}%`}</Text>
       <View style={[styles.airDot, { backgroundColor: slot.airGrade ? AIR_GRADE_COLOR[slot.airGrade] : colors.line }]} />
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption, color: colors.inkSoft, marginTop: 2 },
   actionSpacing: { marginTop: spacing.md },
   currentRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  currentIcon: { alignItems: 'center', backgroundColor: colors.orangeSoft, borderRadius: radius.md, height: 48, justifyContent: 'center', width: 48 },
+  currentIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 48, justifyContent: 'center', width: 48 },
   headline: { ...typography.heading, color: colors.ink },
   airRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   airChip: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
@@ -176,12 +176,12 @@ const styles = StyleSheet.create({
   reasonRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   reason: { ...typography.body, color: colors.ink, flex: 1 },
   suggestRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md },
-  suggest: { ...typography.label, color: colors.forest },
+  suggest: { ...typography.label, color: colors.inkSoft },
   courseLink: { ...typography.label, color: colors.orange },
   habit: { ...typography.caption, color: colors.inkSoft, marginTop: -spacing.xs },
   hourRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingVertical: 7 },
   hourLabel: { ...typography.label, color: colors.inkSoft, width: 84 },
-  hourLabelNow: { color: colors.forest },
+  hourLabelNow: { color: colors.inkSoft },
   hourTemp: { ...typography.label, color: colors.ink, width: 38 },
   hourPop: { ...typography.caption, color: colors.inkFaint, width: 40 },
   airDot: { borderRadius: 99, height: 8, width: 8 },

@@ -60,6 +60,9 @@ public class Dog extends BaseTimeEntity {
     @Column(name = "profile_image_url", length = 500)
     private String profileImageUrl;
 
+    @Column(name = "profile_image_key", length = 500)
+    private String profileImageKey;
+
     @Builder
     private Dog(User owner, String name, String breed, DogGender gender, LocalDate birthDate, BigDecimal weightKg,
                 Boolean neutered, String profileImageUrl) {
@@ -89,5 +92,8 @@ public class Dog extends BaseTimeEntity {
 
     public void changeNeutered(Boolean neutered) { this.neutered = neutered; }
 
-    public void changeProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
+    public void changeProfileImage(String url, String key) {
+        this.profileImageUrl = url;
+        this.profileImageKey = key;
+    }
 }

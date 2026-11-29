@@ -30,20 +30,16 @@ export default function App() {
   return (
     <SafeAreaProvider>
       {restoring
-        ? <View style={styles.center}><ActivityIndicator color={colors.forest} /></View>
+        ? <View style={styles.center}><ActivityIndicator color={colors.inkSoft} /></View>
         : !session
           ? <LoginScreen />
-          // 카카오·구글로 처음 가입했으면 반려견 등록 전에 닉네임부터 정한다
-          : session.needsNickname
-            ? <NicknameSetupScreen />
-            : <SignedInApp key={session.user.id} />}
+          : <SignedInApp key={session.user.id} nicknameSetupRequired={session.user.nicknameSetupRequired === true} />}
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
 }
 
-// 로그인 후: 반려견 목록을 불러와 없으면 온보딩, 있으면 메인 탭
-function SignedInApp() {
+function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean }) {
   const { dogs, error } = useDogs();
 
   useEffect(() => {
@@ -54,11 +50,13 @@ function SignedInApp() {
   if (dogs === null) {
     return (
       <View style={styles.center}>
-        {error ? <AppButton label="다시 시도" variant="ghost" onPress={() => dogStore.load()} /> : <ActivityIndicator color={colors.forest} />}
+        {error ? <AppButton label="다시 시도" variant="ghost" onPress={() => dogStore.load()} /> : <ActivityIndicator color={colors.inkSoft} />}
       </View>
     );
   }
-  return dogs.length === 0 ? <DogOnboardingScreen /> : <RootNavigator />;
+  if (dogs.length === 0) return <DogOnboardingScreen continuesToNickname={nicknameSetupRequired} />;
+  if (nicknameSetupRequired) return <NicknameSetupScreen />;
+  return <RootNavigator />;
 }
 
 const styles = StyleSheet.create({

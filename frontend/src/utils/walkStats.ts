@@ -20,6 +20,26 @@ export function startOfWeek(date: Date) {
 // 서버 startedAt 은 시간대 없는 현지 시각이라 앞 10자리가 곧 현지 날짜
 export const walkDateKey = (walk: Walk) => walk.startedAt.slice(0, 10);
 
+export function homeWalkStatus(walks: Walk[] | null, dogId: number | undefined, today: Date) {
+  if (dogId === undefined || !walks?.length) return 'idle';
+
+  const todayKey = toDateKey(today);
+  const walkedDays = new Set<string>();
+  for (const walk of walks) {
+    if (walk.dogId !== dogId || walk.status !== 'FINISHED') continue;
+    const day = walkDateKey(walk);
+    if (day <= todayKey) walkedDays.add(day);
+  }
+
+  if (walkedDays.size === 0) return 'idle';
+
+  const walkedToday = walkedDays.has(todayKey);
+  const walkedYesterday = walkedDays.has(toDateKey(addDays(today, -1)));
+  if (walkedToday && walkedYesterday) return 'consecutive';
+  if (!walkedToday && !walkedYesterday) return 'resting';
+  return 'idle';
+}
+
 // 반려견 산책 소모 칼로리 추정: 체중(kg) × 거리(km) × 0.8. 체중을 모르면 null
 export function estimateKcal(distanceMeters: number, weightKg: number | null | undefined) {
   if (!weightKg) return null;

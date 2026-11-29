@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN nickname_setup_required BOOLEAN NOT NULL DEFAULT FALSE;

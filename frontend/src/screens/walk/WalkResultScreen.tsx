@@ -86,7 +86,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
               <Text style={styles.body}>{walk.error}</Text>
               <AppButton label="다시 시도" variant="ghost" onPress={walk.reload} />
             </>
-          ) : <ActivityIndicator color={colors.forest} />}
+          ) : <ActivityIndicator color={colors.inkSoft} />}
         </View>
       </Screen>
     );
@@ -115,7 +115,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
           <View style={styles.distanceHeader}>
             <Text style={styles.distanceLabel}>산책 거리</Text>
             <View style={styles.paw}>
-              <MaterialCommunityIcons name="paw" size={23} color={colors.forest} />
+              <MaterialCommunityIcons name="paw" size={23} color={colors.inkSoft} />
             </View>
           </View>
           <Text style={styles.distanceValue}>
@@ -196,7 +196,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
 function Stat({ icon, label, value }: { icon: 'clock-outline' | 'camera-outline'; label: string; value: string }) {
   return (
     <View style={styles.stat}>
-      <MaterialCommunityIcons name={icon} size={19} color={colors.forestMuted} />
+      <MaterialCommunityIcons name={icon} size={19} color={colors.inkSoft} />
       <View>
         <Text style={styles.statLabel}>{label}</Text>
         <Text style={styles.statValue}>{value}</Text>
@@ -209,16 +209,16 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.section },
   body: { ...typography.body, color: colors.ink },
   content: { gap: spacing.lg, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  summary: { backgroundColor: colors.forestSoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
+  summary: { backgroundColor: colors.ivorySoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
   distanceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  distanceLabel: { ...typography.label, color: colors.forest },
+  distanceLabel: { ...typography.label, color: colors.inkSoft },
   paw: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  distanceValue: { ...typography.display, fontSize: 42, lineHeight: 49, fontVariant: ['tabular-nums'], color: colors.forestDeep },
-  distanceUnit: { ...typography.heading, color: colors.forestMuted },
+  distanceValue: { ...typography.display, fontSize: 42, lineHeight: 49, fontVariant: ['tabular-nums'], color: colors.ink },
+  distanceUnit: { ...typography.heading, color: colors.inkSoft },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.ivory },
   statValue: { ...typography.heading, fontVariant: ['tabular-nums'], color: colors.ink },
-  statLabel: { ...typography.caption, color: colors.forestMuted },
+  statLabel: { ...typography.caption, color: colors.inkSoft },
   mapCard: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },
   mapHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, padding: spacing.lg },
   mapTitle: { ...typography.heading, color: colors.ink },

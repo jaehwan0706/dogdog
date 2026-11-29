@@ -20,7 +20,7 @@ export function FilterChips<T extends string>({ options, value, onChange }: { op
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  chipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  chipActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
   text: { color: colors.inkSoft, ...typography.label },
-  textActive: { color: colors.white },
+  textActive: { color: colors.orange },
 });

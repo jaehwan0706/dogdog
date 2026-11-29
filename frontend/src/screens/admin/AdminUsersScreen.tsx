@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   name: { color: colors.ink, ...typography.heading },
   meta: { color: colors.inkFaint, marginTop: 2, ...typography.caption },
-  badge: { backgroundColor: colors.forestSoft, borderRadius: radius.pill, color: colors.forest, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
-  badgeSuspended: { backgroundColor: '#FBE3DA', color: colors.coral },
+  badge: { backgroundColor: colors.ivorySoft, borderRadius: radius.pill, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
+  badgeSuspended: { backgroundColor: colors.dangerSoft, color: colors.danger },
   action: { marginTop: spacing.md },
 });

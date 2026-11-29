@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { colors, radius, spacing } from '../../theme';
@@ -81,7 +81,7 @@ function MarketProductCard({ product, width, showDescription }: { product: Produ
           />
         ) : (
           <View style={styles.imageFallback}>
-            <MaterialCommunityIcons name="image-outline" size={32} color={colors.inkFaint} />
+            <Ionicons name="image-outline" size={28} color={colors.inkFaint} />
             <Text style={styles.imageFallbackText}>이미지 준비 중</Text>
           </View>
         )}
@@ -94,8 +94,9 @@ function MarketProductCard({ product, width, showDescription }: { product: Produ
         {showDescription && product.description ? <Text style={styles.description} numberOfLines={2}>{product.description}</Text> : null}
         {/* 남는 높이를 채워서 버튼이 항상 카드 맨 아래에 붙도록 (margin-top: auto 와 같은 역할) */}
         <View style={styles.spacer} />
-        <View style={[styles.cta, hovered && styles.ctaHovered]}>
-          <Text style={[styles.ctaText, hovered && styles.ctaTextHovered]}>쿠팡에서 가격 보기 →</Text>
+        <View style={styles.cta}>
+          <Text style={styles.ctaText}>쿠팡에서 가격 보기</Text>
+          <Ionicons name="open-outline" size={14} color={colors.orange} />
         </View>
       </View>
     </Pressable>
@@ -104,21 +105,19 @@ function MarketProductCard({ product, width, showDescription }: { product: Produ
 
 const styles = StyleSheet.create({
   grid: { alignItems: 'stretch', flexDirection: 'row', flexWrap: 'wrap' },
-  card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  cardHovered: { elevation: 4, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 18, transform: [{ translateY: -3 }] },
+  card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  cardHovered: { borderColor: colors.orange },
   cardPressed: { opacity: 0.85 },
   imageBox: { backgroundColor: colors.white, overflow: 'hidden', width: '100%' },
   imageFallback: { alignItems: 'center', backgroundColor: colors.ivorySoft, flex: 1, gap: spacing.xs, justifyContent: 'center' },
   imageFallbackText: { color: colors.inkFaint, fontSize: 12, fontWeight: '600' },
   rocketBadge: { backgroundColor: colors.white, borderRadius: radius.pill, left: spacing.sm, paddingHorizontal: 8, paddingVertical: 4, position: 'absolute', top: spacing.sm },
-  rocketText: { color: colors.forestDeep, fontSize: 11, fontWeight: '800' },
-  info: { flexGrow: 1, gap: 4, padding: 16 },
-  brand: { color: colors.forest, fontSize: 12, fontWeight: '700' },
+  rocketText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
+  info: { flexGrow: 1, gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  brand: { color: colors.inkSoft, fontSize: 12, fontWeight: '700' },
   name: { color: colors.ink, fontSize: 15, fontWeight: '700', lineHeight: 21 },
   description: { color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
-  spacer: { flexGrow: 1, minHeight: 8 },
-  cta: { alignItems: 'center', backgroundColor: colors.forestSoft, borderRadius: radius.md, paddingVertical: 10 },
-  ctaHovered: { backgroundColor: colors.forest },
-  ctaText: { color: colors.forest, fontSize: 13, fontWeight: '700' },
-  ctaTextHovered: { color: colors.white },
+  spacer: { flexGrow: 1 },
+  cta: { alignItems: 'center', borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'space-between', paddingTop: 6 },
+  ctaText: { color: colors.orange, flexShrink: 1, fontSize: 12, fontWeight: '700', lineHeight: 17 },
 });

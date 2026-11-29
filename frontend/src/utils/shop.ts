@@ -1,24 +1,24 @@
-import type { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import type { OrderStatus, ProductCategory } from '../types/shop';
 
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export const productCategories: { value: ProductCategory; label: string; icon: IconName }[] = [
-  { value: 'WALK', label: '산책', icon: 'dog-side' },
-  { value: 'FOOD', label: '사료', icon: 'food-drumstick-outline' },
-  { value: 'SNACK', label: '간식', icon: 'bone' },
-  { value: 'TOY', label: '장난감', icon: 'tennis-ball' },
-  { value: 'HYGIENE', label: '위생', icon: 'shower-head' },
-  { value: 'BATH', label: '목욕', icon: 'bathtub-outline' },
-  { value: 'GROOMING', label: '미용', icon: 'content-cut' },
-  { value: 'HEALTH', label: '건강관리', icon: 'heart-pulse' },
-  { value: 'CLOTHING', label: '의류', icon: 'tshirt-crew-outline' },
-  { value: 'ETC', label: '기타', icon: 'dots-horizontal-circle-outline' },
+  { value: 'WALK', label: '산책', icon: 'footsteps-outline' },
+  { value: 'FOOD', label: '사료', icon: 'nutrition-outline' },
+  { value: 'SNACK', label: '간식', icon: 'fast-food-outline' },
+  { value: 'TOY', label: '장난감', icon: 'baseball-outline' },
+  { value: 'HYGIENE', label: '위생', icon: 'sparkles-outline' },
+  { value: 'BATH', label: '목욕', icon: 'water-outline' },
+  { value: 'GROOMING', label: '미용', icon: 'cut-outline' },
+  { value: 'HEALTH', label: '건강관리', icon: 'medical-outline' },
+  { value: 'CLOTHING', label: '의류', icon: 'shirt-outline' },
+  { value: 'ETC', label: '기타', icon: 'ellipsis-horizontal-circle-outline' },
 ];
 
 export function categoryIcon(category: ProductCategory): IconName {
-  return productCategories.find((c) => c.value === category)?.icon ?? 'paw';
+  return productCategories.find((c) => c.value === category)?.icon ?? 'ellipsis-horizontal-circle-outline';
 }
 
 export function categoryLabel(category: ProductCategory) {

@@ -31,7 +31,7 @@ public final class AuthDtos {
             @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MESSAGE)
             String password,
 
-            @NotBlank(message = "닉네임을 입력해 주세요.")
+            @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "닉네임을 입력해 주세요.")
             @Size(min = 2, max = 20, message = "닉네임은 2~20자여야 합니다.")
             String nickname
     ) {
@@ -77,11 +77,12 @@ public final class AuthDtos {
             String profileImageUrl,
             AuthProvider provider,
             UserRole role,
+            boolean nicknameSetupRequired,
             LocalDateTime createdAt
     ) {
         public static UserResponse from(User user) {
             return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), user.getProfileImageUrl(),
-                    user.getProvider(), user.getRole(), user.getCreatedAt());
+                    user.getProvider(), user.getRole(), user.isNicknameSetupRequired(), user.getCreatedAt());
         }
     }
 

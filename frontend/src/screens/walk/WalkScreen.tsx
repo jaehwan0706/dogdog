@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { photoPinService } from '../../api/map/photoPinService';
@@ -172,16 +172,28 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     }
   };
 
-  const withDog = dog ? `${withJosa(dog.name, '과', '와')} 함께 걷는 중` : '산책 중';
+  const withDog = dog ? `${withJosa(dog.name, '이와', '와')} 산책 중` : '산책 중';
 
   return (
-    <Screen title="산책 중" subtitle={recorder.resumed ? `${withDog} · 이어서 기록하고 있어요` : withDog} scroll={false}>
+    <Screen
+      title="산책 중"
+      subtitle={recorder.resumed ? `${withDog} · 이어서 기록하고 있어요` : withDog}
+      compact
+      edges={['top', 'right', 'bottom', 'left']}
+      scroll={false}
+      headerRight={recording ? (
+        <Pressable style={styles.discard} disabled={busy} onPress={askDiscard} accessibilityRole="button" accessibilityState={{ disabled: busy }} accessibilityLabel="산책 기록 지우기">
+          <Ionicons name="trash-outline" size={16} color={colors.inkSoft} />
+          <Text style={styles.discardLabel}>기록 삭제</Text>
+        </Pressable>
+      ) : null}
+    >
       <View style={styles.stats}>
         <Stat label="시간" value={formatClock(recorder.elapsedSeconds)} />
         <View style={styles.divider} />
         <Stat label="거리" value={formatDistance(recorder.distanceMeters)} />
         <View style={styles.divider} />
-        <Stat label="사진" value={`${walkPins.length}장`} />
+        <Stat label="사진" value={`${walkPins.length}장`} secondary />
       </View>
 
       <View style={styles.mapCard}>
@@ -201,7 +213,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
         />}
         {guide && (
           <View style={styles.guideBanner}>
-            <MaterialCommunityIcons name="map-marker-path" size={18} color={colors.forest} />
+            <Ionicons name="footsteps-outline" size={18} color={colors.inkSoft} />
             <View style={styles.guideText}>
               <Text style={styles.guideTitle} numberOfLines={1}>{guide.title}</Text>
               <Text style={styles.guideMeta}>
@@ -209,38 +221,39 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
               </Text>
             </View>
             <Pressable onPress={() => setGuide(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="코스 안내 닫기">
-              <MaterialCommunityIcons name="close" size={18} color={colors.inkSoft} />
+              <Ionicons name="close-outline" size={18} color={colors.inkSoft} />
             </Pressable>
           </View>
         )}
-        {location && (
-          <Pressable style={styles.locationButton} onPress={() => setFollow(true)} accessibilityRole="button" accessibilityLabel="내 위치로 이동">
-            <MaterialCommunityIcons name={follow ? 'crosshairs-gps' : 'crosshairs'} size={22} color={follow ? colors.forest : colors.inkSoft} />
+        <View pointerEvents="box-none" style={styles.mapControls}>
+          {location && (
+            <Pressable style={styles.mapButton} onPress={() => setFollow(true)} accessibilityRole="button" accessibilityLabel="내 위치로 이동">
+              <Ionicons name={follow ? 'locate-outline' : 'navigate-outline'} size={22} color={follow ? colors.orange : colors.inkSoft} />
+            </Pressable>
+          )}
+          <Pressable
+            style={[styles.mapButton, showFacilities && styles.facilityButtonActive]}
+            onPress={() => setShowFacilities((current) => !current)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: showFacilities }}
+            accessibilityLabel="주변 친화시설 보기"
+          >
+            <Ionicons name="storefront-outline" size={22} color={showFacilities ? colors.orange : colors.inkSoft} />
           </Pressable>
-        )}
-        <Pressable
-          style={[styles.facilityButton, showFacilities && styles.facilityButtonActive]}
-          onPress={() => setShowFacilities((current) => !current)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: showFacilities }}
-          accessibilityLabel="주변 친화시설 보기"
-        >
-          <MaterialCommunityIcons name="storefront-outline" size={22} color={showFacilities ? colors.white : colors.inkSoft} />
-        </Pressable>
+          {recorder.phase === 'recording' && (
+            <Pressable style={[styles.mapButton, styles.photoButton]} onPress={startPhotoPin} accessibilityRole="button" accessibilityLabel="사진 핀 남기기">
+              <Ionicons name="camera-outline" size={22} color={colors.ink} />
+            </Pressable>
+          )}
+        </View>
         {showFacilities && (facilityView.loading || facilityView.notice) && (
           <View style={styles.facilityNotice} pointerEvents="none">
-            {facilityView.loading ? <ActivityIndicator size="small" color={colors.forest} /> : null}
+            {facilityView.loading ? <ActivityIndicator size="small" color={colors.inkSoft} /> : null}
             <Text style={styles.facilityNoticeText}>
               {facilityView.loading ? '친화시설을 불러오는 중' : FACILITY_NOTICE_TEXT[facilityView.notice!]}
             </Text>
           </View>
         )}
-        {recorder.phase === 'recording' && (
-          <Pressable style={styles.photoButton} onPress={startPhotoPin} accessibilityRole="button" accessibilityLabel="사진 핀 남기기">
-            <MaterialCommunityIcons name="camera-plus-outline" size={22} color={colors.white} />
-          </Pressable>
-        )}
-
         {(status === 'denied' || status === 'blocked') && (
           <Overlay>
             <Text style={styles.overlayText}>산책 경로를 기록하려면 위치 권한이 필요해요.</Text>
@@ -253,7 +266,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
         )}
         {hasLocation && recorder.phase === 'preparing' && (
           <Overlay>
-            <ActivityIndicator color={colors.forest} />
+            <ActivityIndicator color={colors.inkSoft} />
             <Text style={styles.overlayText}>산책을 준비하고 있어요</Text>
           </Overlay>
         )}
@@ -267,14 +280,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
       </View>
 
       {recording && (
-        <View style={styles.actions}>
-          <View style={styles.actionGrow}>
-            <AppButton label={busy ? '저장하는 중…' : '산책 종료'} disabled={busy} onPress={askFinish} />
-          </View>
-          <Pressable style={styles.discard} disabled={busy} onPress={askDiscard} accessibilityRole="button" accessibilityLabel="산책 기록 지우기">
-            <MaterialCommunityIcons name="trash-can-outline" size={22} color={colors.inkSoft} />
-          </Pressable>
-        </View>
+        <AppButton label={busy ? '저장하는 중…' : '산책 종료'} disabled={busy} onPress={askFinish} />
       )}
 
       <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={savingPin} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
@@ -283,10 +289,10 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, secondary = false }: { label: string; value: string; secondary?: boolean }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={[styles.statValue, secondary && styles.secondaryValue]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
@@ -303,27 +309,27 @@ function Overlay({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  stats: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', paddingVertical: spacing.lg },
+  stats: { alignItems: 'center', borderBottomColor: colors.line, borderBottomWidth: 1, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', paddingVertical: spacing.sm },
   stat: { alignItems: 'center', flex: 1, gap: 2 },
-  statValue: { ...typography.title, color: colors.ink, fontVariant: ['tabular-nums'] },
-  statLabel: { ...typography.caption, color: colors.inkSoft },
+  statValue: { ...typography.display, color: colors.ink, fontVariant: ['tabular-nums'] },
+  secondaryValue: { fontSize: typography.title.fontSize },
+  statLabel: { ...typography.label, color: colors.inkSoft },
   divider: { backgroundColor: colors.line, height: 32, width: 1 },
   mapCard: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   map: { flex: 1 },
-  locationButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, height: 42, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md, width: 42 },
-  facilityButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, height: 42, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md + 42 + spacing.sm, width: 42 },
-  facilityButtonActive: { backgroundColor: colors.forest, borderColor: colors.forest },
-  facilityNotice: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, bottom: spacing.md, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, position: 'absolute' },
+  mapControls: { alignItems: 'flex-end', bottom: spacing.xl, gap: spacing.sm, position: 'absolute', right: spacing.md },
+  mapButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
+  facilityButtonActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  facilityNotice: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, bottom: spacing.xl, flexDirection: 'row', gap: spacing.xs, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, position: 'absolute', right: 72 },
   facilityNoticeText: { color: colors.inkSoft, ...typography.caption },
-  guideBanner: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', right: spacing.md + 42 + spacing.sm, top: spacing.md },
+  guideBanner: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', right: spacing.md, top: spacing.md },
   guideText: { flex: 1 },
   guideTitle: { ...typography.body, color: colors.ink, fontWeight: '600' },
   guideMeta: { ...typography.caption, color: colors.inkSoft, fontVariant: ['tabular-nums'] },
-  photoButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 99, bottom: spacing.md, elevation: 3, height: 52, justifyContent: 'center', position: 'absolute', right: spacing.md, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, width: 52 },
+  photoButton: { height: 48, width: 48 },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(245, 247, 245, 0.7)', justifyContent: 'center', padding: spacing.lg },
   overlayBody: { alignItems: 'stretch', gap: spacing.md },
   overlayText: { ...typography.body, color: colors.ink, textAlign: 'center' },
-  actions: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  actionGrow: { flex: 1 },
-  discard: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', width: 48 },
+  discard: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
+  discardLabel: { ...typography.label, color: colors.inkSoft },
 });
