@@ -3,6 +3,8 @@
 // 지도 → 앱: window.ReactNativeWebView.postMessage(JSON 문자열)
 // 웹(브라우저)은 이 페이지를 쓰지 않고 NaverWebMap.web.tsx 가 페이지에 지도를 직접 띄움
 
+import { colors } from '../../theme';
+
 export type MapCamera = { latitude: number; longitude: number; zoom: number };
 
 export function naverMapScriptUrl(clientId: string) {
@@ -10,11 +12,12 @@ export function naverMapScriptUrl(clientId: string) {
 }
 
 // 내 위치 점 / 오차 원 색
-export const MY_LOCATION_COLOR = '#2F80ED';
+export const MY_LOCATION_COLOR = colors.info;
 
 // 산책 경로선 (앱·웹 공통)
-export const ROUTE_STYLE = { strokeColor: '#E9903A', strokeWeight: 6, strokeOpacity: 0.9, strokeLineCap: 'round', strokeLineJoin: 'round' };
+export const ROUTE_STYLE = { strokeColor: colors.orange, strokeWeight: 6, strokeOpacity: 0.9, strokeLineCap: 'round', strokeLineJoin: 'round' };
 export const ROUTE_SPEED_OUTLINE = { ...ROUTE_STYLE, strokeColor: '#344432', strokeWeight: 11 };
+export const ROUTE_ENDPOINT_Z_INDEX = 110;
 export const ROUTE_ENDPOINTS = [
   { label: '출발', color: '#22844F', size: 24 },
   { label: '도착', color: '#C93533', size: 14 },
@@ -26,7 +29,7 @@ export const ROUTE_ENDPOINT_ICONS = ROUTE_ENDPOINTS.map(({ label, color, size })
   content: `<div aria-label="${label}" style="box-sizing:border-box;width:${size}px;height:${size}px;border:2px solid white;border-radius:50%;background:${color};box-shadow:0 1px 4px #0006"></div>`,
 }));
 // 코스 안내선: 산책 경로선 아래 초록 점선 (앱·웹 공통)
-export const GUIDE_STYLE = { strokeColor: '#184D3B', strokeWeight: 7, strokeOpacity: 0.45, strokeStyle: 'shortdash', strokeLineCap: 'round', strokeLineJoin: 'round' };
+export const GUIDE_STYLE = { strokeColor: colors.success, strokeWeight: 7, strokeOpacity: 0.45, strokeStyle: 'shortdash', strokeLineCap: 'round', strokeLineJoin: 'round' };
 // 경로에 화면을 맞출 때 가장자리 여백(px)
 export const ROUTE_FIT_MARGIN = 48;
 
@@ -236,7 +239,7 @@ export function buildNaverMapHtml(clientId: string, camera: MapCamera) {
         [path[0], path[path.length - 1]].forEach(function (position, index) {
           var icon = icons[index];
           routeResultOverlays.push(new naver.maps.Marker({
-            map: map, position: position, clickable: false, zIndex: 40 + index,
+            map: map, position: position, clickable: false, zIndex: ${ROUTE_ENDPOINT_Z_INDEX} + index,
             icon: { content: icon.content, anchor: new naver.maps.Point(icon.anchor, icon.anchor) },
           }));
         });

@@ -11,7 +11,8 @@
 ## 예상 엔드포인트
 
 - `POST /auth/login`
-- `POST /dogs`
+- `GET /dogs`, `GET /dogs/{id}`
+- `POST /dogs`, `PATCH /dogs/{id}` (사진 없이 JSON, 사진을 추가하거나 교체할 때는 같은 입력 필드와 `image` 파일을 multipart로 전송)
 - `POST /walks/start` (`{dogId?}`, 진행 중인 산책이 있으면 409 `WALK_ALREADY_IN_PROGRESS`)
 - `GET /walks/current` (진행 중인 산책 + 경로, 없으면 204)
 - `POST /walks/{id}/points` (`{points: [{seq, latitude, longitude}]}`, 최대 500개, 이미 받은 seq 는 무시 → `{lastSeq}`)
@@ -37,6 +38,8 @@
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
 - 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
+
+반려견 사진을 업로드하면 서버가 파일 키를 보관하고 `profileImageUrl`에 유효 기간이 있는 서명 URL을 반환한다. 사진을 교체하거나 반려견을 삭제하면 기존 파일은 DB 변경이 확정된 뒤 정리한다.
 
 소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
 

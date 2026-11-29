@@ -110,7 +110,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
         <View style={styles.liabilityBox}>
           <Text style={styles.liabilityText}>{CARE_SHARE_LIABILITY_TEXT}</Text>
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: liabilityAgreed }} onPress={() => setLiabilityAgreed((v) => !v)} style={styles.liabilityCheck}>
-            <MaterialCommunityIcons name={liabilityAgreed ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={liabilityAgreed ? colors.forest : colors.inkFaint} />
+            <MaterialCommunityIcons name={liabilityAgreed ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={liabilityAgreed ? colors.inkSoft : colors.inkFaint} />
             <Text style={styles.liabilityCheckText}>[필수] 위 면책 안내를 확인했고 동의해요</Text>
           </Pressable>
         </View>
@@ -126,9 +126,9 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
 const styles = StyleSheet.create({
   categories: { flexDirection: 'row', gap: spacing.sm },
   category: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, flex: 1, paddingVertical: spacing.sm },
-  categoryActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  categoryActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
   categoryText: { color: colors.inkSoft, ...typography.label },
-  categoryTextActive: { color: colors.white },
+  categoryTextActive: { color: colors.orange },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg, ...typography.body },
   content: { minHeight: 180, paddingTop: spacing.md },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },

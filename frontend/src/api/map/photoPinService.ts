@@ -1,7 +1,6 @@
-import { File } from 'expo-file-system';
-import { Platform } from 'react-native';
 import { API_BASE_URL, apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
+import { appendPhoto } from '../photoUpload';
 import type { PhotoPin, PhotoPinInput } from '../../types/photoPin';
 
 export type PhotoPinService = {
@@ -17,17 +16,7 @@ function withAbsoluteImageUrl(pin: PhotoPin): PhotoPin {
 
 async function toFormData({ photo, latitude, longitude, memo, walkId }: PhotoPinInput) {
   const form = new FormData();
-  if (Platform.OS === 'web') {
-    // 웹은 uri 가 blob:/data: 주소라 실제 파일(Blob)로 바꿔서 넣어야 한다
-    const blob = await (await fetch(photo.uri)).blob();
-    form.append('image', blob, photo.fileName);
-  } else {
-    // Expo SDK 58 부터 fetch 가 expo/fetch 로 바뀌어 RN 식 { uri, name, type } 첨부를 지원하지 않는다.
-    // expo/fetch 는 { name, type, bytes() } 형태를 받으므로 파일 내용만 expo-file-system 으로 읽어서 넣는다
-    const file = new File(photo.uri);
-    const part = { name: photo.fileName, type: photo.mimeType, bytes: () => file.bytes() };
-    form.append('image', part as unknown as Blob);
-  }
+  await appendPhoto(form, photo);
   form.append('latitude', String(latitude));
   form.append('longitude', String(longitude));
   if (memo) form.append('memo', memo);

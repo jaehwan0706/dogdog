@@ -56,6 +56,6 @@ const styles = StyleSheet.create({
   amount: { color: colors.ink, ...typography.body, fontWeight: '800' },
   badge: { borderRadius: radius.pill, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
   pending: { backgroundColor: colors.orangeSoft, color: colors.ink },
-  paid: { backgroundColor: colors.forestSoft, color: colors.forest },
+  paid: { backgroundColor: colors.successSoft, color: colors.success },
   cancelled: { backgroundColor: colors.ivorySoft, color: colors.inkFaint },
 });

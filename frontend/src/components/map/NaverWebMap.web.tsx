@@ -17,6 +17,7 @@ import {
   PHOTO_PIN_CSS,
   GUIDE_STYLE,
   ROUTE_ENDPOINT_ICONS,
+  ROUTE_ENDPOINT_Z_INDEX,
   ROUTE_FIT_MARGIN,
   ROUTE_SPEED_OUTLINE,
   ROUTE_STYLE,
@@ -71,7 +72,7 @@ function loadNaverMaps(clientId: string): Promise<void> {
   return scriptPromise;
 }
 
-export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, photoPins, compactPhotoPins, onPhotoPinPress, route, showRouteEndpoints, routeSpeedSegments, fitRoute = false, guide, facilities, onFacilityPress, onCameraIdle, moveTo, style }: NaverWebMapProps) {
+export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, photoPins, compactPhotoPins, onPhotoPinPress, route, showRouteEndpoints, routeSpeedSegments, fitRoute = false, guide, facilities, onFacilityPress, onCameraIdle, moveTo, style, errorFallback }: NaverWebMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<NaverMaps>(null);
   const myMarkerRef = useRef<NaverMaps>(null);
@@ -289,7 +290,7 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
     const endpoints = [path[0], path[path.length - 1]].map((position, index) => {
       const { content, anchor } = ROUTE_ENDPOINT_ICONS[index];
       return new maps.Marker({
-        map, position, clickable: false, zIndex: 40 + index,
+        map, position, clickable: false, zIndex: ROUTE_ENDPOINT_Z_INDEX + index,
         icon: { content, anchor: new maps.Point(anchor, anchor) },
       });
     });
@@ -312,13 +313,13 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
   }, [isReady, guide]);
 
   if (error === 'missingClientId') {
-    return <MapErrorView style={style} message={ERROR_MESSAGES[error]} />;
+    return errorFallback ?? <MapErrorView style={style} message={ERROR_MESSAGES[error]} />;
   }
 
   return (
     <View style={style}>
       {createElement('div', { ref: containerRef, style: { height: '100%', width: '100%' } })}
-      {error && <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />}
+      {error && (errorFallback ?? <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />)}
     </View>
   );
 }

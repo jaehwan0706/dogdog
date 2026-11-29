@@ -1,13 +1,15 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
+import { BrandWordmark } from '../../components/BrandWordmark';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { SocialProvider } from '../../types/auth';
 
 type AuthMode = 'landing' | 'emailLogin' | 'signUp';
+const welcomeDog = require('../../../assets/home-dog-idle.png');
 
 // 로그인에 성공하면 authStore 에 세션이 저장되고, App 이 그걸 보고 메인 화면으로 바꾼다
 export function LoginScreen() {
@@ -35,34 +37,34 @@ export function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroTopLine}>
-            <MaterialCommunityIcons name="paw" size={22} color={colors.orange} />
-            <Text style={styles.brand}>댕산책</Text>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
+          <View style={styles.hero}>
+            <BrandWordmark />
+            <View style={styles.heroArt}>
+              <View style={styles.heroBackdrop} />
+              <Image accessible={false} source={welcomeDog} resizeMode="contain" style={styles.heroDog} />
+            </View>
+            <View style={styles.heroCopy}>
+              <Text accessibilityRole="header" style={styles.heroTitle}>우리 동네, 함께 걷는 길</Text>
+              <Text style={styles.description}>반려견과 함께한 산책을 기록해 보세요.</Text>
+            </View>
           </View>
-          <View style={styles.heroArt}>
-            <View style={[styles.artCircle, styles.artCircleLarge]} />
-            <View style={[styles.artCircle, styles.artCircleSmall]} />
-            <MaterialCommunityIcons name="dog" size={88} color={colors.ivory} />
+
+          <View style={styles.actions}>
+            <SocialButton disabled={socialBusy} icon="logo-google" label="Google로 계속하기" onPress={() => loginWithSocial('google')} />
+            <SocialButton disabled={socialBusy} icon="chatbubble-ellipses-outline" label="카카오로 계속하기" onPress={() => loginWithSocial('kakao')} />
+            <SocialButton disabled={socialBusy} icon="mail-outline" label="이메일로 로그인" onPress={() => setMode('emailLogin')} />
+            <Pressable accessibilityRole="button" onPress={() => setMode('signUp')} style={styles.signupLink}>
+              <Text style={styles.signupText}>계정이 없나요? <Text style={styles.signupAccent}>회원가입</Text></Text>
+            </Pressable>
+            {socialError ? <Text style={styles.errorText}>{socialError}</Text> : null}
+            {socialBusy ? <Text style={styles.loginHint}>인증을 취소하려면 열린 창의 닫기 또는 뒤로가기를 눌러주세요.</Text> : null}
           </View>
-          <Text style={styles.title}>우리 아이와 걷는 시간이{`\n`}더 건강하고 즐거워져요.</Text>
-          <Text style={styles.description}>반려견과 함께하는 산책의 모든 순간을 기록해보세요.</Text>
-        </View>
 
-        <View style={styles.actions}>
-          <SocialButton disabled={socialBusy} icon="google" label="Google로 계속하기" onPress={() => loginWithSocial('google')} />
-          <SocialButton disabled={socialBusy} icon="message-text" label="카카오로 계속하기" onPress={() => loginWithSocial('kakao')} />
-          <SocialButton disabled={socialBusy} icon="email-outline" label="이메일로 로그인" onPress={() => setMode('emailLogin')} />
-          <Pressable accessibilityRole="button" onPress={() => setMode('signUp')} style={styles.signupLink}>
-            <Text style={styles.signupText}>계정이 없나요? <Text style={styles.signupAccent}>회원가입</Text></Text>
-          </Pressable>
-          {socialError ? <Text style={styles.errorText}>{socialError}</Text> : null}
-          {socialBusy ? <Text style={styles.loginHint}>인증을 취소하려면 열린 창의 닫기 또는 뒤로가기를 눌러주세요.</Text> : null}
+          <Text style={styles.legal}>계속하면 이용약관 및 개인정보처리방침에 동의하게 됩니다.</Text>
         </View>
-
-        <Text style={styles.legal}>계속하면 이용약관 및 개인정보처리방침에 동의하게 됩니다.</Text>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -70,12 +72,11 @@ export function LoginScreen() {
 function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'signUp'; onBack: () => void; onSwitch: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isSignUp = mode === 'signUp';
-  const canSubmit = email.trim() !== '' && password !== '' && (!isSignUp || name.trim() !== '');
+  const canSubmit = email.trim() !== '' && password !== '';
 
   // 이 화면은 React Navigation 바깥의 로컬 상태로 열리므로 안드로이드 뒤로가기를 직접 처리한다.
   useEffect(() => {
@@ -91,7 +92,7 @@ function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'sig
     setError(null);
     try {
       if (isSignUp) {
-        await authService.signup({ email: email.trim(), password, nickname: name.trim() });
+        await authService.signup({ email: email.trim(), password });
       } else {
         await authService.login({ email: email.trim(), password });
       }
@@ -104,61 +105,68 @@ function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'sig
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.formPage}>
-        <Pressable accessibilityLabel="로그인 방법 선택으로 돌아가기" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.ivory} />
-          <Text style={styles.backButtonText}>로그인 방법 선택</Text>
-        </Pressable>
-        <Text style={styles.formTitle}>{mode === 'emailLogin' ? '이메일로 로그인' : '계정 만들기'}</Text>
-        <Text style={styles.formDescription}>{mode === 'emailLogin' ? '댕산책에 다시 오신 것을 환영해요.' : '댕산책과 함께 산책을 시작해보세요.'}</Text>
-        <View style={styles.formFields}>
-          {isSignUp ? <TextInput onChangeText={setName} placeholder="닉네임 (2~20자)" placeholderTextColor={colors.inkFaint} style={styles.input} value={name} /> : null}
-          <TextInput autoCapitalize="none" keyboardType="email-address" onChangeText={setEmail} placeholder="이메일" placeholderTextColor={colors.inkFaint} style={styles.input} value={email} />
-          <TextInput onChangeText={setPassword} onSubmitEditing={canSubmit && !submitting ? submit : undefined} placeholder={isSignUp ? '비밀번호 (영문+숫자 8자 이상)' : '비밀번호'} placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} value={password} />
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <AppButton disabled={!canSubmit || submitting} label={submitting ? '잠시만요…' : isSignUp ? '회원가입' : '로그인'} onPress={submit} />
-        </View>
-        <Pressable accessibilityRole="button" onPress={onSwitch} style={styles.switchLink}>
-          <Text style={styles.signupText}>{mode === 'emailLogin' ? '계정이 없나요? ' : '이미 계정이 있나요? '}<Text style={styles.signupAccent}>{mode === 'emailLogin' ? '회원가입' : '로그인'}</Text></Text>
-        </Pressable>
-      </View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.safeArea}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.formPage}>
+            <Pressable accessibilityLabel="로그인 방법 선택으로 돌아가기" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
+              <Ionicons name="arrow-back-outline" size={22} color={colors.ink} />
+              <Text style={styles.backButtonText}>로그인 방법 선택</Text>
+            </Pressable>
+            <Text accessibilityRole="header" style={styles.title}>{mode === 'emailLogin' ? '이메일로 로그인' : '계정 만들기'}</Text>
+            <Text style={styles.formDescription}>{mode === 'emailLogin' ? '댕산책에 다시 오신 것을 환영해요.' : '댕산책과 함께 산책을 시작해보세요.'}</Text>
+            <View style={styles.formFields}>
+              <TextInput autoCapitalize="none" keyboardType="email-address" onChangeText={setEmail} placeholder="이메일" placeholderTextColor={colors.inkFaint} style={styles.input} value={email} />
+              <TextInput onChangeText={setPassword} onSubmitEditing={canSubmit && !submitting ? submit : undefined} placeholder={isSignUp ? '비밀번호 (영문+숫자 8자 이상)' : '비밀번호'} placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} value={password} />
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              <AppButton disabled={!canSubmit || submitting} label={submitting ? '잠시만요…' : isSignUp ? '회원가입' : '로그인'} onPress={submit} />
+            </View>
+            <Pressable accessibilityRole="button" onPress={onSwitch} style={styles.switchLink}>
+              <Text style={styles.signupText}>{mode === 'emailLogin' ? '계정이 없나요? ' : '이미 계정이 있나요? '}<Text style={styles.signupAccent}>{mode === 'emailLogin' ? '회원가입' : '로그인'}</Text></Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function SocialButton({ icon, label, disabled = false, onPress }: { icon: 'google' | 'message-text' | 'alpha-n-box' | 'email-outline'; label: string; disabled?: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.socialButton, disabled && styles.disabled, pressed && styles.pressed]}><MaterialCommunityIcons name={icon} size={20} color={colors.ivory} /><Text style={styles.socialText}>{label}</Text></Pressable>;
+function SocialButton({ icon, label, disabled = false, onPress }: { icon: 'logo-google' | 'chatbubble-ellipses-outline' | 'mail-outline'; label: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.socialButton, disabled && styles.disabled, pressed && styles.pressed]}>
+      <Ionicons name={icon} size={19} color={colors.inkSoft} />
+      <Text style={styles.socialText}>{label}</Text>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.forestDeep },
-  content: { flex: 1, justifyContent: 'space-between', padding: spacing.xl },
-  hero: { flex: 1, justifyContent: 'center' },
-  heroTopLine: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.section },
-  brand: { ...typography.heading, color: colors.ivory },
-  heroArt: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.forest, borderRadius: 120, height: 190, justifyContent: 'center', marginBottom: spacing.section, overflow: 'hidden', width: 190 },
-  artCircle: { backgroundColor: colors.orange, borderRadius: 999, position: 'absolute' },
-  artCircleLarge: { height: 150, right: -35, top: -30, width: 150 },
-  artCircleSmall: { bottom: -18, height: 72, left: -12, width: 72 },
-  title: { ...typography.display, color: colors.ivory },
-  description: { ...typography.body, color: '#B9C4BA', marginTop: spacing.lg },
+  safeArea: { flex: 1, backgroundColor: colors.ivory },
+  scroll: { flexGrow: 1, padding: spacing.xl },
+  content: { alignSelf: 'center', gap: spacing.xxl, justifyContent: 'center', maxWidth: 460, width: '100%', flexGrow: 1 },
+  hero: { gap: spacing.md },
+  heroArt: { alignItems: 'center', justifyContent: 'center' },
+  heroBackdrop: { backgroundColor: colors.orangeSoft, borderRadius: radius.pill, height: 128, position: 'absolute', width: 128 },
+  heroDog: { height: 156, width: 156 },
+  heroCopy: { gap: spacing.xs },
+  heroTitle: { ...typography.display, color: colors.ink, fontSize: 26, lineHeight: 34, textAlign: 'center' },
+  title: { ...typography.display, color: colors.ink },
+  description: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
   actions: { gap: spacing.sm },
-  socialButton: { alignItems: 'center', borderColor: '#526158', borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, justifyContent: 'center', minHeight: 50 },
-  socialText: { ...typography.body, color: colors.ivory, fontWeight: '700' },
+  socialButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, justifyContent: 'center', minHeight: 50, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  socialText: { ...typography.body, color: colors.ink, flexShrink: 1, fontWeight: '700' },
   signupLink: { alignItems: 'center', paddingVertical: spacing.sm },
-  signupText: { ...typography.body, color: colors.ivory },
+  signupText: { ...typography.body, color: colors.inkSoft },
   signupAccent: { color: colors.orange, fontWeight: '700' },
-  legal: { ...typography.caption, color: '#8E9B91', paddingTop: spacing.lg, textAlign: 'center' },
+  legal: { ...typography.caption, color: colors.inkFaint, textAlign: 'center' },
   pressed: { opacity: 0.7 },
-  formPage: { flex: 1, padding: spacing.xl },
+  formPage: { alignSelf: 'center', maxWidth: 460, width: '100%' },
   backButton: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.section, minHeight: 44 },
-  backButtonText: { ...typography.body, color: colors.ivory, fontWeight: '700' },
-  formTitle: { ...typography.display, color: colors.ivory },
-  formDescription: { ...typography.body, color: '#B9C4BA', marginTop: spacing.sm },
+  backButtonText: { ...typography.body, color: colors.ink, fontWeight: '700' },
+  formDescription: { ...typography.body, color: colors.inkSoft, marginTop: spacing.sm },
   formFields: { gap: spacing.sm, marginTop: spacing.section },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 52, paddingHorizontal: spacing.lg },
   switchLink: { alignItems: 'center', marginTop: spacing.xl },
-  errorText: { ...typography.caption, color: '#F2A7A5', textAlign: 'center' },
-  loginHint: { ...typography.caption, color: '#B9C4BA', textAlign: 'center' },
+  errorText: { ...typography.caption, color: colors.danger, textAlign: 'center' },
+  loginHint: { ...typography.caption, color: colors.inkSoft, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

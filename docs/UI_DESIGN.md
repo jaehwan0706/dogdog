@@ -6,29 +6,26 @@
 
 ## 시각 언어
 
-- Primary: Deep Forest Green
-- Background: Cool Off-white / Light Gray
-- Accent: Fresh Warm Orange
-- Surface: White / Pale Sage
+- Primary: Muted Terracotta
+- Background: Warm Cream
+- Surface: White / Warm Gray
 - Text: Dark Charcoal
 - 둥근 카드, 충분한 여백, 큰 반려견·산책 이미지
-- 중요한 CTA는 명확하게 표시
+- 주요 버튼과 선택 상태는 테라코타로 강조
+- 지도 기호와 실제 상태에 구분이 필요한 경우에는 상태 색상 사용
 - 과도한 테두리와 그림자 사용 금지
 - 한 손 사용과 iOS/Android의 자연스러운 동작 고려
 
 ## 초기 디자인 토큰
 
-이미지 레퍼런스와 `design/ui-draft.html`을 기준으로 시작한다. 실제 디자인 확정 전까지는 아래 토큰을 사용한다.
+앱의 공통 색상은 `frontend/src/theme/colors.ts`에서 관리한다.
 
-- Forest: `#184D3B`
-- Forest Deep: `#182720`
-- Ivory: `#F5F7F5`
-- Ivory Soft: `#EAF0EC`
-- Orange: `#E9903A`
-- Coral: `#D96D4B`
-- Ink: `#202824`
-- Ink Soft: `#66706A`
-- Line: `#DDE4DF`
+- Ivory: `#F8F6F2`
+- Ivory Soft: `#F0ECE6`
+- Orange: `#945840`
+- Ink: `#2E2925`
+- Ink Soft: `#655D56`
+- Line: `#E8E1DA`
 - 기본 모서리: 12–20px
 - 화면 좌우 기본 여백: 20–24px
 

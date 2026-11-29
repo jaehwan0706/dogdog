@@ -34,16 +34,17 @@ public class AuthService {
     @Transactional
     public TokenResponse signup(SignupRequest request) {
         String email = normalizeEmail(request.email());
-        String nickname = request.nickname().strip();
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
-        if (userRepository.existsByNickname(nickname)) {
+        boolean nicknameSetupRequired = request.nickname() == null;
+        String nickname = nicknameSetupRequired ? nicknameGenerator.generate(null) : request.nickname().strip();
+        if (!nicknameSetupRequired && userRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.NICKNAME_ALREADY_EXISTS);
         }
         UserRole role = adminProperties.isAdminEmail(email) ? UserRole.ADMIN : UserRole.USER;
         User user = userRepository.save(
-                User.createLocal(email, passwordEncoder.encode(request.password()), nickname, role));
+                User.createLocal(email, passwordEncoder.encode(request.password()), nickname, role, nicknameSetupRequired));
         return tokenService.issue(user, true);
     }
 

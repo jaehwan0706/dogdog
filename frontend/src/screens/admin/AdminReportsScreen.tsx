@@ -90,9 +90,9 @@ export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminRepo
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  type: { backgroundColor: colors.forestSoft, borderRadius: radius.pill, color: colors.forest, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
+  type: { backgroundColor: colors.ivorySoft, borderRadius: radius.pill, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: spacing.sm, paddingVertical: 2, ...typography.caption, fontWeight: '700' },
   reason: { color: colors.ink, ...typography.label },
-  count: { color: colors.coral, ...typography.label },
+  count: { color: colors.orange, ...typography.label },
   status: { color: colors.inkFaint, marginLeft: 'auto', ...typography.caption },
   preview: { color: colors.ink, marginTop: spacing.sm, ...typography.body },
   detail: { color: colors.inkSoft, marginTop: spacing.xs, ...typography.caption },

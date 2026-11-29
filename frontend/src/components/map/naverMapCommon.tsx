@@ -1,4 +1,5 @@
 // 앱(WebView)·웹(iframe) 지도 컴포넌트가 함께 쓰는 설정·타입·안내 화면
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Coordinate } from '../../hooks/useCurrentLocation';
 import { colors, spacing, typography } from '../../theme';
@@ -45,6 +46,7 @@ export type NaverWebMapProps = {
   // 이 값(객체)이 바뀌면 지도를 그 위치로 옮김 (검색 결과 선택 등)
   moveTo?: MapMoveTo | null;
   style?: StyleProp<ViewStyle>;
+  errorFallback?: ReactNode;
 };
 
 export type MapLatLng = { latitude: number; longitude: number };

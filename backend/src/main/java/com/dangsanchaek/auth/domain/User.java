@@ -38,6 +38,9 @@ public class User extends BaseTimeEntity {
     @Column(nullable = false, unique = true, length = 20)
     private String nickname;
 
+    @Column(name = "nickname_setup_required", nullable = false)
+    private boolean nicknameSetupRequired;
+
     @Column(name = "profile_image_url", length = 500)
     private String profileImageUrl;
 
@@ -64,10 +67,11 @@ public class User extends BaseTimeEntity {
     private LocalDateTime deletedAt;
 
     private User(String email, String passwordHash, String nickname, String profileImageUrl,
-                 AuthProvider provider, String providerId, UserRole role) {
+                 AuthProvider provider, String providerId, UserRole role, boolean nicknameSetupRequired) {
         this.email = email;
         this.passwordHash = passwordHash;
         this.nickname = nickname;
+        this.nicknameSetupRequired = nicknameSetupRequired;
         this.profileImageUrl = profileImageUrl;
         this.provider = provider;
         this.providerId = providerId;
@@ -75,13 +79,14 @@ public class User extends BaseTimeEntity {
         this.status = UserStatus.ACTIVE;
     }
 
-    public static User createLocal(String email, String passwordHash, String nickname, UserRole role) {
-        return new User(email, passwordHash, nickname, null, AuthProvider.LOCAL, null, role);
+    public static User createLocal(String email, String passwordHash, String nickname, UserRole role,
+                                   boolean nicknameSetupRequired) {
+        return new User(email, passwordHash, nickname, null, AuthProvider.LOCAL, null, role, nicknameSetupRequired);
     }
 
     public static User createSocial(AuthProvider provider, String providerId, String email, String nickname,
                                     String profileImageUrl) {
-        return new User(email, null, nickname, profileImageUrl, provider, providerId, UserRole.USER);
+        return new User(email, null, nickname, profileImageUrl, provider, providerId, UserRole.USER, true);
     }
 
     public boolean isActive() {
@@ -111,6 +116,7 @@ public class User extends BaseTimeEntity {
 
     public void changeNickname(String nickname) {
         this.nickname = nickname;
+        this.nicknameSetupRequired = false;
     }
 
     public void changeProfileImage(String profileImageUrl) {
@@ -130,5 +136,6 @@ public class User extends BaseTimeEntity {
         this.providerId = null;
         this.profileImageUrl = null;
         this.nickname = "탈퇴회원_" + id;
+        this.nicknameSetupRequired = false;
     }
 }

@@ -84,14 +84,14 @@ export function PaymentScreen({ navigation, route }: ShopScreenProps<'Payment'>)
                 onPress={() => setMethod(m.key)}
                 style={[styles.method, method === m.key && styles.methodActive]}
               >
-                <MaterialCommunityIcons name={m.icon} size={22} color={method === m.key ? colors.forest : colors.inkSoft} />
+                <MaterialCommunityIcons name={m.icon} size={22} color={method === m.key ? colors.orange : colors.inkSoft} />
                 <Text style={[styles.methodLabel, method === m.key && styles.methodLabelActive]}>{m.label}</Text>
               </Pressable>
             ))}
           </View>
 
           <View style={styles.testNotice}>
-            <MaterialCommunityIcons name="flask-outline" size={18} color={colors.forest} />
+            <MaterialCommunityIcons name="flask-outline" size={18} color={colors.inkSoft} />
             <Text style={styles.testText}>토스페이먼츠 연동 전 테스트 결제창이에요. 실제로 결제되지 않아요.</Text>
           </View>
 
@@ -110,9 +110,9 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.ink, ...typography.heading },
   methods: { flexDirection: 'row', gap: spacing.sm },
   method: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flex: 1, gap: spacing.xs, paddingVertical: spacing.md },
-  methodActive: { backgroundColor: colors.forestSoft, borderColor: colors.forest },
+  methodActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
   methodLabel: { color: colors.inkSoft, ...typography.label },
-  methodLabelActive: { color: colors.forest },
-  testNotice: { alignItems: 'center', backgroundColor: colors.sky, borderRadius: radius.md, flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
-  testText: { color: colors.forest, flex: 1, ...typography.caption },
+  methodLabelActive: { color: colors.orange },
+  testNotice: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  testText: { color: colors.inkSoft, flex: 1, ...typography.caption },
 });

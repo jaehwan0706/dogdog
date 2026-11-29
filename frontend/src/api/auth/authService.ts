@@ -4,19 +4,19 @@ import { Platform } from 'react-native';
 import { API_BASE_URL, ApiError, apiRequest, setAccessTokenProvider, setUnauthorizedHandler } from '../client';
 import { authStore } from '../../store/authStore';
 import { tokenStorage } from '../../store/tokenStorage';
-import type { LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
+import type { AuthProvider, LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
 
 // EXPO_PUBLIC_API_BASE_URL 이 없으면 서버 없이 화면만 넘어가도록 가짜 토큰을 발급한다 (마켓 mock 과 같은 기준)
 export const isMockAuth = !API_BASE_URL;
 
-function mockToken(email: string, nickname: string): TokenResponse {
+function mockToken(email: string, { provider = 'LOCAL', isNewUser = false }: { provider?: AuthProvider; isNewUser?: boolean } = {}): TokenResponse {
   return {
     tokenType: 'Bearer',
     accessToken: 'mock-access-token',
     accessTokenExpiresIn: 1800,
     refreshToken: 'mock-refresh-token',
-    isNewUser: false,
-    user: { id: 1, email, nickname, profileImageUrl: null, provider: 'LOCAL', role: 'USER', createdAt: new Date().toISOString() },
+    isNewUser,
+    user: { id: 1, email, nickname: '보호자', profileImageUrl: null, provider, role: 'USER', nicknameSetupRequired: isNewUser, createdAt: new Date().toISOString() },
   };
 }
 
@@ -82,14 +82,14 @@ export const authService = {
     }
   },
   login: (request: LoginRequest) =>
-    signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, '보호자')) : apiRequest<TokenResponse>('/auth/login', { method: 'POST', body: request, skipAuthRetry: true }))),
+    signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email)) : apiRequest<TokenResponse>('/auth/login', { method: 'POST', body: request, skipAuthRetry: true }))),
   signup: (request: SignupRequest) =>
-    signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, request.nickname)) : apiRequest<TokenResponse>('/auth/signup', { method: 'POST', body: request, skipAuthRetry: true }))),
+    signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, { isNewUser: true })) : apiRequest<TokenResponse>('/auth/signup', { method: 'POST', body: request, skipAuthRetry: true }))),
   // 서버 웹 로그인: 브라우저로 소셜 로그인 창을 열고, 서버가 돌려준 1회용 ticket 을 토큰으로 바꾼다.
   // 취소하면 false, 실패하면 ApiError. 서버에 키가 없고 mock 이 켜져 있으면 로그인 창 없이 바로 끝난다.
   async socialLogin(provider: SocialProvider): Promise<boolean> {
     if (isMockAuth) {
-      await signIn(() => Promise.resolve(mockToken(`${provider}@dangsanchaek.dev`, '보호자')));
+      await signIn(() => Promise.resolve(mockToken(`${provider}@dangsanchaek.dev`, { provider: provider === 'google' ? 'GOOGLE' : 'KAKAO', isNewUser: true })));
       return true;
     }
     // 웹: http://localhost:8082/auth/callback, Expo Go: exp://.../--/auth/callback, 앱: dangsanchaek://auth/callback

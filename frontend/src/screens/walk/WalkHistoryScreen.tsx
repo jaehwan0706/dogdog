@@ -15,8 +15,9 @@ import { summarize, toDateKey, walkDateKey } from '../../utils/walkStats';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
-// 산책 기록 목록: 한 달씩 보여주고, 누르면 산책 결과(경로·사진) 화면으로 이동
-export function WalkHistoryScreen({ navigation }: RootScreenProps<'WalkHistory'>) {
+// 산책 기록을 월별로 보여주고 선택한 산책을 상세 화면 또는 지도에서 연다.
+export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHistory'>) {
+  const pickForMap = route.params?.pickForMap === true;
   const now = new Date();
   // 보고 있는 달의 1일
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
@@ -35,8 +36,16 @@ export function WalkHistoryScreen({ navigation }: RootScreenProps<'WalkHistory'>
   const total = summarize(list);
   const groups = groupByDate(list);
 
+  const openWalk = (walkId: number) => {
+    if (pickForMap) {
+      navigation.popTo('Tabs', { screen: '지도', params: { walkId } });
+      return;
+    }
+    navigation.navigate('WalkResult', { walkId });
+  };
+
   return (
-    <Screen title="산책 기록" onBack={navigation.goBack}>
+    <Screen title={pickForMap ? '지도에서 볼 산책 선택' : '산책 기록'} onBack={navigation.goBack}>
       <View style={styles.monthBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="이전 달" hitSlop={10} onPress={() => moveMonth(-1)}>
           <MaterialCommunityIcons name="chevron-left" size={26} color={colors.ink} />
@@ -62,7 +71,7 @@ export function WalkHistoryScreen({ navigation }: RootScreenProps<'WalkHistory'>
               <Text style={styles.empty}>{walks.error}</Text>
               <AppButton label="다시 시도" variant="ghost" onPress={reload} />
             </>
-          ) : <ActivityIndicator color={colors.forest} />}
+          ) : <ActivityIndicator color={colors.inkSoft} />}
         </View>
       ) : list.length === 0 ? (
         <View style={styles.center}>
@@ -77,10 +86,10 @@ export function WalkHistoryScreen({ navigation }: RootScreenProps<'WalkHistory'>
               <Pressable
                 key={walk.id}
                 accessibilityRole="button"
-                onPress={() => navigation.navigate('WalkResult', { walkId: walk.id })}
+                onPress={() => openWalk(walk.id)}
                 style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
               >
-                <View style={styles.itemIcon}><MaterialCommunityIcons name="walk" size={20} color={colors.forest} /></View>
+                <View style={styles.itemIcon}><MaterialCommunityIcons name="walk" size={20} color={colors.inkSoft} /></View>
                 <View style={styles.itemCopy}>
                   <Text style={styles.itemTitle}>{formatDistance(walk.distanceMeters)} · {formatDuration(walk.durationSeconds)}</Text>
                   <Text style={styles.itemBody}>{walk.startedAt.slice(11, 16)} 시작{walk.dogName ? ` · ${walk.dogName}` : ''}</Text>
@@ -134,7 +143,7 @@ const styles = StyleSheet.create({
   groupTitle: { ...typography.label, color: colors.inkSoft },
   item: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.md, padding: spacing.md },
   itemPressed: { backgroundColor: colors.ivory },
-  itemIcon: { alignItems: 'center', backgroundColor: colors.forestSoft, borderRadius: radius.md, height: 38, justifyContent: 'center', width: 38 },
+  itemIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 38, justifyContent: 'center', width: 38 },
   itemCopy: { flex: 1 },
   itemTitle: { ...typography.label, color: colors.ink },
   itemBody: { ...typography.caption, color: colors.inkSoft, marginTop: 2 },

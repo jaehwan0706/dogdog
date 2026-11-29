@@ -214,6 +214,6 @@ const styles = StyleSheet.create({
   previewCopy: { flex: 1, justifyContent: 'center' },
   previewName: { color: colors.ink, ...typography.label },
   previewDescription: { color: colors.inkSoft, marginTop: spacing.xs, ...typography.caption },
-  previewLink: { color: colors.forest, marginTop: spacing.sm, ...typography.label },
+  previewLink: { color: colors.inkSoft, marginTop: spacing.sm, ...typography.label },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
 });

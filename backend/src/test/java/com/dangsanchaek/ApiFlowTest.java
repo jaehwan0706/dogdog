@@ -45,6 +45,7 @@ class ApiFlowTest {
         String signup = call(post("/auth/signup"), null, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.isNewUser").value(true))
                 .andExpect(jsonPath("$.user.provider").value("LOCAL"))
+                .andExpect(jsonPath("$.user.nicknameSetupRequired").value(false))
                 .andReturn().getResponse().getContentAsString();
 
         // 이메일 중복
@@ -86,6 +87,35 @@ class ApiFlowTest {
     }
 
     @Test
+    void 신규_보호자_닉네임_설정_상태는_반려견_등록과_로그인_복구_후에도_유지() throws Exception {
+        String signup = call(post("/auth/signup"), null, """
+                {"email":"%s","password":"walk1234"}""".formatted(uniqueEmail()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.nicknameSetupRequired").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String access = JsonPath.read(signup, "$.accessToken");
+        String refresh = JsonPath.read(signup, "$.refreshToken");
+        String suggestedName = JsonPath.read(signup, "$.user.nickname");
+
+        call(post("/dogs"), access, "{\"name\":\"보리\"}").andExpect(status().isCreated());
+        String resumed = call(post("/auth/refresh"), null, """
+                {"refreshToken":"%s"}""".formatted(refresh))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isNewUser").value(false))
+                .andExpect(jsonPath("$.user.nicknameSetupRequired").value(true))
+                .andReturn().getResponse().getContentAsString();
+
+        String resumedAccess = JsonPath.read(resumed, "$.accessToken");
+        call(patch("/users/me"), resumedAccess, """
+                {"nickname":"%s"}""".formatted(suggestedName))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nicknameSetupRequired").value(false));
+        call(get("/users/me"), resumedAccess, null)
+                .andExpect(jsonPath("$.nickname").value(suggestedName))
+                .andExpect(jsonPath("$.nicknameSetupRequired").value(false));
+    }
+
+    @Test
     void 소셜로그인_mock_신규가입후_재로그인_이메일충돌_탈퇴() throws Exception {
         String kakaoId = UUID.randomUUID().toString();
         String email = uniqueEmail();
@@ -95,6 +125,7 @@ class ApiFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isNewUser").value(true))
                 .andExpect(jsonPath("$.user.provider").value("KAKAO"))
+                .andExpect(jsonPath("$.user.nicknameSetupRequired").value(true))
                 .andReturn().getResponse().getContentAsString();
         call(post("/auth/social/kakao"), null, "{\"token\":\"mock:%s:%s\"}".formatted(kakaoId, email))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.isNewUser").value(false));
@@ -113,11 +144,17 @@ class ApiFlowTest {
 
         // 탈퇴
         String access = JsonPath.read(first, "$.accessToken");
+        call(post("/dogs"), access, "{\"name\":\"첫 반려견\"}").andExpect(status().isCreated());
         call(delete("/users/me"), access, null).andExpect(status().isNoContent());
         call(get("/users/me"), access, null).andExpect(status().isNotFound());
-        // 탈퇴 후 같은 소셜 계정은 신규 가입으로 처리
-        call(post("/auth/social/kakao"), null, "{\"token\":\"mock:%s:%s\"}".formatted(kakaoId, email))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.isNewUser").value(true));
+        // 탈퇴 후 같은 소셜 계정은 반려견 등록부터 다시 진행한다.
+        String rejoined = call(post("/auth/social/kakao"), null, "{\"token\":\"mock:%s:%s\"}".formatted(kakaoId, email))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isNewUser").value(true))
+                .andExpect(jsonPath("$.user.nicknameSetupRequired").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String rejoinedAccess = JsonPath.read(rejoined, "$.accessToken");
+        call(get("/dogs"), rejoinedAccess, null).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
 
     // ======================== 반려견 ========================
