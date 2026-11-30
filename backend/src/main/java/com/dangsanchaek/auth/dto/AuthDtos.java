@@ -49,7 +49,9 @@ public final class AuthDtos {
      */
     public record SocialLoginRequest(
             @NotBlank(message = "소셜 로그인 토큰이 필요합니다.") String token,
-            @Size(max = 20) String nickname
+            @Size(max = 20) String nickname,
+            // Apple 만: 로그인 때 받은 authorization code. 탈퇴 시 애플 연결 해제에 필요한 토큰을 받아 둔다
+            @Size(max = 1000) String authorizationCode
     ) {
     }
 

@@ -6,6 +6,7 @@ import com.dangsanchaek.auth.dto.AuthDtos.ChangePasswordRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.UpdateProfileRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.UserResponse;
 import com.dangsanchaek.auth.repository.UserRepository;
+import com.dangsanchaek.auth.service.social.AppleAuthClient;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +26,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final ApplicationEventPublisher eventPublisher;
+    private final AppleAuthClient appleAuthClient;
 
     @Transactional(readOnly = true)
     public UserResponse getMe(Long userId) {
@@ -63,8 +67,18 @@ public class UserService {
     @Transactional
     public void withdraw(Long userId) {
         User user = userReader.getActiveUser(userId);
+        String appleRefreshToken = user.getAppleRefreshToken();
         user.withdraw();
         tokenService.revokeAll(userId);
         eventPublisher.publishEvent(new UserWithdrawnEvent(userId));
+        // Apple 로그인 회원은 애플 쪽 연결도 끊는다 (심사 가이드라인 5.1.1(v)). 외부 호출이라 탈퇴가 확정된 뒤에 한다
+        if (appleRefreshToken != null) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    appleAuthClient.revoke(appleRefreshToken);
+                }
+            });
+        }
     }
 }

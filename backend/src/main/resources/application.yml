@@ -25,7 +25,12 @@ app:
   oauth:
     mock-enabled: false                # true 면 "mock:{id}:{email}" 소셜 토큰 허용 (로컬 테스트 전용)
     google-client-ids: ${GOOGLE_CLIENT_IDS:}   # 콤마 구분 (iOS, Android, Web 클라이언트 ID)
-    apple-client-ids: ${APPLE_CLIENT_IDS:}     # 콤마 구분 (Bundle ID, Services ID)
+    apple-client-ids: ${APPLE_CLIENT_IDS:}     # 콤마 구분 (Bundle ID, Services ID). 첫 번째 값이 앱 Bundle ID
+    apple:
+      # Apple 개발자 사이트 → Keys 의 Sign in with Apple 키. 탈퇴 시 애플 쪽 연결 해제(토큰 취소)에 쓴다
+      team-id: ${APPLE_TEAM_ID:}
+      key-id: ${APPLE_KEY_ID:}
+      private-key: ${APPLE_PRIVATE_KEY:}       # .p8 파일 내용 전체 (git 에 올리지 않음)
     web:
       # 소셜 서비스가 로그인 후 돌아올 이 서버 주소. 콘솔에 {callback-base-url}/auth/oauth/{kakao|naver|google}/callback 등록
       callback-base-url: ${OAUTH_CALLBACK_BASE_URL:}

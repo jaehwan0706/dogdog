@@ -68,7 +68,15 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 3. 발급된 클라이언트 ID·클라이언트 보안 비밀번호를 `application-local.yml` 의 `app.oauth.web.google.client-id`, `client-secret` 에 넣습니다 (운영: 환경 변수 `APP_OAUTH_WEB_GOOGLE_CLIENTID`, `APP_OAUTH_WEB_GOOGLE_CLIENTSECRET` — 스프링 규칙상 `-` 없이 붙여 씀). 둘 다 있어야 구글 로그인이 켜지고, 이 클라이언트 ID 로 발급된 ID 토큰은 서버가 자동으로 허용합니다.
 4. 구글은 리디렉션 URI 에 사설 IP(`192.168.x.x`)를 허용하지 않으므로, 휴대폰 시험은 `localhost` 대신 도메인(배포 서버나 터널 주소)이 필요합니다.
 
-앱 로그인 화면에는 카카오·구글만 있습니다. 서버의 네이버·애플 검증 코드는 남아 있지만 쓰지 않습니다.
+앱 로그인 화면에는 카카오·구글이 있고, **iOS 에서만 Apple 로그인**이 추가로 보입니다. 서버의 네이버 검증 코드는 남아 있지만 쓰지 않습니다.
+
+#### 애플 (iOS 앱 전용)
+웹 로그인 창을 쓰지 않고, 앱이 `expo-apple-authentication` 으로 받은 identity token 을 `POST /auth/social/apple` 로 보냅니다.
+1. Apple 개발자 사이트 → Identifiers 에서 App ID `com.dangsanchaek.app` 을 만들고 **Sign In with Apple** 을 켭니다.
+2. Keys 에서 Sign in with Apple 키를 만들고 .p8 파일을 받습니다 (한 번만 받을 수 있고, 저장소에 올리지 않음).
+3. 운영 환경 변수: `APPLE_CLIENT_IDS=com.dangsanchaek.app`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`(.p8 내용 전체).
+   identity token 검증은 `APPLE_CLIENT_IDS` 만 있으면 되고, 나머지 키는 로그인 때 받은 authorization code 로 Apple refresh token 을 받아 두었다가
+   **회원 탈퇴 때 애플 연결을 끊는 데**(App Store 심사 기준 5.1.1(v)) 씁니다. 키가 없거나 애플 서버 오류가 나도 로그인·탈퇴는 그대로 진행됩니다.
 
 ### 토큰
 - 로그인/가입 응답: `accessToken`(JWT, 30분) + `refreshToken`(14일, 1회용·사용 시 새로 발급)
@@ -87,7 +95,7 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 |---|---|---|
 | 인증 | 🔓 `POST /auth/signup` | 이메일 가입 `{email,password,nickname}` (비번: 영문+숫자 8~64자) |
 | | 🔓 `POST /auth/login` | 이메일 로그인 |
-| | 🔓 `POST /auth/social/{kakao\|google\|naver\|apple}` | 소셜 로그인/자동가입 `{token, nickname?}` |
+| | 🔓 `POST /auth/social/{kakao\|google\|naver\|apple}` | 소셜 로그인/자동가입 `{token, nickname?, authorizationCode?}` (`authorizationCode` 는 Apple 만) |
 | | 🔓 `POST /auth/refresh` | 토큰 재발급 `{refreshToken}` |
 | | 🔓 `POST /auth/logout` | 로그아웃 `{refreshToken}` |
 | | 🔓 `GET /auth/check-email?email=` · `GET /auth/check-nickname?nickname=` | 중복 확인 |
