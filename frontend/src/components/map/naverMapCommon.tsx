@@ -7,7 +7,8 @@ import type { RouteSpeedSegment } from '../../utils/walkRouteSpeed';
 import type { MapCamera } from './naverMapHtml';
 
 // .env 의 EXPO_PUBLIC_ 값은 빌드 때 JS 번들에 들어감 (웹 지도 키는 원래 공개되는 값이고, 네이버 콘솔의 URL 제한으로 보호)
-export const CLIENT_ID = process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '';
+// 빌드 환경변수에 붙여넣을 때 섞인 앞뒤 공백·줄바꿈은 다른 키로 인식돼 인증이 실패하므로 지운다 (#34)
+export const CLIENT_ID = (process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '').trim();
 
 export type MapError = 'missingClientId' | 'authFailure' | 'loadError';
 

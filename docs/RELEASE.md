@@ -65,7 +65,7 @@ EAS 프로젝트는 팀 계정 `jaehwanboks-team` 에 있다 (`frontend/app.json
    | 변수 | 내용 |
    |---|---|
    | `EXPO_PUBLIC_API_BASE_URL` | 운영 서버 주소 (예: `https://dangsanchaek-api.onrender.com`). 없으면 빌드가 멈춘다 |
-   | `EXPO_PUBLIC_NAVER_MAP_CLIENT_ID` | 네이버 지도 Client ID. 앱 안 지도는 `http://localhost` 출처로 열리므로 NCP 에 등록돼 있어야 한다 |
+   | `EXPO_PUBLIC_NAVER_MAP_CLIENT_ID` | 네이버 지도 Client ID. 앱 안 지도는 `https://dogdog-frontend.vercel.app` 출처로 열리므로 NCP Web 서비스 URL 에 이 주소가 등록돼 있어야 한다 (`http://localhost` 는 TestFlight 빌드에서 인증 실패, #34) |
 
 2. **iOS 빌드** — `frontend` 폴더에서 `npx eas-cli@latest build -p ios --profile production`.
    Apple ID 로그인은 본인이 직접 입력하고, 인증서·프로비저닝 프로필은 EAS 가 만들게 둔다 (Sign In with Apple 기능도 자동으로 켜진다).
