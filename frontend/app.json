@@ -11,6 +11,12 @@
     ],
     "plugins": [
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "68f3b8af-d41e-4403-be30-fb534be7a5e0"
+      }
+    },
+    "owner": "jaehwanboks-team"
   }
 }
