@@ -8,6 +8,7 @@ import com.dangsanchaek.auth.dto.AuthDtos.SignupRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SocialLoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.TokenResponse;
 import com.dangsanchaek.auth.repository.UserRepository;
+import com.dangsanchaek.auth.service.social.AppleAuthClient;
 import com.dangsanchaek.auth.service.social.SocialProfile;
 import com.dangsanchaek.auth.service.social.SocialTokenVerifierRegistry;
 import com.dangsanchaek.common.exception.BusinessException;
@@ -30,6 +31,7 @@ public class AuthService {
     private final NicknameGenerator nicknameGenerator;
     private final SocialTokenVerifierRegistry socialVerifiers;
     private final AdminProperties adminProperties;
+    private final AppleAuthClient appleAuthClient;
 
     @Transactional
     public TokenResponse signup(SignupRequest request) {
@@ -66,20 +68,34 @@ public class AuthService {
      */
     @Transactional
     public TokenResponse socialLogin(String providerPath, SocialLoginRequest request) {
-        return loginWithSocialToken(AuthProvider.fromSocialPath(providerPath), request.token(), request.nickname());
+        AuthProvider provider = AuthProvider.fromSocialPath(providerPath);
+        SocialUser social = resolveSocialUser(provider, request.token(), request.nickname());
+        User user = social.user();
+        // Apple: 탈퇴 때 애플 연결을 끊을 수 있도록 refresh token 을 한 번 받아 둔다
+        if (provider == AuthProvider.APPLE && user.getAppleRefreshToken() == null) {
+            appleAuthClient.exchangeCode(request.authorizationCode()).ifPresent(user::linkAppleRefreshToken);
+        }
+        return tokenService.issue(user, social.isNew());
     }
 
     /** 소셜 토큰을 검증해 로그인하거나 처음이면 가입시킨다. 앱 SDK 토큰과 서버 웹 로그인 콜백이 함께 쓴다. */
     @Transactional
     public TokenResponse loginWithSocialToken(AuthProvider provider, String token, String nickname) {
-        SocialProfile profile = socialVerifiers.verify(provider, token);
+        SocialUser social = resolveSocialUser(provider, token, nickname);
+        return tokenService.issue(social.user(), social.isNew());
+    }
 
+    private SocialUser resolveSocialUser(AuthProvider provider, String token, String nickname) {
+        SocialProfile profile = socialVerifiers.verify(provider, token);
         return userRepository.findByProviderAndProviderId(provider, profile.providerId())
                 .map(user -> {
                     if (user.isSuspended()) throw new BusinessException(ErrorCode.USER_SUSPENDED);
-                    return tokenService.issue(user, false);
+                    return new SocialUser(user, false);
                 })
-                .orElseGet(() -> tokenService.issue(registerSocialUser(provider, profile, nickname), true));
+                .orElseGet(() -> new SocialUser(registerSocialUser(provider, profile, nickname), true));
+    }
+
+    private record SocialUser(User user, boolean isNew) {
     }
 
     @Transactional(readOnly = true)

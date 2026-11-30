@@ -53,6 +53,10 @@ public class User extends BaseTimeEntity {
     @Column(name = "provider_id", length = 255)
     private String providerId;
 
+    /** Apple 로그인 회원의 Apple refresh token. 탈퇴 시 애플 쪽 연결을 끊는 데 쓴다. 그 외 로그인은 null */
+    @Column(name = "apple_refresh_token", length = 500)
+    private String appleRefreshToken;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
@@ -127,6 +131,11 @@ public class User extends BaseTimeEntity {
         this.passwordHash = passwordHash;
     }
 
+    /** Apple 로그인 시 받은 Apple refresh token 을 보관한다 (탈퇴 시 애플 쪽 연결 해제용). */
+    public void linkAppleRefreshToken(String appleRefreshToken) {
+        this.appleRefreshToken = appleRefreshToken;
+    }
+
     /** 회원 탈퇴: 개인정보를 비식별화하고 상태만 남긴다. (게시글/댓글 작성자 표시는 "탈퇴회원_{id}") */
     public void withdraw() {
         this.status = UserStatus.DELETED;
@@ -135,6 +144,7 @@ public class User extends BaseTimeEntity {
         this.passwordHash = null;
         this.providerId = null;
         this.profileImageUrl = null;
+        this.appleRefreshToken = null;
         this.nickname = "탈퇴회원_" + id;
         this.nicknameSetupRequired = false;
     }

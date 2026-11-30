@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { API_BASE_URL, ApiError, apiRequest, setAccessTokenProvider, setUnauthorizedHandler } from '../client';
 import { authStore } from '../../store/authStore';
 import { tokenStorage } from '../../store/tokenStorage';
+import { requestAppleCredential } from './appleSignIn';
 import type { AuthProvider, LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
 
 // EXPO_PUBLIC_API_BASE_URL 이 없으면 서버 없이 화면만 넘어가도록 가짜 토큰을 발급한다 (마켓 mock 과 같은 기준)
@@ -102,6 +103,22 @@ export const authService = {
     if (error === 'CANCELLED') return false;
     if (typeof ticket !== 'string') throw new ApiError(401, String(error ?? 'SOCIAL_LOGIN_FAILED'), '소셜 로그인에 실패했어요. 다시 시도해 주세요.');
     await signIn(() => apiRequest<TokenResponse>('/auth/oauth/exchange', { method: 'POST', body: { ticket }, skipAuthRetry: true }));
+    return true;
+  },
+  // iOS Apple 로그인: 기기에서 받은 identity token 을 서버가 애플 공개키로 검증한다. 취소하면 false.
+  // authorizationCode 는 서버가 탈퇴 때 애플 연결을 끊는 데 쓴다.
+  async appleLogin(): Promise<boolean> {
+    if (isMockAuth) {
+      await signIn(() => Promise.resolve(mockToken('apple@dangsanchaek.dev', { provider: 'APPLE', isNewUser: true })));
+      return true;
+    }
+    const credential = await requestAppleCredential();
+    if (!credential) return false;
+    await signIn(() => apiRequest<TokenResponse>('/auth/social/apple', {
+      method: 'POST',
+      body: { token: credential.identityToken, nickname: credential.nickname, authorizationCode: credential.authorizationCode },
+      skipAuthRetry: true,
+    }));
     return true;
   },
   async logout() {
