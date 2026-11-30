@@ -39,6 +39,17 @@ services:
         sync: false
       - key: APP_OAUTH_WEB_GOOGLE_CLIENTSECRET
         sync: false
+      # Apple 로그인(iOS). identity token 의 aud 로 허용할 앱 Bundle ID
+      - key: APPLE_CLIENT_IDS
+        value: com.dangsanchaek.app
+      # Apple 개발자 사이트 → Keys 의 Sign in with Apple 키 (탈퇴 시 애플 연결 해제용)
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      # .p8 파일 내용 전체
+      - key: APPLE_PRIVATE_KEY
+        sync: false
       - key: PUBLIC_DATA_SERVICE_KEY
         sync: false
       - key: TMAP_APP_KEY

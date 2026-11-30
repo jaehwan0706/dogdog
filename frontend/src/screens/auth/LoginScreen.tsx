@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
 import { BrandWordmark } from '../../components/BrandWordmark';
+import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { SocialProvider } from '../../types/auth';
 
@@ -18,12 +19,12 @@ export function LoginScreen() {
   const [socialBusy, setSocialBusy] = useState(false);
 
   // 로그인 창을 닫거나 취소하면 조용히 원래 화면으로 돌아온다
-  const loginWithSocial = async (provider: SocialProvider) => {
+  const loginWithSocial = async (provider: SocialProvider | 'apple') => {
     if (socialBusy) return;
     setSocialBusy(true);
     setSocialError(null);
     try {
-      await authService.socialLogin(provider);
+      await (provider === 'apple' ? authService.appleLogin() : authService.socialLogin(provider));
     } catch (e) {
       setSocialError(e instanceof Error ? e.message : '소셜 로그인에 실패했어요.');
     } finally {
@@ -52,6 +53,7 @@ export function LoginScreen() {
           </View>
 
           <View style={styles.actions}>
+            <AppleLoginButton disabled={socialBusy} onPress={() => loginWithSocial('apple')} />
             <SocialButton disabled={socialBusy} icon="logo-google" label="Google로 계속하기" onPress={() => loginWithSocial('google')} />
             <SocialButton disabled={socialBusy} icon="chatbubble-ellipses-outline" label="카카오로 계속하기" onPress={() => loginWithSocial('kakao')} />
             <SocialButton disabled={socialBusy} icon="mail-outline" label="이메일로 로그인" onPress={() => setMode('emailLogin')} />

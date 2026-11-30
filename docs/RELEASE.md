@@ -14,8 +14,10 @@
 
 ## 2. 로그인
 
-- 소셜 로그인은 카카오·구글만 제공한다 (팀 결정). iOS 심사 기준 4.8 은 외부 소셜 로그인이 있으면 Apple 로그인 등
-  개인정보 보호 로그인을 함께 요구하므로, App Store 심사에서 지적되면 Apple 로그인 추가를 다시 검토한다.
+- 소셜 로그인은 카카오·구글 + **iOS 에서만 Apple 로그인**을 제공한다. iOS 심사 기준 4.8 은 외부 소셜 로그인이 있으면
+  Apple 로그인 등 개인정보 보호 로그인을 함께 요구하기 때문이다 (#28).
+- Apple: 개발자 사이트에 App ID `com.dangsanchaek.app`(Sign In with Apple 켬)과 Sign in with Apple **키(.p8)**를 만든다.
+  키는 탈퇴 시 애플 연결 해제(심사 기준 5.1.1(v))에 쓰며, .p8 파일은 저장소에 올리지 않는다.
 - 구글: Google Cloud 콘솔 OAuth 동의 화면을 '테스트' → **'프로덕션'으로 게시**해야 일반 사용자가 로그인할 수 있다.
 - 카카오·구글 콘솔에 운영 콜백 주소 등록: `{OAUTH_CALLBACK_BASE_URL}/auth/oauth/{kakao|google}/callback`
 
@@ -47,6 +49,8 @@
 | `OAUTH_ALLOWED_REDIRECTS` | `dangsanchaek://` |
 | `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET` | 카카오 |
 | `APP_OAUTH_WEB_GOOGLE_CLIENTID`, `APP_OAUTH_WEB_GOOGLE_CLIENTSECRET` | 구글 (스프링 규칙상 `-` 없이 붙여 쓴다) |
+| `APPLE_CLIENT_IDS` | Apple 로그인 허용 Bundle ID: `com.dangsanchaek.app` |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple 개발자 Team ID, Sign in with Apple 키 ID, .p8 파일 내용 전체 (탈퇴 시 애플 연결 해제) |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
 | `STORAGE_LOCAL_DIR` | 업로드 사진 폴더. 재배포해도 지워지지 않는 디스크로 |

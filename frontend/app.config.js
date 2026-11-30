@@ -32,6 +32,10 @@ module.exports = ({ config }) => ({
   ios: {
     ...config.ios,
     bundleIdentifier: APP_ID,
+    // 카카오·구글 로그인이 있으면 Apple 로그인도 함께 제공해야 한다 (App Store 심사 가이드라인 4.8)
+    usesAppleSignIn: true,
+    // HTTPS 외의 암호화를 쓰지 않아 수출 규정 면제 → 빌드마다 묻지 않게 한다
+    config: { ...config.ios?.config, usesNonExemptEncryption: false },
   },
   android: {
     ...config.android,
@@ -41,6 +45,7 @@ module.exports = ({ config }) => ({
   plugins: [
     ...(config.plugins ?? []),
     ...(splash ? [['expo-splash-screen', { image: splash, imageWidth: 200, resizeMode: 'contain', backgroundColor: SPLASH_BACKGROUND }]] : []),
+    'expo-apple-authentication',
     [
       // 위치 권한 요청 (iOS/Android 공통). iOS 는 권한 팝업에 이 문구가 표시됨
       'expo-location',
