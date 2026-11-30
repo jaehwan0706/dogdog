@@ -10,6 +10,12 @@ if (!process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID) {
   );
 }
 
+// 서버 주소가 빠진 채로 스토어 빌드가 만들어지면 앱이 가짜 로그인(mock)으로 동작하므로 EAS 빌드 서버에서는 멈춘다.
+// 값은 expo.dev → 프로젝트 → Environment variables 에 넣는다 (docs/RELEASE.md 참고)
+if (process.env.EAS_BUILD && !process.env.EXPO_PUBLIC_API_BASE_URL) {
+  throw new Error('[app.config] EXPO_PUBLIC_API_BASE_URL 이 EAS 환경변수에 없습니다. expo.dev 의 Environment variables 에 서버 주소를 넣어 주세요.');
+}
+
 // 스토어 등록용 앱 ID. 스토어에 한 번 올리면 바꿀 수 없다.
 const APP_ID = 'com.dangsanchaek.app';
 
