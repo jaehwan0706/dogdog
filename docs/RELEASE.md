@@ -54,3 +54,20 @@
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
 | `STORAGE_LOCAL_DIR` | 업로드 사진 폴더. 재배포해도 지워지지 않는 디스크로 |
+
+## 6. 앱 빌드 (EAS) · TestFlight
+
+EAS 프로젝트는 팀 계정 `jaehwanboks-team` 에 있다 (`frontend/app.json` 의 `owner`, `extra.eas.projectId`).
+
+1. **빌드 환경변수** — expo.dev → 프로젝트 → Environment variables 에 `production`(·`preview`) 환경으로 넣는다.
+   `.env` 는 저장소에 없으므로 EAS 빌드 서버에는 이 값만 들어간다.
+
+   | 변수 | 내용 |
+   |---|---|
+   | `EXPO_PUBLIC_API_BASE_URL` | 운영 서버 주소 (예: `https://dangsanchaek-api.onrender.com`). 없으면 빌드가 멈춘다 |
+   | `EXPO_PUBLIC_NAVER_MAP_CLIENT_ID` | 네이버 지도 Client ID. 앱 안 지도는 `http://localhost` 출처로 열리므로 NCP 에 등록돼 있어야 한다 |
+
+2. **iOS 빌드** — `frontend` 폴더에서 `npx eas-cli@latest build -p ios --profile production`.
+   Apple ID 로그인은 본인이 직접 입력하고, 인증서·프로비저닝 프로필은 EAS 가 만들게 둔다 (Sign In with Apple 기능도 자동으로 켜진다).
+3. **TestFlight 업로드** — `npx eas-cli@latest submit -p ios --latest`. App Store Connect 에 `com.dangsanchaek.app` 앱이 먼저 있어야 한다.
+4. **확인** — TestFlight 로 설치해 Apple·카카오·구글·이메일 로그인, 지도, 산책 기록, 사진 핀, 탈퇴를 확인한다.
