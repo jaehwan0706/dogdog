@@ -14,8 +14,10 @@ import { buildNaverMapHtml } from './naverMapHtml';
 
 // 앱(iOS/Android)용. 웹에서는 NaverWebMap.web.tsx 가 대신 쓰임 (react-native-webview 가 웹 미지원)
 
-// 네이버 콘솔 "Web 서비스 URL" 에 이 주소를 등록해야 인증이 통과됨
-const BASE_URL = 'http://localhost';
+// 지도 HTML 을 이 주소에서 온 페이지로 띄운다 (실제로 이 사이트를 불러오지는 않고 이름만 빌려 쓴다).
+// 네이버 콘솔 "Web 서비스 URL" 에 이 주소를 등록해야 인증이 통과됨.
+// http://localhost 는 정식 빌드(TestFlight)에서 인증이 실패해(#34), 등록된 https 웹 주소를 쓴다.
+const BASE_URL = 'https://dogdog-frontend.vercel.app';
 
 // react-native-webview 14 의 공용 타입은 WebView 를 ref 없는 함수 컴포넌트로 선언해 둠
 // (iOS/Android 실제 구현은 forwardRef 라 ref 가 동작함) → 쓰는 메서드만 ref 타입으로 직접 정의
