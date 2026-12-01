@@ -6,8 +6,8 @@ import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
-import { LEGAL_LINKS } from '../../constants/legal';
-import { openPage } from '../../utils/openPage';
+import type { LegalDocId } from '../../legal';
+import { LegalDocumentScreen } from '../legal/LegalDocumentScreen';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { SocialProvider } from '../../types/auth';
 
@@ -19,6 +19,17 @@ export function LoginScreen() {
   const [mode, setMode] = useState<AuthMode>('landing');
   const [socialError, setSocialError] = useState<string | null>(null);
   const [socialBusy, setSocialBusy] = useState(false);
+  // 로그인 전에도 개인정보처리방침을 앱 화면으로 볼 수 있다 (Android 뒤로가기로 닫힘)
+  const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null);
+
+  useEffect(() => {
+    if (!legalDoc) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setLegalDoc(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [legalDoc]);
 
   // 로그인 창을 닫거나 취소하면 조용히 원래 화면으로 돌아온다
   const loginWithSocial = async (provider: SocialProvider | 'apple') => {
@@ -33,6 +44,10 @@ export function LoginScreen() {
       setSocialBusy(false);
     }
   };
+
+  if (legalDoc) {
+    return <LegalDocumentScreen doc={legalDoc} onBack={() => setLegalDoc(null)} />;
+  }
 
   if (mode !== 'landing') {
     return <EmailAuthScreen mode={mode} onBack={() => setMode('landing')} onSwitch={() => setMode(mode === 'emailLogin' ? 'signUp' : 'emailLogin')} />;
@@ -68,7 +83,7 @@ export function LoginScreen() {
 
           <Text style={styles.legal}>
             계속하면 이용약관 및{' '}
-            <Text accessibilityRole="link" onPress={() => openPage(LEGAL_LINKS.privacyPolicy)} style={styles.legalLink}>개인정보처리방침</Text>
+            <Text accessibilityRole="link" onPress={() => setLegalDoc('privacy')} style={styles.legalLink}>개인정보처리방침</Text>
             에 동의하게 됩니다.
           </Text>
         </View>

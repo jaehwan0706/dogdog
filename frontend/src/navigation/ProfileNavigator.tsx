@@ -13,6 +13,8 @@ import { AdminUsersScreen } from '../screens/admin/AdminUsersScreen';
 import { AdminProductsScreen } from '../screens/admin/AdminProductsScreen';
 import { AdminProductEditScreen } from '../screens/admin/AdminProductEditScreen';
 import { AdminOrdersScreen } from '../screens/admin/AdminOrdersScreen';
+import { LegalDocumentScreen } from '../screens/legal/LegalDocumentScreen';
+import type { LegalDocId } from '../legal';
 
 // 설정 탭 내부 이동: 프로필, 반려견 관리, 활동과 계정 설정
 export type ProfileStackParamList = {
@@ -28,6 +30,7 @@ export type ProfileStackParamList = {
   AdminProducts: undefined;
   AdminProductEdit: { productId?: number }; // 없으면 새로 등록
   AdminOrders: undefined;
+  LegalDocument: { doc: LegalDocId }; // 개인정보처리방침, 계정 삭제 안내
 };
 
 export type ProfileScreenProps<Name extends keyof ProfileStackParamList> = NativeStackScreenProps<ProfileStackParamList, Name>;
@@ -55,6 +58,9 @@ export function ProfileNavigator() {
       <Stack.Screen name="AdminProducts" component={AdminProductsScreen} />
       <Stack.Screen name="AdminProductEdit" component={AdminProductEditScreen} />
       <Stack.Screen name="AdminOrders" component={AdminOrdersScreen} />
+      <Stack.Screen name="LegalDocument">
+        {({ navigation, route }) => <LegalDocumentScreen doc={route.params.doc} onBack={navigation.goBack} />}
+      </Stack.Screen>
     </Stack.Navigator>
   );
 }
