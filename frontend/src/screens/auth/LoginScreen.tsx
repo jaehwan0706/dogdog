@@ -6,6 +6,8 @@ import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
+import { LEGAL_LINKS } from '../../constants/legal';
+import { openPage } from '../../utils/openPage';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { SocialProvider } from '../../types/auth';
 
@@ -64,7 +66,11 @@ export function LoginScreen() {
             {socialBusy ? <Text style={styles.loginHint}>인증을 취소하려면 열린 창의 닫기 또는 뒤로가기를 눌러주세요.</Text> : null}
           </View>
 
-          <Text style={styles.legal}>계속하면 이용약관 및 개인정보처리방침에 동의하게 됩니다.</Text>
+          <Text style={styles.legal}>
+            계속하면 이용약관 및{' '}
+            <Text accessibilityRole="link" onPress={() => openPage(LEGAL_LINKS.privacyPolicy)} style={styles.legalLink}>개인정보처리방침</Text>
+            에 동의하게 됩니다.
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -160,6 +166,7 @@ const styles = StyleSheet.create({
   signupText: { ...typography.body, color: colors.inkSoft },
   signupAccent: { color: colors.orange, fontWeight: '700' },
   legal: { ...typography.caption, color: colors.inkFaint, textAlign: 'center' },
+  legalLink: { color: colors.inkSoft, textDecorationLine: 'underline' },
   pressed: { opacity: 0.7 },
   formPage: { alignSelf: 'center', maxWidth: 460, width: '100%' },
   backButton: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.section, minHeight: 44 },
