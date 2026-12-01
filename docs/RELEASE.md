@@ -78,3 +78,15 @@ EAS 프로젝트는 팀 계정 `jaehwanboks-team` 에 있다 (`frontend/app.json
    Apple ID 로그인은 본인이 직접 입력하고, 인증서·프로비저닝 프로필은 EAS 가 만들게 둔다 (Sign In with Apple 기능도 자동으로 켜진다).
 3. **TestFlight 업로드** — `npx eas-cli@latest submit -p ios --latest`. App Store Connect 에 `com.dangsanchaek.app` 앱이 먼저 있어야 한다.
 4. **확인** — TestFlight 로 설치해 Apple·카카오·구글·이메일 로그인, 지도, 산책 기록, 사진 핀, 탈퇴를 확인한다.
+
+## 7. 앱 버전 올리기
+
+- 사용자에게 보이는 앱 버전은 `frontend/app.json` 의 `"version"` 한 곳에서 정한다 (`package.json` 의 version 도 같이 맞춘다).
+  빌드 번호(iOS buildNumber·Android versionCode)는 EAS 가 빌드할 때마다 자동으로 올린다 (`eas.json` 의 `autoIncrement`).
+- App Store Connect 의 버전 번호와 빌드 안의 앱 버전이 **글자 그대로 같아야** 그 빌드를 선택할 수 있다 (예: 둘 다 `1.0.0`).
+  한 번 출시한 버전 번호로는 다시 올릴 수 없으니, 스토어에 낼 때마다 번호를 올린다.
+- 번호 규칙 (주.부.수):
+  - 버그 수정·작은 개선 → 세 번째 자리 (`1.0.0` → `1.0.1`)
+  - 새 기능 추가 → 두 번째 자리 (`1.0.1` → `1.1.0`)
+  - 앱이 크게 바뀔 때(전체 개편 등) → 첫 번째 자리 (`1.1.0` → `2.0.0`)
+- 순서: 버전 올리는 이슈·PR(`chore: 버전 1.0.1` 등) → develop → main 승격 → EAS 빌드 → 스토어에 같은 번호로 새 버전 → 심사 제출
