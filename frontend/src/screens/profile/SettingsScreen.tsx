@@ -8,9 +8,7 @@ import { Screen } from '../../components/Screen';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import { LEGAL_LINKS } from '../../constants/legal';
 import { confirmAction, notify } from '../../utils/dialog';
-import { openPage } from '../../utils/openPage';
 
 export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'SettingsHome'> & { showAdmin: boolean }) {
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -55,8 +53,8 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>정보</Text>
         <View style={styles.group}>
-          <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => openPage(LEGAL_LINKS.privacyPolicy)} />
-          <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => openPage(LEGAL_LINKS.accountDeletion)} />
+          <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} />
+          <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'account-deletion' })} />
         </View>
       </View>
 
