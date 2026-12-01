@@ -25,6 +25,9 @@
 
 - 이용약관·개인정보처리방침·위치기반서비스 약관 문서와 앱 안 동의 화면은 팀원이 준비한다.
 - 개인정보처리방침 주소는 구글 플레이·App Store 등록 화면에도 넣는다.
+- 공개 문서 주소(노션 게시 페이지)는 `frontend/src/constants/legal.ts` 의 `LEGAL_LINKS` 한곳에 둔다.
+  앱은 설정 → 정보(개인정보처리방침·계정 삭제 안내)와 로그인 화면 문구에서 이 주소를 연다 (#37).
+  주소를 바꾸면 스토어 등록 화면의 URL 도 같이 바꾼다.
 - 케어 품앗이 면책 문구(`frontend/src/constants/legal.ts` 의 `CARE_SHARE_LIABILITY_TEXT`)는 팀이 최종 검토한다.
   글 작성·참여 신청 때 앱이 동의를 받고 서버가 확인한다 (`LIABILITY_AGREEMENT_REQUIRED`).
 

@@ -8,7 +8,9 @@ import { Screen } from '../../components/Screen';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
+import { LEGAL_LINKS } from '../../constants/legal';
 import { confirmAction, notify } from '../../utils/dialog';
+import { openPage } from '../../utils/openPage';
 
 export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'SettingsHome'> & { showAdmin: boolean }) {
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -47,6 +49,14 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
           <SettingsRow icon="ban-outline" title="차단한 사용자" onPress={() => navigation.navigate('BlockedUsers')} />
           <SettingsRow icon="log-out-outline" title="로그아웃" separated onPress={() => authService.logout()} />
           <SettingsRow icon="trash-outline" title="회원 탈퇴" separated destructive onPress={withdraw} />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>정보</Text>
+        <View style={styles.group}>
+          <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => openPage(LEGAL_LINKS.privacyPolicy)} />
+          <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => openPage(LEGAL_LINKS.accountDeletion)} />
         </View>
       </View>
 
