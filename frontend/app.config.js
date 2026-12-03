@@ -60,6 +60,11 @@ module.exports = ({ config }) => ({
       {
         locationWhenInUsePermission:
           '내 주변 산책로와 시설을 보여주고 산책 경로를 기록하려면 위치 권한이 필요해요.',
+        // 앱을 사용하는 동안만 위치를 쓴다. '항상 허용'과 동작 권한은 요청하지 않으므로 기본 문구도 넣지 않는다
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
       },
     ],
     [
