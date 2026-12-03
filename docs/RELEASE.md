@@ -60,13 +60,25 @@
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple 개발자 Team ID, Sign in with Apple 키 ID, .p8 파일 내용 전체 (탈퇴 시 애플 연결 해제) |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
-| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
-| `STORAGE_S3_BUCKET` | `uploads` (비공개 버킷, 10MB, image/jpeg·png·webp·heic) |
-| `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` | 같은 화면 S3 Access Keys 에서 만든 키. 모든 버킷에 접근하는 강한 키라 Render 에만 넣는다 |
+| `SUPABASE_STORAGE_ENDPOINT`, `SUPABASE_STORAGE_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
+| `SUPABASE_STORAGE_BUCKET` | `uploads` (비공개 버킷, 10MB, image/jpeg·png·webp·heic) |
+| `SUPABASE_STORAGE_ACCESS_KEY`, `SUPABASE_STORAGE_SECRET_KEY` | 같은 화면 S3 Access Keys 에서 만든 키. 모든 버킷에 접근하는 강한 키라 Render 에만 넣는다 |
 
 - 사진은 버킷이 있으면 Supabase Storage, 없으면(로컬·테스트) 서버 디스크(`STORAGE_LOCAL_DIR`)에 저장된다.
   어느 쪽이든 앱은 서버가 서명한 `/files/...` 주소로 사진을 받으므로 버킷을 공개할 필요가 없다 (#46).
-- Render 무료 디스크는 재배포·재시작 때 지워지므로, 운영에서는 반드시 버킷 값을 넣는다. Render 는 Starter 요금제(잠들지 않음).
+- Render 디스크는 재배포·재시작 때 지워지므로, 운영에서는 반드시 버킷 값을 넣는다. Render 는 Starter 요금제(잠들지 않음).
+- 공개 범위: 업로드하는 사진은 사진 핀(`photo-pins/`)과 반려견 프로필(`dog-profiles/`)뿐이고 둘 다 본인만 보므로 **비공개 버킷 하나**에
+  폴더로 나눠 저장하고 1시간짜리 서명 주소로만 내려준다. 커뮤니티 글 사진 업로드 기능이 생기면 그때 공개 버킷을 따로 만든다.
+
+### 서버 디스크에 남은 사진 옮기기 (버킷 값을 넣기 전에 한 번)
+
+Render 에서 환경변수를 저장하거나 새로 배포하는 순간 예전 디스크가 사라진다. 남은 사진이 있으면 **먼저** 옮긴다.
+
+1. Render → 서비스 → **Shell** 에서 `find / -type d -name photo-pins 2>/dev/null` 로 업로드 폴더를 찾고(보통 `/data/uploads`) `ls` 로 사진이 있는지 본다.
+   없으면(이미 재배포됨) 옮길 것이 없고, 예전 사진은 되살릴 수 없다.
+2. 있으면 Render → **Connect → SSH** 의 주소로 내 컴퓨터에서 받는다: `scp -s -r {SSH 주소}:{업로드 폴더} ./uploads`
+3. Supabase → Storage → `uploads` 버킷에 받은 `photo-pins`, `dog-profiles` 폴더를 **폴더째 끌어다 놓는다** (폴더·파일 이름을 바꾸지 않는다).
+4. 그다음 Render 에 `SUPABASE_STORAGE_*` 를 넣고 배포한다. DB 에는 `photo-pins/파일이름` 만 있어 DB 는 고칠 것이 없다.
 
 ## 6. 앱 빌드 (EAS) · TestFlight
 

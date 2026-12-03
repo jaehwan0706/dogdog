@@ -59,13 +59,13 @@ services:
         value: mock
       # 업로드 사진 저장소: Supabase Storage (S3 호환). Render 디스크는 재배포·재시작 때 지워지므로 여기에 저장한다
       # Supabase → Project Settings → Storage → S3 Connection 의 Endpoint·Region, S3 Access Keys 로 만든 키
-      - key: STORAGE_S3_ENDPOINT
+      - key: SUPABASE_STORAGE_ENDPOINT
         sync: false
-      - key: STORAGE_S3_REGION
+      - key: SUPABASE_STORAGE_REGION
         sync: false
-      - key: STORAGE_S3_BUCKET
+      - key: SUPABASE_STORAGE_BUCKET
         value: uploads
-      - key: STORAGE_S3_ACCESS_KEY
+      - key: SUPABASE_STORAGE_ACCESS_KEY
         sync: false
-      - key: STORAGE_S3_SECRET_KEY
+      - key: SUPABASE_STORAGE_SECRET_KEY
         sync: false

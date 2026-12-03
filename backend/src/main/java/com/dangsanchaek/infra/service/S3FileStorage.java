@@ -99,6 +99,10 @@ public class S3FileStorage implements FileStorage {
     }
 
     private static S3Client createClient(StorageProperties.S3 config) {
+        require(config.endpoint(), "SUPABASE_STORAGE_ENDPOINT");
+        require(config.region(), "SUPABASE_STORAGE_REGION");
+        require(config.accessKey(), "SUPABASE_STORAGE_ACCESS_KEY");
+        require(config.secretKey(), "SUPABASE_STORAGE_SECRET_KEY");
         return S3Client.builder()
                 .endpointOverride(URI.create(config.endpoint().strip()))
                 .region(Region.of(config.region().strip()))
@@ -109,5 +113,12 @@ public class S3FileStorage implements FileStorage {
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
                 .build();
+    }
+
+    /** 버킷만 넣고 나머지를 빠뜨리면 서버를 켤 때 어떤 값이 없는지 바로 알려준다. */
+    private static void require(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("사진 저장소 환경변수 " + name + " 이(가) 없습니다.");
+        }
     }
 }
