@@ -34,6 +34,9 @@ public enum ErrorCode {
     INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),
     USER_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정입니다. 고객센터로 문의해 주세요."),
 
+    // 위치정보
+    LOCATION_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "위치정보 이용에 동의해야 이용할 수 있습니다."),
+
     // 반려견
     DOG_NOT_FOUND(HttpStatus.NOT_FOUND, "반려견 정보를 찾을 수 없습니다."),
     DOG_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "반려견은 최대 10마리까지 등록할 수 있습니다."),

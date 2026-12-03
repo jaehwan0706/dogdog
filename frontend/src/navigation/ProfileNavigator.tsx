@@ -13,6 +13,7 @@ import { AdminUsersScreen } from '../screens/admin/AdminUsersScreen';
 import { AdminProductsScreen } from '../screens/admin/AdminProductsScreen';
 import { AdminProductEditScreen } from '../screens/admin/AdminProductEditScreen';
 import { AdminOrdersScreen } from '../screens/admin/AdminOrdersScreen';
+import { LocationSettingsScreen } from '../screens/profile/LocationSettingsScreen';
 import { LegalDocumentScreen } from '../screens/legal/LegalDocumentScreen';
 import type { LegalDocId } from '../legal';
 
@@ -30,6 +31,7 @@ export type ProfileStackParamList = {
   AdminProducts: undefined;
   AdminProductEdit: { productId?: number }; // 없으면 새로 등록
   AdminOrders: undefined;
+  LocationSettings: undefined;
   LegalDocument: { doc: LegalDocId }; // 개인정보처리방침, 계정 삭제 안내
 };
 
@@ -58,6 +60,7 @@ export function ProfileNavigator() {
       <Stack.Screen name="AdminProducts" component={AdminProductsScreen} />
       <Stack.Screen name="AdminProductEdit" component={AdminProductEditScreen} />
       <Stack.Screen name="AdminOrders" component={AdminOrdersScreen} />
+      <Stack.Screen name="LocationSettings" component={LocationSettingsScreen} />
       <Stack.Screen name="LegalDocument">
         {({ navigation, route }) => <LegalDocumentScreen doc={route.params.doc} onBack={navigation.goBack} />}
       </Stack.Screen>

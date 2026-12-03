@@ -16,7 +16,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
   const withdraw = () =>
     confirmAction({
       title: '정말 탈퇴할까요?',
-      message: '반려견 정보와 작성한 글이 모두 삭제되고 되돌릴 수 없어요.',
+      message: '반려견·산책 기록·사진 핀이 모두 삭제되고 되돌릴 수 없어요. 작성한 글과 댓글은 "탈퇴회원" 이름으로 남아요.',
       confirmText: '탈퇴하기',
       destructive: true,
       onConfirm: () => userService.withdraw().catch((e: Error) => notify('탈퇴하지 못했어요', e.message)),
@@ -45,6 +45,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
         <Text accessibilityRole="header" style={styles.sectionTitle}>계정</Text>
         <View style={styles.group}>
           <SettingsRow icon="ban-outline" title="차단한 사용자" onPress={() => navigation.navigate('BlockedUsers')} />
+          <SettingsRow icon="location-outline" title="위치정보 이용 동의" separated onPress={() => navigation.navigate('LocationSettings')} />
           <SettingsRow icon="log-out-outline" title="로그아웃" separated onPress={() => authService.logout()} />
           <SettingsRow icon="trash-outline" title="회원 탈퇴" separated destructive onPress={withdraw} />
         </View>

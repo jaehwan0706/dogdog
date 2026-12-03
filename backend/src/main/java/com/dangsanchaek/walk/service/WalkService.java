@@ -7,6 +7,8 @@ import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.dog.domain.Dog;
 import com.dangsanchaek.dog.repository.DogRepository;
+import com.dangsanchaek.location.domain.LocationConsentWithdrawnEvent;
+import com.dangsanchaek.location.service.LocationConsentService;
 import com.dangsanchaek.walk.domain.Walk;
 import com.dangsanchaek.walk.domain.WalkPoint;
 import com.dangsanchaek.walk.domain.WalkStatus;
@@ -37,11 +39,13 @@ public class WalkService {
     private final WalkPointRepository walkPointRepository;
     private final DogRepository dogRepository;
     private final UserReader userReader;
+    private final LocationConsentService locationConsentService;
 
     /** 이미 진행 중인 산책이 있으면 새로 시작하지 않는다. 앱은 GET /walks/current 로 이어서 하거나 종료한다. */
     @Transactional
     public WalkResponse start(Long userId, Long dogId) {
         User owner = userReader.getActiveUser(userId);
+        locationConsentService.requireNotWithdrawn(userId);
         if (walkRepository.findFirstByOwnerIdAndStatusOrderByIdDesc(userId, WalkStatus.IN_PROGRESS).isPresent()) {
             throw new BusinessException(ErrorCode.WALK_ALREADY_IN_PROGRESS);
         }
@@ -103,6 +107,13 @@ public class WalkService {
     @EventListener
     public void onUserWithdrawn(UserWithdrawnEvent event) {
         walkRepository.deleteAllByOwnerId(event.userId());
+    }
+
+    /** 위치정보 동의 철회: 경로 좌표와 진행 중인 산책을 지운다. 끝난 산책의 날짜·거리·시간은 위치가 아니므로 남긴다. */
+    @EventListener
+    public void onLocationConsentWithdrawn(LocationConsentWithdrawnEvent event) {
+        walkPointRepository.deleteAllByOwnerId(event.userId());
+        walkRepository.deleteAllByOwnerIdAndStatus(event.userId(), WalkStatus.IN_PROGRESS);
     }
 
     /** 이미 저장된 seq 와 한 요청 안의 중복 seq 는 건너뛴다. 저장 후 마지막 seq 를 돌려준다. */

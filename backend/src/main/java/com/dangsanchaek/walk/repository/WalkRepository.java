@@ -26,4 +26,8 @@ public interface WalkRepository extends JpaRepository<Walk, Long> {
     @Modifying
     @Query("delete from Walk w where w.owner.id = :ownerId")
     int deleteAllByOwnerId(Long ownerId);
+
+    @Modifying
+    @Query("delete from Walk w where w.owner.id = :ownerId and w.status = :status")
+    int deleteAllByOwnerIdAndStatus(Long ownerId, WalkStatus status);
 }

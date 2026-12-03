@@ -6,6 +6,8 @@ import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.infra.service.FileStorage;
+import com.dangsanchaek.location.domain.LocationConsentWithdrawnEvent;
+import com.dangsanchaek.location.service.LocationConsentService;
 import com.dangsanchaek.map.domain.PhotoPin;
 import com.dangsanchaek.map.dto.PhotoPinDtos.PhotoPinCreateRequest;
 import com.dangsanchaek.map.dto.PhotoPinDtos.PhotoPinResponse;
@@ -31,10 +33,12 @@ public class PhotoPinService {
     private final UserReader userReader;
     private final FileStorage fileStorage;
     private final WalkRepository walkRepository;
+    private final LocationConsentService locationConsentService;
 
     @Transactional
     public PhotoPinResponse create(Long userId, PhotoPinCreateRequest request, MultipartFile image) {
         User owner = userReader.getActiveUser(userId);
+        locationConsentService.requireNotWithdrawn(userId);
         if (request.walkId() != null && !walkRepository.existsByIdAndOwnerId(request.walkId(), userId)) {
             throw new BusinessException(ErrorCode.WALK_NOT_FOUND);
         }
@@ -72,8 +76,18 @@ public class PhotoPinService {
 
     @EventListener
     public void onUserWithdrawn(UserWithdrawnEvent event) {
-        List<String> imageKeys = photoPinRepository.findImageKeysByOwnerId(event.userId());
-        photoPinRepository.deleteAllByOwnerId(event.userId());
+        deleteAll(event.userId());
+    }
+
+    /** 위치정보 동의 철회: 사진 핀은 위치가 없으면 의미가 없어 사진까지 모두 지운다. */
+    @EventListener
+    public void onLocationConsentWithdrawn(LocationConsentWithdrawnEvent event) {
+        deleteAll(event.userId());
+    }
+
+    private void deleteAll(Long userId) {
+        List<String> imageKeys = photoPinRepository.findImageKeysByOwnerId(userId);
+        photoPinRepository.deleteAllByOwnerId(userId);
         afterCommit(() -> imageKeys.forEach(fileStorage::delete));
     }
 

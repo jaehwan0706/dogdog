@@ -256,9 +256,9 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
         )}
         {(status === 'denied' || status === 'blocked') && (
           <Overlay>
-            <Text style={styles.overlayText}>산책 경로를 기록하려면 위치 권한이 필요해요.</Text>
+            <Text style={styles.overlayText}>산책 경로를 기록하려면 위치정보 동의와 위치 권한이 필요해요.</Text>
             <AppButton
-              label={status === 'blocked' ? '설정에서 허용하기' : '권한 허용하기'}
+              label={status === 'blocked' ? '설정에서 허용하기' : '위치 사용하기'}
               onPress={() => (status === 'blocked' ? Linking.openSettings() : request())}
             />
             <AppButton label="돌아가기" variant="ghost" onPress={navigation.goBack} />

@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authService } from './src/api/auth/authService';
 import { AppButton } from './src/components/AppButton';
+import { LocationConsentHost } from './src/components/location/LocationConsentHost';
 import { legalDocFromWebPath } from './src/legal';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { LegalDocumentScreen } from './src/screens/legal/LegalDocumentScreen';
@@ -73,7 +74,12 @@ function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean
   }
   if (dogs.length === 0) return <DogOnboardingScreen continuesToNickname={nicknameSetupRequired} />;
   if (nicknameSetupRequired) return <NicknameSetupScreen />;
-  return <RootNavigator />;
+  return (
+    <>
+      <RootNavigator />
+      <LocationConsentHost />
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

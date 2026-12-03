@@ -2,6 +2,7 @@ package com.dangsanchaek.walk.repository;
 
 import com.dangsanchaek.walk.domain.WalkPoint;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
@@ -19,4 +20,8 @@ public interface WalkPointRepository extends JpaRepository<WalkPoint, Long> {
     int findMaxSeq(Long walkId);
 
     long countByWalkId(Long walkId);
+
+    @Modifying
+    @Query("delete from WalkPoint p where p.walkId in (select w.id from Walk w where w.owner.id = :ownerId)")
+    int deleteAllByOwnerId(Long ownerId);
 }
