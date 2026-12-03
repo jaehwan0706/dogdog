@@ -34,6 +34,9 @@ dependencies {
 	implementation platform('software.amazon.awssdk:bom:2.31.0')
 	implementation 'software.amazon.awssdk:s3'
 
+	// 이메일 인증코드 발송 (SMTP)
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+
 	// DB: PostgreSQL (운영 Supabase, 로컬은 docker-compose 또는 Supabase 개발 프로젝트)
 	runtimeOnly 'org.postgresql:postgresql'
 

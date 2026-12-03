@@ -35,12 +35,17 @@ async function refreshSession(): Promise<boolean> {
   if (!current || isMockAuth) return false;
   refreshing ??= apiRequest<TokenResponse>('/auth/refresh', { method: 'POST', body: { refreshToken: current.refreshToken }, skipAuthRetry: true })
     .then((response) => {
+      // 재발급을 기다리는 동안 로그아웃했거나 다른 계정으로 바뀌었으면 되살리지 않고 새 토큰도 폐기한다
+      if (authStore.getSession()?.user.id !== current.user.id) {
+        apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: response.refreshToken }, skipAuthRetry: true }).catch(() => {});
+        return false;
+      }
       authStore.setSession(response);
       return true;
     })
     .catch((e) => {
       // 서버가 토큰을 거부했을 때만 로그아웃한다. 네트워크 오류로 세션을 잃지 않도록 그 외에는 유지
-      if (e instanceof ApiError && e.status === 401) authStore.clear();
+      if (e instanceof ApiError && e.status === 401 && authStore.getSession()?.refreshToken === current.refreshToken) authStore.clear();
       return false;
     })
     .finally(() => {
@@ -66,7 +71,7 @@ async function completeRedirectedSocialLogin(): Promise<boolean> {
   }
 }
 
-setAccessTokenProvider(() => authStore.getSession()?.accessToken ?? null);
+setAccessTokenProvider(() => authStore.getSession()?.accessToken ?? null, () => authStore.getSession()?.user.id ?? null);
 setUnauthorizedHandler(refreshSession);
 
 export const authService = {
@@ -84,6 +89,13 @@ export const authService = {
   },
   login: (request: LoginRequest) =>
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email)) : apiRequest<TokenResponse>('/auth/login', { method: 'POST', body: request, skipAuthRetry: true }))),
+  // 이메일 인증코드 발송. 이미 가입된 이메일이어도 서버 응답은 같다 (메일만 가지 않음)
+  sendEmailCode: (email: string) =>
+    isMockAuth ? Promise.resolve({ expiresInSeconds: 300, resendAfterSeconds: 60 })
+      : apiRequest<{ expiresInSeconds: number; resendAfterSeconds: number }>('/auth/email/send-code', { method: 'POST', body: { email }, skipAuthRetry: true }),
+  verifyEmailCode: (email: string, code: string) =>
+    isMockAuth ? Promise.resolve({ verificationToken: 'mock-verification' })
+      : apiRequest<{ verificationToken: string }>('/auth/email/verify-code', { method: 'POST', body: { email, code }, skipAuthRetry: true }),
   signup: (request: SignupRequest) =>
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, { isNewUser: true })) : apiRequest<TokenResponse>('/auth/signup', { method: 'POST', body: request, skipAuthRetry: true }))),
   // 서버 웹 로그인: 브라우저로 소셜 로그인 창을 열고, 서버가 돌려준 1회용 ticket 을 토큰으로 바꾼다.

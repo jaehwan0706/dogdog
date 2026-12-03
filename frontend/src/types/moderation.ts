@@ -50,7 +50,7 @@ export type AdminUser = {
   id: number;
   email: string | null;
   nickname: string;
-  provider: AuthProvider;
+  provider: AuthProvider | null; // 탈퇴 회원은 null
   role: 'USER' | 'ADMIN';
   status: UserStatus;
   createdAt: string;

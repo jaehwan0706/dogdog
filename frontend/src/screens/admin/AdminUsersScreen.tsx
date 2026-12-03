@@ -59,7 +59,7 @@ export function AdminUsersScreen({ navigation }: ProfileScreenProps<'AdminUsers'
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={styles.name}>{user.nickname}{user.role === 'ADMIN' ? '  👑' : ''}</Text>
-                  <Text style={styles.meta}>{user.email ?? '이메일 없음'} · {user.provider} · #{user.id}</Text>
+                  <Text style={styles.meta}>{user.email ?? '이메일 없음'} · {user.provider ?? '탈퇴'} · #{user.id}</Text>
                 </View>
                 <Text style={[styles.badge, user.status === 'SUSPENDED' && styles.badgeSuspended]}>{statusLabel[user.status]}</Text>
               </View>

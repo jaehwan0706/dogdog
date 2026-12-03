@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.infra.mail.EmailSender;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,6 +35,9 @@ class ApiFlowTest {
 
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    EmailSender emailSender;
 
     // ======================== 인증 ========================
 
@@ -559,9 +564,19 @@ class ApiFlowTest {
         return signupAs(uniqueEmail());
     }
 
+    /** 이메일 인증까지 마치고 가입한다 (관리자 이메일은 인증해야 ADMIN 이 된다) */
     private String signupAs(String email) throws Exception {
+        call(post("/auth/email/send-code"), null, "{\"email\":\"%s\"}".formatted(email)).andExpect(status().isOk());
+        org.mockito.ArgumentCaptor<String> html = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(emailSender).send(org.mockito.ArgumentMatchers.eq(email),
+                org.mockito.ArgumentMatchers.anyString(), html.capture());
+        String code = html.getValue().replaceAll("(?s).*>(\\d{6})<.*", "$1");
+        String verified = call(post("/auth/email/verify-code"), null,
+                "{\"email\":\"%s\",\"code\":\"%s\"}".formatted(email, code))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String res = call(post("/auth/signup"), null, """
-                {"email":"%s","password":"walk1234","nickname":"%s"}""".formatted(email, uniqueNick()))
+                {"email":"%s","password":"walk1234","nickname":"%s","emailVerificationToken":"%s"}"""
+                .formatted(email, uniqueNick(), JsonPath.<String>read(verified, "$.verificationToken")))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(res, "$.accessToken");
     }

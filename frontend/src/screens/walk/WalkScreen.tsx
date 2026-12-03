@@ -13,6 +13,7 @@ import type { MapViewport } from '../../components/map/naverMapCommon';
 import { PhotoPinCreateSheet } from '../../components/map/PhotoPinSheets';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { FACILITY_NOTICE_TEXT, useFacilitiesInView } from '../../hooks/useFacilitiesInView';
+import { syncWalkReminder } from '../../hooks/useWalkReminderSync';
 import { useLocationPermission } from '../../hooks/useLocationPermission';
 import { useStartCamera } from '../../hooks/useStartCamera';
 import { useWalkRecorder } from '../../hooks/useWalkRecorder';
@@ -78,6 +79,8 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   const finish = async () => {
     try {
       const finished = await recorder.end();
+      // 오늘 산책했으니 오늘 알림은 뺀다
+      syncWalkReminder(dog?.name);
       if (finished) setLeaving({ to: 'result', walkId: finished.id });
     } catch (e) {
       notify('산책을 저장하지 못했어요', `${e instanceof Error ? e.message : ''}\n기록은 그대로 있으니 잠시 후 다시 눌러주세요.`);
@@ -256,9 +259,9 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
         )}
         {(status === 'denied' || status === 'blocked') && (
           <Overlay>
-            <Text style={styles.overlayText}>산책 경로를 기록하려면 위치 권한이 필요해요.</Text>
+            <Text style={styles.overlayText}>산책 경로를 기록하려면 위치정보 동의와 위치 권한이 필요해요.</Text>
             <AppButton
-              label={status === 'blocked' ? '설정에서 허용하기' : '권한 허용하기'}
+              label={status === 'blocked' ? '설정에서 허용하기' : '위치 사용하기'}
               onPress={() => (status === 'blocked' ? Linking.openSettings() : request())}
             />
             <AppButton label="돌아가기" variant="ghost" onPress={navigation.goBack} />

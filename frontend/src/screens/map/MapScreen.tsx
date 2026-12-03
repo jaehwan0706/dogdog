@@ -330,10 +330,10 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
           {!showWalk && (status === 'denied' || status === 'blocked') && (
             <View style={styles.banner}>
               <AppCard>
-                <Text style={styles.bannerText}>위치 권한이 없어 기본 위치(서울시청)를 보여주고 있어요.</Text>
+                <Text style={styles.bannerText}>위치를 사용하지 않아 기본 위치(서울시청)를 보여주고 있어요.</Text>
                 <View style={styles.bannerButton}>
                   <AppButton
-                    label={status === 'blocked' ? '설정에서 허용하기' : '권한 허용하기'}
+                    label={status === 'blocked' ? '설정에서 허용하기' : '위치 사용하기'}
                     // blocked 면 앱에서 다시 물어볼 수 없으니 설정 화면으로 보냄
                     onPress={() => (status === 'blocked' ? Linking.openSettings() : request())}
                   />

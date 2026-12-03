@@ -14,6 +14,7 @@ import com.dangsanchaek.auth.service.social.SocialTokenVerifierRegistry;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.config.properties.AdminProperties;
+import com.dangsanchaek.config.properties.EmailVerificationProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,10 +33,18 @@ public class AuthService {
     private final SocialTokenVerifierRegistry socialVerifiers;
     private final AdminProperties adminProperties;
     private final AppleAuthClient appleAuthClient;
+    private final EmailVerificationService emailVerificationService;
+    private final EmailVerificationProperties emailVerification;
 
     @Transactional
     public TokenResponse signup(SignupRequest request) {
         String email = normalizeEmail(request.email());
+        boolean verified = request.emailVerificationToken() != null && !request.emailVerificationToken().isBlank();
+        if (!verified && emailVerification.required()) {
+            throw new BusinessException(ErrorCode.EMAIL_VERIFICATION_REQUIRED);
+        }
+        // 가입이 실패하면(닉네임 중복 등) 함께 되돌아가므로 같은 토큰으로 다시 시도할 수 있다
+        if (verified) emailVerificationService.consumeToken(email, request.emailVerificationToken());
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
@@ -44,9 +53,10 @@ public class AuthService {
         if (!nicknameSetupRequired && userRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.NICKNAME_ALREADY_EXISTS);
         }
-        UserRole role = adminProperties.isAdminEmail(email) ? UserRole.ADMIN : UserRole.USER;
+        // 인증하지 않은 이메일로는 관리자 권한을 주지 않는다 (남의 관리자 이메일로 먼저 가입하는 것 방지)
+        UserRole role = verified && adminProperties.isAdminEmail(email) ? UserRole.ADMIN : UserRole.USER;
         User user = userRepository.save(
-                User.createLocal(email, passwordEncoder.encode(request.password()), nickname, role, nicknameSetupRequired));
+                User.createLocal(email, passwordEncoder.encode(request.password()), nickname, role, nicknameSetupRequired, verified));
         return tokenService.issue(user, true);
     }
 
@@ -80,8 +90,11 @@ public class AuthService {
 
     /** 소셜 토큰을 검증해 로그인하거나 처음이면 가입시킨다. 앱 SDK 토큰과 서버 웹 로그인 콜백이 함께 쓴다. */
     @Transactional
-    public TokenResponse loginWithSocialToken(AuthProvider provider, String token, String nickname) {
-        SocialUser social = resolveSocialUser(provider, token, nickname);
+    public TokenResponse loginWithSocialToken(AuthProvider provider, String token, String refreshToken) {
+        SocialUser social = resolveSocialUser(provider, token, null);
+        if (provider == AuthProvider.GOOGLE && refreshToken != null) {
+            social.user().linkGoogleRefreshToken(refreshToken);
+        }
         return tokenService.issue(social.user(), social.isNew());
     }
 
@@ -120,7 +133,7 @@ public class AuthService {
                 User.createSocial(provider, profile.providerId(), email, nickname, profile.profileImageUrl()));
     }
 
-    private static String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 }

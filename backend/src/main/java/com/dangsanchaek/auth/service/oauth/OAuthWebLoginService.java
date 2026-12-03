@@ -95,10 +95,10 @@ public class OAuthWebLoginService {
             return withParam(pending.appRedirect(), "error", "CANCELLED");
         }
         try {
-            String socialToken = mockEnabled && code.startsWith("mock:")
-                    ? code
+            OAuthWebClient.ExchangedToken exchanged = mockEnabled && code.startsWith("mock:")
+                    ? new OAuthWebClient.ExchangedToken(code, null)
                     : requireClient(provider).exchangeCode(code, callbackUrl(provider), state);
-            TokenResponse tokens = authService.loginWithSocialToken(provider, socialToken, null);
+            TokenResponse tokens = authService.loginWithSocialToken(provider, exchanged.token(), exchanged.refreshToken());
             String ticket = randomToken();
             tickets.put(ticket, new IssuedTicket(tokens, Instant.now().plus(TICKET_TTL)));
             return withParam(pending.appRedirect(), "ticket", ticket);

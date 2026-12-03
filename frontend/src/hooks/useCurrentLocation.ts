@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { authStore } from '../store/authStore';
 import { lastLocationStorage } from '../store/lastLocationStorage';
 
 // 마지막 위치 저장은 이만큼 시간이 지났을 때만 (매 이동마다 저장하지 않도록)
@@ -28,12 +29,15 @@ export function useCurrentLocation(enabled: boolean) {
     setLocationState(next);
     if (Date.now() - lastSavedAt.current > SAVE_INTERVAL_MS) {
       lastSavedAt.current = Date.now();
-      lastLocationStorage.save(next);
+      const userId = authStore.getSession()?.user.id;
+      if (userId !== undefined) lastLocationStorage.save(userId, next);
     }
   };
 
   useEffect(() => {
     if (!enabled) {
+      // 동의를 철회하거나 권한을 끄면 마지막 위치도 화면에서 지운다
+      setLocationState(null);
       return;
     }
     let active = true;
@@ -128,5 +132,5 @@ export function useCurrentLocation(enabled: boolean) {
     };
   }, [enabled]);
 
-  return location;
+  return enabled ? location : null;
 }
