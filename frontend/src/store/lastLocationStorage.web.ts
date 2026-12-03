@@ -1,3 +1,5 @@
+import { onAccountReset } from './accountState';
+
 // 웹은 보안 저장소가 없어 localStorage 를 쓴다. 차단된 브라우저에서는 저장 없이 동작한다. (규칙은 lastLocationStorage.ts 와 같음)
 const KEY = 'dangsanchaek.lastLocation';
 
@@ -31,3 +33,5 @@ export const lastLocationStorage = {
     }
   },
 };
+
+onAccountReset(lastLocationStorage.clear);

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { dogService } from '../api/dog/dogService';
+import { onAccountReset } from './accountState';
 import type { Dog } from '../types/dog';
 
 // 내 반려견 목록. 홈·마이페이지·온보딩이 같은 목록을 보도록 한 곳에 둔다.
@@ -62,3 +63,5 @@ export function useDogs() {
 export function useMainDog() {
   return useDogs().dogs?.[0] ?? null;
 }
+
+onAccountReset(dogStore.reset);

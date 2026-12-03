@@ -62,4 +62,4 @@ Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다
 - 모든 주요 호출에는 로딩·빈 결과·네트워크 오류·재시도 상태가 필요하다.
 - 페이로드와 오류 형식은 백엔드 계약이 확정되면 TypeScript 타입으로 고정한다.
 
-위치 기능은 화면에서 `locationConsentStore.require()`(계정별 동의 확인 → 동의 화면)를 거친 뒤에만 기기 권한을 묻는다. `useLocationPermission`·`useApproxLocation` 이 이미 확인하므로 새 화면도 이 훅을 쓴다. 계정에 딸린 전역·기기 상태를 새로 만들면 `src/store/accountState.ts` 의 `resetAccountState` 에 추가해 로그아웃·계정 전환 때 지운다.
+위치 기능은 화면에서 `locationConsentStore.require()`(계정별 동의 확인 → 동의 화면)를 거친 뒤에만 기기 권한을 묻는다. `useLocationPermission`·`useApproxLocation` 이 이미 확인하므로 새 화면도 이 훅을 쓴다. 계정에 딸린 전역·기기 상태를 새로 만들면 `src/store/accountState.ts` 의 `onAccountReset` 으로 등록해 로그아웃·계정 전환 때 지운다.

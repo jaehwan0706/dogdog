@@ -17,8 +17,10 @@ export function KeyboardAwareScrollView({ children, onScroll, ...props }: Scroll
     if (timer.current) clearTimeout(timer.current);
     // 화면이 줄어든 뒤의 위치를 재야 하므로 잠깐 기다린다
     timer.current = setTimeout(() => {
+      // 웹은 화면 키보드 이벤트가 없어 keyboardTop 이 항상 null 이다 (브라우저가 알아서 스크롤)
+      if (keyboardTop.current === null) return;
       const input = TextInput.State.currentlyFocusedInput();
-      if (!input || keyboardTop.current === null) return;
+      if (!input) return;
       input.measureInWindow((_x, y, _width, height) => {
         if (keyboardTop.current === null) return;
         const hidden = Math.min(y + height + GAP - keyboardTop.current, y - TOP_MARGIN);

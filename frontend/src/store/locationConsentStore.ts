@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { locationConsentService } from '../api/location/locationConsentService';
 import { LOCATION_TERMS_VERSION } from '../legal/locationTerms';
 import { notify } from '../utils/dialog';
+import { onAccountReset } from './accountState';
 import { lastLocationStorage } from './lastLocationStorage';
 
 // 지금 로그인한 계정의 위치정보 동의 상태. 기기 권한과 별개로, 동의해야만 위치를 쓴다.
@@ -108,3 +109,5 @@ export const locationConsentStore = {
 export function useLocationConsent() {
   return useSyncExternalStore(locationConsentStore.subscribe, locationConsentStore.getState, locationConsentStore.getState);
 }
+
+onAccountReset(locationConsentStore.reset);

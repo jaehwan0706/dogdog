@@ -1,3 +1,4 @@
+import { onAccountReset } from './accountState';
 import * as SecureStore from 'expo-secure-store';
 
 // 마지막으로 받은 내 위치. 다음에 지도를 열 때 서울시청 대신 여기서 시작한다 (기기에만 저장, 서버로 보내지 않음).
@@ -26,3 +27,5 @@ function parseSavedLocation(raw: string, userId: number): SavedLocation | null {
     ? { latitude: value.latitude, longitude: value.longitude }
     : null;
 }
+
+onAccountReset(lastLocationStorage.clear);

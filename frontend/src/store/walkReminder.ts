@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { withJosa } from '../utils/format';
+import { onAccountReset } from './accountState';
 import { DEFAULT_REMINDER, parseReminder, type ReminderPermission, type ReminderSettings } from './walkReminderSettings';
 
 // 매일 산책 알림. 서버 없이 기기에 예약하고, 설정은 계정별로 기기에 저장한다.
@@ -88,3 +89,5 @@ export const walkReminder = {
   // 탈퇴한 계정의 설정까지 지운다
   forget: (userId: number) => SecureStore.deleteItemAsync(storageKey(userId)).catch(() => {}),
 };
+
+onAccountReset(walkReminder.cancelAll);

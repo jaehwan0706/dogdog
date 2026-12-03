@@ -54,7 +54,7 @@ function ConsentBody() {
             <View style={styles.row}>
               <Pressable
                 accessibilityRole="checkbox"
-                accessibilityLabel={`${label} 동의 (필수)`}
+                accessibilityLabel={`필수, ${label}`}
                 accessibilityState={{ checked: checked.includes(doc) }}
                 onPress={() => toggle(doc)}
                 style={styles.check}
