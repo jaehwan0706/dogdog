@@ -58,6 +58,9 @@
 | `APP_OAUTH_WEB_GOOGLE_CLIENTID`, `APP_OAUTH_WEB_GOOGLE_CLIENTSECRET` | 구글 (스프링 규칙상 `-` 없이 붙여 쓴다) |
 | `APPLE_CLIENT_IDS` | Apple 로그인 허용 Bundle ID: `com.dangsanchaek.app` |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple 개발자 Team ID, Sign in with Apple 키 ID, .p8 파일 내용 전체 (탈퇴 시 애플 연결 해제) |
+| `KAKAO_ADMIN_KEY` | 카카오 어드민 키 (탈퇴 시 연결 끊기). 앱·저장소에 넣지 않는다 |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | 인증 메일. `smtp.gmail.com`, `587`, Gmail 주소, **앱 비밀번호**, `댕산책`. Render 무료 플랜은 587 포트가 막혀 Starter 이상이어야 한다 |
+| `EMAIL_VERIFICATION_REQUIRED` | 처음엔 비워 둔다(=false, 1.0.0 앱도 가입 가능). 1.0.1 이 퍼진 뒤 `true` |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
 | `SUPABASE_STORAGE_ENDPOINT`, `SUPABASE_STORAGE_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
@@ -107,4 +110,5 @@ EAS 프로젝트는 팀 계정 `jaehwanboks-team` 에 있다 (`frontend/app.json
   - 버그 수정·작은 개선 → 세 번째 자리 (`1.0.0` → `1.0.1`)
   - 새 기능 추가 → 두 번째 자리 (`1.0.1` → `1.1.0`)
   - 앱이 크게 바뀔 때(전체 개편 등) → 첫 번째 자리 (`1.1.0` → `2.0.0`)
+- `app.json` 의 `ios.buildNumber`·`android.versionCode` 는 참고용이다. 실제 번호는 EAS 가 올린다 (`appVersionSource: remote`).
 - 순서: 버전 올리는 이슈·PR(`chore: 버전 1.0.1` 등) → develop → main 승격 → EAS 빌드 → 스토어에 같은 번호로 새 버전 → 심사 제출
