@@ -89,13 +89,6 @@ export const authService = {
   },
   login: (request: LoginRequest) =>
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email)) : apiRequest<TokenResponse>('/auth/login', { method: 'POST', body: request, skipAuthRetry: true }))),
-  // 이메일 인증코드 발송. 이미 가입된 이메일이어도 서버 응답은 같다 (메일만 가지 않음)
-  sendEmailCode: (email: string) =>
-    isMockAuth ? Promise.resolve({ expiresInSeconds: 300, resendAfterSeconds: 60 })
-      : apiRequest<{ expiresInSeconds: number; resendAfterSeconds: number }>('/auth/email/send-code', { method: 'POST', body: { email }, skipAuthRetry: true }),
-  verifyEmailCode: (email: string, code: string) =>
-    isMockAuth ? Promise.resolve({ verificationToken: 'mock-verification' })
-      : apiRequest<{ verificationToken: string }>('/auth/email/verify-code', { method: 'POST', body: { email, code }, skipAuthRetry: true }),
   signup: (request: SignupRequest) =>
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, { isNewUser: true })) : apiRequest<TokenResponse>('/auth/signup', { method: 'POST', body: request, skipAuthRetry: true }))),
   // 서버 웹 로그인: 브라우저로 소셜 로그인 창을 열고, 서버가 돌려준 1회용 ticket 을 토큰으로 바꾼다.

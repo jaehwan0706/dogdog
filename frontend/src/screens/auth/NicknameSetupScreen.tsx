@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 import { NicknameForm } from '../../components/NicknameForm';
 import { Screen } from '../../components/Screen';
+import { SwitchAccountButton } from '../../components/SwitchAccountButton';
 import { useAuthSession } from '../../store/authStore';
 import { colors, typography } from '../../theme';
 
@@ -13,6 +14,7 @@ export function NicknameSetupScreen() {
     <Screen title="보호자 닉네임을 정해 주세요" subtitle="커뮤니티에서 다른 보호자에게 보이는 이름이에요.">
       <NicknameForm initialNickname={current} submitLabel="이 닉네임으로 시작하기" saveUnchanged />
       <Text style={styles.hint}>닉네임은 나중에 설정의 프로필에서도 바꿀 수 있어요.</Text>
+      <SwitchAccountButton />
     </Screen>
   );
 }

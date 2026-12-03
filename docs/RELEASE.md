@@ -59,8 +59,8 @@
 | `APPLE_CLIENT_IDS` | Apple 로그인 허용 Bundle ID: `com.dangsanchaek.app` |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple 개발자 Team ID, Sign in with Apple 키 ID, .p8 파일 내용 전체 (탈퇴 시 애플 연결 해제) |
 | `KAKAO_ADMIN_KEY` | 카카오 어드민 키 (탈퇴 시 연결 끊기). 앱·저장소에 넣지 않는다 |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | 인증 메일. `smtp.gmail.com`, `587`, Gmail 주소, **앱 비밀번호**, `댕산책`. Render 무료 플랜은 587 포트가 막혀 Starter 이상이어야 한다 |
-| `EMAIL_VERIFICATION_REQUIRED` | 처음엔 비워 둔다(=false, 1.0.0 앱도 가입 가능). 1.0.1 이 퍼진 뒤 `true` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | 지금은 쓰지 않는다. 앱에 이메일 인증을 다시 넣을 때 쓰며, 그때는 개인정보 처리방침에 메일 발송 위탁을 먼저 적는다 (#51) |
+| `EMAIL_VERIFICATION_REQUIRED` | 반드시 `false` (또는 만들지 않음). `true` 면 앱에서 이메일 가입이 막힌다 |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
 | `SUPABASE_STORAGE_ENDPOINT`, `SUPABASE_STORAGE_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
