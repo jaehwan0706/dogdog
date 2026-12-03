@@ -31,6 +31,10 @@ public class User extends BaseTimeEntity {
     @Column(length = 255, unique = true)
     private String email;
 
+    /** 이메일 소유를 확인했는지. 소셜 이메일은 소셜 서비스가 확인한 것만 저장하므로 있으면 true */
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
     /** 소셜 로그인 계정은 null */
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
@@ -75,8 +79,10 @@ public class User extends BaseTimeEntity {
     private LocalDateTime deletedAt;
 
     private User(String email, String passwordHash, String nickname, String profileImageUrl,
-                 AuthProvider provider, String providerId, UserRole role, boolean nicknameSetupRequired) {
+                 AuthProvider provider, String providerId, UserRole role, boolean nicknameSetupRequired,
+                 boolean emailVerified) {
         this.email = email;
+        this.emailVerified = emailVerified;
         this.passwordHash = passwordHash;
         this.nickname = nickname;
         this.nicknameSetupRequired = nicknameSetupRequired;
@@ -88,13 +94,15 @@ public class User extends BaseTimeEntity {
     }
 
     public static User createLocal(String email, String passwordHash, String nickname, UserRole role,
-                                   boolean nicknameSetupRequired) {
-        return new User(email, passwordHash, nickname, null, AuthProvider.LOCAL, null, role, nicknameSetupRequired);
+                                   boolean nicknameSetupRequired, boolean emailVerified) {
+        return new User(email, passwordHash, nickname, null, AuthProvider.LOCAL, null, role, nicknameSetupRequired,
+                emailVerified);
     }
 
     public static User createSocial(AuthProvider provider, String providerId, String email, String nickname,
                                     String profileImageUrl) {
-        return new User(email, null, nickname, profileImageUrl, provider, providerId, UserRole.USER, true);
+        return new User(email, null, nickname, profileImageUrl, provider, providerId, UserRole.USER, true,
+                email != null);
     }
 
     public boolean isActive() {
@@ -149,6 +157,7 @@ public class User extends BaseTimeEntity {
         this.status = UserStatus.DELETED;
         this.deletedAt = LocalDateTime.now();
         this.email = null;
+        this.emailVerified = false;
         this.passwordHash = null;
         this.provider = null;
         this.providerId = null;

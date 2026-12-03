@@ -33,8 +33,31 @@ public final class AuthDtos {
 
             @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "닉네임을 입력해 주세요.")
             @Size(min = 2, max = 20, message = "닉네임은 2~20자여야 합니다.")
-            String nickname
+            String nickname,
+
+            // 이메일 인증을 마치고 받은 토큰. 1.0.0 앱은 보내지 않는다 (EmailVerificationProperties.required)
+            @Size(max = 100) String emailVerificationToken
     ) {
+    }
+
+    public record SendEmailCodeRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.")
+            @Email(message = "이메일 형식이 올바르지 않습니다.")
+            @Size(max = 255) String email
+    ) {
+    }
+
+    public record SendEmailCodeResponse(long expiresInSeconds, long resendAfterSeconds) {
+    }
+
+    public record VerifyEmailCodeRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.") @Size(max = 255) String email,
+            @NotBlank(message = "인증코드를 입력해 주세요.")
+            @Pattern(regexp = "\\d{6}", message = "인증코드는 숫자 6자리입니다.") String code
+    ) {
+    }
+
+    public record VerifyEmailCodeResponse(String verificationToken, long expiresInSeconds) {
     }
 
     public record LoginRequest(

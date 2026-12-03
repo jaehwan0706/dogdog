@@ -47,6 +47,16 @@ app:
     pending-order-ttl: 30m
   admin:
     emails: ${ADMIN_EMAILS:}           # 이 이메일로 회원가입하면 ADMIN 권한
+  mail:
+    # 인증코드 메일 (Gmail SMTP). password 는 Gmail 앱 비밀번호. 값이 없으면 메일을 보내지 못한다
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from-name: ${MAIL_FROM_NAME:댕산책}
+  email-verification:
+    # true 면 인증 없이는 이메일 가입 불가. 인증 화면이 없는 1.0.0 앱 사용자가 업데이트할 때까지는 false
+    required: ${EMAIL_VERIFICATION_REQUIRED:false}
   storage:
     local-dir: ${STORAGE_LOCAL_DIR:uploads}   # 업로드 사진 저장 폴더 (서버 실행 위치 기준)
     url-ttl: 1h                               # 사진 URL(서명) 유효 시간

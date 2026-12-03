@@ -3,10 +3,15 @@ package com.dangsanchaek.auth.controller;
 import com.dangsanchaek.auth.dto.AuthDtos.AvailabilityResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.LoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.RefreshRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.SignupRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SocialLoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.TokenResponse;
+import com.dangsanchaek.auth.dto.AuthDtos.VerifyEmailCodeRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.VerifyEmailCodeResponse;
 import com.dangsanchaek.auth.service.AuthService;
+import com.dangsanchaek.auth.service.EmailVerificationService;
 import com.dangsanchaek.auth.service.TokenService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -30,6 +35,19 @@ public class AuthController {
 
     private final AuthService authService;
     private final TokenService tokenService;
+    private final EmailVerificationService emailVerificationService;
+
+    /** 이메일 인증코드 발송. 이미 가입된 이메일이어도 같은 응답을 준다 */
+    @PostMapping("/email/send-code")
+    public SendEmailCodeResponse sendEmailCode(@Valid @RequestBody SendEmailCodeRequest request) {
+        return emailVerificationService.sendCode(request.email());
+    }
+
+    /** 이메일 인증코드 확인 → 가입에 쓰는 인증 토큰 */
+    @PostMapping("/email/verify-code")
+    public VerifyEmailCodeResponse verifyEmailCode(@Valid @RequestBody VerifyEmailCodeRequest request) {
+        return emailVerificationService.verifyCode(request.email(), request.code());
+    }
 
     /** 이메일 회원가입 (가입 즉시 로그인 토큰 발급) */
     @PostMapping("/signup")
