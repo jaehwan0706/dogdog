@@ -52,6 +52,8 @@ module.exports = ({ config }) => ({
     ...(config.plugins ?? []),
     ...(splash ? [['expo-splash-screen', { image: splash, imageWidth: 200, resizeMode: 'contain', backgroundColor: SPLASH_BACKGROUND }]] : []),
     'expo-apple-authentication',
+    // 매일 산책 알림 (기기에만 예약, 푸시 서버 없음)
+    'expo-notifications',
     [
       // 위치 권한 요청 (iOS/Android 공통). iOS 는 권한 팝업에 이 문구가 표시됨
       'expo-location',
