@@ -80,8 +80,11 @@ public class AuthService {
 
     /** 소셜 토큰을 검증해 로그인하거나 처음이면 가입시킨다. 앱 SDK 토큰과 서버 웹 로그인 콜백이 함께 쓴다. */
     @Transactional
-    public TokenResponse loginWithSocialToken(AuthProvider provider, String token, String nickname) {
-        SocialUser social = resolveSocialUser(provider, token, nickname);
+    public TokenResponse loginWithSocialToken(AuthProvider provider, String token, String refreshToken) {
+        SocialUser social = resolveSocialUser(provider, token, null);
+        if (provider == AuthProvider.GOOGLE && refreshToken != null) {
+            social.user().linkGoogleRefreshToken(refreshToken);
+        }
         return tokenService.issue(social.user(), social.isNew());
     }
 

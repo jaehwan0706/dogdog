@@ -7,6 +7,8 @@ import type { Dog } from '../types/dog';
 type DogState = { dogs: Dog[] | null; error: string | null };
 
 let state: DogState = { dogs: null, error: null };
+// 로그아웃하면 값을 올려, 늦게 도착한 이전 계정의 응답을 버린다
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function setState(next: DogState) {
@@ -17,10 +19,13 @@ function setState(next: DogState) {
 export const dogStore = {
   getState: () => state,
   async load() {
+    const started = generation;
     setState({ ...state, error: null });
     try {
-      setState({ dogs: await dogService.getMyDogs(), error: null });
+      const dogs = await dogService.getMyDogs();
+      if (started === generation) setState({ dogs, error: null });
     } catch (e) {
+      if (started !== generation) return;
       setState({ ...state, error: e instanceof Error ? e.message : '반려견 정보를 불러오지 못했어요.' });
     }
   },
@@ -38,6 +43,7 @@ export const dogStore = {
     setState({ ...state, dogs: (state.dogs ?? []).filter((item) => item.id !== dogId) });
   },
   reset() {
+    generation += 1;
     setState({ dogs: null, error: null });
   },
   subscribe(listener: () => void) {

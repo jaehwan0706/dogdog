@@ -49,11 +49,13 @@ public class KakaoWebClient implements OAuthWebClient {
                 .queryParam("client_id", client.clientId())
                 .queryParam("redirect_uri", redirectUri)
                 .queryParam("state", state)
+                // 다른 사람이 로그인해 둔 카카오 계정으로 바로 들어가지 않도록 항상 로그인 화면을 보여준다
+                .queryParam("prompt", "login")
                 .encode().build().toUriString();
     }
 
     @Override
-    public String exchangeCode(String code, String redirectUri, String state) {
+    public ExchangedToken exchangeCode(String code, String redirectUri, String state) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "authorization_code");
         form.add("client_id", client.clientId());
@@ -67,7 +69,7 @@ public class KakaoWebClient implements OAuthWebClient {
                     .retrieve()
                     .body(TokenResponse.class);
             if (body == null || body.accessToken() == null) throw new BusinessException(ErrorCode.INVALID_SOCIAL_TOKEN);
-            return body.accessToken();
+            return new ExchangedToken(body.accessToken(), null);
         } catch (RestClientException e) {
             throw new BusinessException(ErrorCode.INVALID_SOCIAL_TOKEN);
         }

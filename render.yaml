@@ -34,6 +34,9 @@ services:
         sync: false
       - key: KAKAO_CLIENT_SECRET
         sync: false
+      # 카카오 개발자 콘솔 → 앱 키 → 어드민 키 (탈퇴 시 연결 끊기용). 앱에는 절대 넣지 않는다
+      - key: KAKAO_ADMIN_KEY
+        sync: false
       # 스프링 규칙상 client-id → CLIENTID (- 없이)
       - key: APP_OAUTH_WEB_GOOGLE_CLIENTID
         sync: false

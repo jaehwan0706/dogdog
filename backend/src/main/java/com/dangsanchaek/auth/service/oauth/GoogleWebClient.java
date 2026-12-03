@@ -54,12 +54,14 @@ public class GoogleWebClient implements OAuthWebClient {
                 .queryParam("redirect_uri", redirectUri)
                 .queryParam("scope", "openid email profile")
                 .queryParam("state", state)
+                // 탈퇴할 때 구글 연결을 끊으려면 refresh token 이 필요하다
+                .queryParam("access_type", "offline")
                 .queryParam("prompt", "select_account")
                 .encode().build().toUriString();
     }
 
     @Override
-    public String exchangeCode(String code, String redirectUri, String state) {
+    public ExchangedToken exchangeCode(String code, String redirectUri, String state) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "authorization_code");
         form.add("client_id", client.clientId());
@@ -73,13 +75,14 @@ public class GoogleWebClient implements OAuthWebClient {
                     .retrieve()
                     .body(TokenResponse.class);
             if (body == null || body.idToken() == null) throw new BusinessException(ErrorCode.INVALID_SOCIAL_TOKEN);
-            return body.idToken();
+            return new ExchangedToken(body.idToken(), body.refreshToken());
         } catch (RestClientException e) {
             throw new BusinessException(ErrorCode.INVALID_SOCIAL_TOKEN);
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record TokenResponse(@JsonProperty("id_token") String idToken) {
+    record TokenResponse(@JsonProperty("id_token") String idToken,
+                         @JsonProperty("refresh_token") String refreshToken) {
     }
 }

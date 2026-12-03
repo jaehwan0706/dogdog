@@ -35,12 +35,17 @@ async function refreshSession(): Promise<boolean> {
   if (!current || isMockAuth) return false;
   refreshing ??= apiRequest<TokenResponse>('/auth/refresh', { method: 'POST', body: { refreshToken: current.refreshToken }, skipAuthRetry: true })
     .then((response) => {
+      // 재발급을 기다리는 동안 로그아웃했거나 다른 계정으로 바뀌었으면 되살리지 않고 새 토큰도 폐기한다
+      if (authStore.getSession()?.user.id !== current.user.id) {
+        apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: response.refreshToken }, skipAuthRetry: true }).catch(() => {});
+        return false;
+      }
       authStore.setSession(response);
       return true;
     })
     .catch((e) => {
       // 서버가 토큰을 거부했을 때만 로그아웃한다. 네트워크 오류로 세션을 잃지 않도록 그 외에는 유지
-      if (e instanceof ApiError && e.status === 401) authStore.clear();
+      if (e instanceof ApiError && e.status === 401 && authStore.getSession()?.refreshToken === current.refreshToken) authStore.clear();
       return false;
     })
     .finally(() => {
@@ -66,7 +71,7 @@ async function completeRedirectedSocialLogin(): Promise<boolean> {
   }
 }
 
-setAccessTokenProvider(() => authStore.getSession()?.accessToken ?? null);
+setAccessTokenProvider(() => authStore.getSession()?.accessToken ?? null, () => authStore.getSession()?.user.id ?? null);
 setUnauthorizedHandler(refreshSession);
 
 export const authService = {

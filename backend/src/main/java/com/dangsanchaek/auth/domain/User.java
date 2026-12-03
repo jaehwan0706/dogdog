@@ -46,8 +46,8 @@ public class User extends BaseTimeEntity {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(nullable = false, length = 20)
-    private AuthProvider provider;
+    @Column(length = 20)
+    private AuthProvider provider;   // 탈퇴하면 null
 
     /** 소셜 서비스의 회원 고유 ID (Kakao id, Google/Apple sub, Naver id). LOCAL 은 null */
     @Column(name = "provider_id", length = 255)
@@ -56,6 +56,10 @@ public class User extends BaseTimeEntity {
     /** Apple 로그인 회원의 Apple refresh token. 탈퇴 시 애플 쪽 연결을 끊는 데 쓴다. 그 외 로그인은 null */
     @Column(name = "apple_refresh_token", length = 500)
     private String appleRefreshToken;
+
+    /** Google 로그인 회원의 Google refresh token. 탈퇴 시 구글 쪽 연결을 끊는 데 쓴다. 그 외 로그인은 null */
+    @Column(name = "google_refresh_token", length = 1000)
+    private String googleRefreshToken;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -136,15 +140,21 @@ public class User extends BaseTimeEntity {
         this.appleRefreshToken = appleRefreshToken;
     }
 
+    public void linkGoogleRefreshToken(String googleRefreshToken) {
+        this.googleRefreshToken = googleRefreshToken;
+    }
+
     /** 회원 탈퇴: 개인정보를 비식별화하고 상태만 남긴다. (게시글/댓글 작성자 표시는 "탈퇴회원_{id}") */
     public void withdraw() {
         this.status = UserStatus.DELETED;
         this.deletedAt = LocalDateTime.now();
         this.email = null;
         this.passwordHash = null;
+        this.provider = null;
         this.providerId = null;
         this.profileImageUrl = null;
         this.appleRefreshToken = null;
+        this.googleRefreshToken = null;
         this.nickname = "탈퇴회원_" + id;
         this.nicknameSetupRequired = false;
     }

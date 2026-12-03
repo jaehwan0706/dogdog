@@ -11,11 +11,13 @@ export class ApiError extends Error {
 
 // 토큰은 auth/authService 가 authStore 에서 꺼내도록 등록한다
 let accessTokenProvider: () => string | null = () => null;
+let userIdProvider: () => number | null = () => null;
 // 401 을 받았을 때 토큰 재발급을 시도하고 성공 여부를 돌려준다
 let unauthorizedHandler: () => Promise<boolean> = async () => false;
 
-export function setAccessTokenProvider(provider: () => string | null) {
+export function setAccessTokenProvider(provider: () => string | null, getUserId: () => number | null) {
   accessTokenProvider = provider;
+  userIdProvider = getUserId;
 }
 
 export function setUnauthorizedHandler(handler: () => Promise<boolean>) {
@@ -37,6 +39,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
     .join('&');
   const token = accessTokenProvider();
+  const userId = userIdProvider();
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   let response: Response;
@@ -57,7 +60,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(0, 'NETWORK_ERROR', '네트워크 연결을 확인해 주세요.');
   }
 
-  if (response.status === 401 && token && !skipAuthRetry && (await unauthorizedHandler())) {
+  // 그 사이 로그아웃·계정 전환이 있었으면 다른 계정의 토큰으로 다시 보내지 않는다
+  if (response.status === 401 && token && !skipAuthRetry && userIdProvider() === userId && (await unauthorizedHandler()) && userIdProvider() === userId) {
     return apiRequest<T>(path, { ...options, skipAuthRetry: true });
   }
 

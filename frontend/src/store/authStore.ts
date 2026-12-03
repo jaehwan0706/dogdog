@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { TokenResponse, User } from '../types/auth';
+import { resetAccountState } from './accountState';
 import { tokenStorage } from './tokenStorage';
 
 // 로그인 세션(토큰 + 사용자). Refresh Token 만 기기에 저장하고, 앱을 켤 때 authService.restoreSession 이 세션을 복구한다.
@@ -19,6 +20,8 @@ export const authStore = {
     const nicknameSetupRequired = response.user.nicknameSetupRequired
       ?? currentUser?.nicknameSetupRequired
       ?? (response.isNewUser && response.user.provider !== 'LOCAL');
+    // 다른 계정으로 바뀌면 이전 계정의 상태를 먼저 비운다
+    if (session && session.user.id !== response.user.id) resetAccountState();
     session = {
       accessToken: response.accessToken,
       refreshToken: response.refreshToken,
@@ -33,8 +36,10 @@ export const authStore = {
     session = { ...session, user };
     emit();
   },
+  // 로그아웃·탈퇴·세션 만료. 화면(위치 추적 포함)은 세션이 비면 App 이 모두 내리고, 화면 밖에 남는 상태는 여기서 지운다
   clear() {
     session = null;
+    resetAccountState();
     tokenStorage.remove();
     emit();
   },
