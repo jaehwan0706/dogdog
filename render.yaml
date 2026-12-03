@@ -3,7 +3,7 @@ services:
   - type: web
     name: dangsanchaek-api
     runtime: docker
-    plan: free
+    plan: starter   # 무료는 15분 쉬면 잠들어 첫 요청이 1분 걸린다 (2026-12-01 Starter 로 변경)
     region: singapore
     branch: main
     # rootDir 를 정하면 아래 두 경로는 rootDir 기준이다
@@ -34,6 +34,9 @@ services:
         sync: false
       - key: KAKAO_CLIENT_SECRET
         sync: false
+      # 카카오 개발자 콘솔 → 앱 키 → 어드민 키 (탈퇴 시 연결 끊기용). 앱에는 절대 넣지 않는다
+      - key: KAKAO_ADMIN_KEY
+        sync: false
       # 스프링 규칙상 client-id → CLIENTID (- 없이)
       - key: APP_OAUTH_WEB_GOOGLE_CLIENTID
         sync: false
@@ -57,3 +60,29 @@ services:
       # 자체 결제는 쓰지 않는다 (마켓은 쿠팡 링크). toss 는 토스 키가 없으면 서버가 켜지지 않음
       - key: PAYMENT_MODE
         value: mock
+      # 이메일 인증코드 발송 (Gmail SMTP). 비밀번호는 Google 계정에서 만든 앱 비밀번호 16자리
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: 587
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: 댕산책
+      # 1.0.0 앱 사용자가 업데이트한 뒤 Render 화면에서 true 로 바꾼다
+      - key: EMAIL_VERIFICATION_REQUIRED
+        sync: false
+      # 업로드 사진 저장소: Supabase Storage (S3 호환). Render 디스크는 재배포·재시작 때 지워지므로 여기에 저장한다
+      # Supabase → Project Settings → Storage → S3 Connection 의 Endpoint·Region, S3 Access Keys 로 만든 키
+      - key: SUPABASE_STORAGE_ENDPOINT
+        sync: false
+      - key: SUPABASE_STORAGE_REGION
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: uploads
+      - key: SUPABASE_STORAGE_ACCESS_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_SECRET_KEY
+        sync: false

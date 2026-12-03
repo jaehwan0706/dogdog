@@ -19,6 +19,13 @@ public enum ErrorCode {
 
     // 인증/회원
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다."),
+    EMAIL_VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "이메일 인증이 필요합니다. 앱을 최신 버전으로 업데이트한 뒤 인증해 주세요."),
+    EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증코드가 일치하지 않아요."),
+    EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증코드가 만료됐어요. 다시 받아 주세요."),
+    EMAIL_CODE_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "인증코드를 5번 잘못 입력했어요. 코드를 다시 받아 주세요."),
+    EMAIL_CODE_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "인증코드는 60초 뒤에 다시 받을 수 있어요."),
+    EMAIL_CODE_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘 받을 수 있는 인증코드를 모두 사용했어요. 내일 다시 시도해 주세요."),
+    EMAIL_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요."),
     NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     EMAIL_REGISTERED_WITH_OTHER_PROVIDER(HttpStatus.CONFLICT, "다른 로그인 방식으로 가입된 이메일입니다."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),
@@ -33,6 +40,9 @@ public enum ErrorCode {
     PASSWORD_LOGIN_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "소셜 로그인 계정은 비밀번호를 변경할 수 없습니다."),
     INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),
     USER_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정입니다. 고객센터로 문의해 주세요."),
+
+    // 위치정보
+    LOCATION_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "위치정보 이용에 동의해야 이용할 수 있습니다."),
 
     // 반려견
     DOG_NOT_FOUND(HttpStatus.NOT_FOUND, "반려견 정보를 찾을 수 없습니다."),

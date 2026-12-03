@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { authStore } from '../store/authStore';
 import { lastLocationStorage } from '../store/lastLocationStorage';
 
 // 위치를 아직 모를 때(첫 실행, 권한 거부) 보여 줄 좌표 (서울시청)
@@ -13,7 +14,8 @@ export function useStartCamera(zoom: number): StartCamera | null {
 
   useEffect(() => {
     let cancelled = false;
-    lastLocationStorage.load().then((saved) => {
+    const userId = authStore.getSession()?.user.id;
+    (userId === undefined ? Promise.resolve(null) : lastLocationStorage.load(userId)).then((saved) => {
       if (!cancelled) setCamera({ ...(saved ?? FALLBACK_CENTER), zoom });
     });
     return () => {

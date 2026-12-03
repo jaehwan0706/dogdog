@@ -52,12 +52,19 @@ module.exports = ({ config }) => ({
     ...(config.plugins ?? []),
     ...(splash ? [['expo-splash-screen', { image: splash, imageWidth: 200, resizeMode: 'contain', backgroundColor: SPLASH_BACKGROUND }]] : []),
     'expo-apple-authentication',
+    // 매일 산책 알림 (기기에만 예약, 푸시 서버 없음)
+    'expo-notifications',
     [
       // 위치 권한 요청 (iOS/Android 공통). iOS 는 권한 팝업에 이 문구가 표시됨
       'expo-location',
       {
         locationWhenInUsePermission:
           '내 주변 산책로와 시설을 보여주고 산책 경로를 기록하려면 위치 권한이 필요해요.',
+        // 앱을 사용하는 동안만 위치를 쓴다. '항상 허용'과 동작 권한은 요청하지 않으므로 기본 문구도 넣지 않는다
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
       },
     ],
     [

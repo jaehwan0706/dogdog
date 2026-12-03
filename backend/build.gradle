@@ -30,6 +30,12 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	// 친화시설 공공데이터 CSV 읽기 (FacilityDataLoader)
 	implementation 'org.apache.commons:commons-csv:1.14.1'
+	// 업로드 사진 저장소: S3 호환 API (운영은 Supabase Storage, S3FileStorage)
+	implementation platform('software.amazon.awssdk:bom:2.31.0')
+	implementation 'software.amazon.awssdk:s3'
+
+	// 이메일 인증코드 발송 (SMTP)
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
 
 	// DB: PostgreSQL (운영 Supabase, 로컬은 docker-compose 또는 Supabase 개발 프로젝트)
 	runtimeOnly 'org.postgresql:postgresql'

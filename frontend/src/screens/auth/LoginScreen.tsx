@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
 import type { LegalDocId } from '../../legal';
+import { SignUpScreen } from './SignUpScreen';
 import { LegalDocumentScreen } from '../legal/LegalDocumentScreen';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { SocialProvider } from '../../types/auth';
@@ -49,8 +51,12 @@ export function LoginScreen() {
     return <LegalDocumentScreen doc={legalDoc} onBack={() => setLegalDoc(null)} />;
   }
 
-  if (mode !== 'landing') {
-    return <EmailAuthScreen mode={mode} onBack={() => setMode('landing')} onSwitch={() => setMode(mode === 'emailLogin' ? 'signUp' : 'emailLogin')} />;
+  if (mode === 'signUp') {
+    return <SignUpScreen onBack={() => setMode('landing')} onSwitch={() => setMode('emailLogin')} />;
+  }
+
+  if (mode === 'emailLogin') {
+    return <EmailLoginScreen onBack={() => setMode('landing')} onSwitch={() => setMode('signUp')} />;
   }
 
   return (
@@ -92,13 +98,12 @@ export function LoginScreen() {
   );
 }
 
-function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'signUp'; onBack: () => void; onSwitch: () => void }) {
+function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isSignUp = mode === 'signUp';
   const canSubmit = email.trim() !== '' && password !== '';
 
   // 이 화면은 React Navigation 바깥의 로컬 상태로 열리므로 안드로이드 뒤로가기를 직접 처리한다.
@@ -114,11 +119,7 @@ function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'sig
     setSubmitting(true);
     setError(null);
     try {
-      if (isSignUp) {
-        await authService.signup({ email: email.trim(), password });
-      } else {
-        await authService.login({ email: email.trim(), password });
-      }
+      await authService.login({ email: email.trim(), password });
     } catch (e) {
       // 성공하면 App 이 로그인 화면을 내리므로 실패했을 때만 상태를 되돌린다
       setError(e instanceof Error ? e.message : '로그인하지 못했어요.');
@@ -128,27 +129,25 @@ function EmailAuthScreen({ mode, onBack, onSwitch }: { mode: 'emailLogin' | 'sig
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.formPage}>
             <Pressable accessibilityLabel="로그인 방법 선택으로 돌아가기" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
               <Ionicons name="arrow-back-outline" size={22} color={colors.ink} />
               <Text style={styles.backButtonText}>로그인 방법 선택</Text>
             </Pressable>
-            <Text accessibilityRole="header" style={styles.title}>{mode === 'emailLogin' ? '이메일로 로그인' : '계정 만들기'}</Text>
-            <Text style={styles.formDescription}>{mode === 'emailLogin' ? '댕산책에 다시 오신 것을 환영해요.' : '댕산책과 함께 산책을 시작해보세요.'}</Text>
+            <Text accessibilityRole="header" style={styles.title}>이메일로 로그인</Text>
+            <Text style={styles.formDescription}>댕산책에 다시 오신 것을 환영해요.</Text>
             <View style={styles.formFields}>
               <TextInput autoCapitalize="none" keyboardType="email-address" onChangeText={setEmail} placeholder="이메일" placeholderTextColor={colors.inkFaint} style={styles.input} value={email} />
-              <TextInput onChangeText={setPassword} onSubmitEditing={canSubmit && !submitting ? submit : undefined} placeholder={isSignUp ? '비밀번호 (영문+숫자 8자 이상)' : '비밀번호'} placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} value={password} />
+              <TextInput onChangeText={setPassword} onSubmitEditing={canSubmit && !submitting ? submit : undefined} placeholder="비밀번호" placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} value={password} />
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
-              <AppButton disabled={!canSubmit || submitting} label={submitting ? '잠시만요…' : isSignUp ? '회원가입' : '로그인'} onPress={submit} />
+              <AppButton disabled={!canSubmit || submitting} label={submitting ? '잠시만요…' : '로그인'} onPress={submit} />
             </View>
             <Pressable accessibilityRole="button" onPress={onSwitch} style={styles.switchLink}>
-              <Text style={styles.signupText}>{mode === 'emailLogin' ? '계정이 없나요? ' : '이미 계정이 있나요? '}<Text style={styles.signupAccent}>{mode === 'emailLogin' ? '회원가입' : '로그인'}</Text></Text>
+              <Text style={styles.signupText}>계정이 없나요? <Text style={styles.signupAccent}>회원가입</Text></Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

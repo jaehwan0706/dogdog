@@ -3,7 +3,19 @@
     "name": "댕산책",
     "slug": "dangsanchaek",
     "scheme": "dangsanchaek",
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "locales": {
+      "ko": "./locales/ko.json"
+    },
+    "ios": {
+      "buildNumber": "8",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "ko"
+      }
+    },
+    "android": {
+      "versionCode": 2
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [

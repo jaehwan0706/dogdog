@@ -93,7 +93,10 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 
 | 영역 | 메서드 · 경로 | 설명 |
 |---|---|---|
-| 인증 | 🔓 `POST /auth/signup` | 이메일 가입 `{email,password,nickname}` (비번: 영문+숫자 8~64자) |
+| 인증 | 🔓 `POST /auth/signup` | 이메일 가입 `{email,password,nickname,emailVerificationToken?}` (비번: 영문+숫자 8~64자). `EMAIL_VERIFICATION_REQUIRED=true` 면 토큰 필수 |
+| | 🔓 `POST /auth/email/send-code` | 인증코드 메일 발송 `{email}` (5분 유효, 60초 간격, 하루 10번. 가입된 이메일이면 보내지 않고 응답만 같음) |
+| | 🔓 `POST /auth/email/verify-code` | `{email,code}` → `{verificationToken}` (30분, 1회용. 5번 틀리면 코드 무효) |
+| | `GET/POST/DELETE /users/me/location-consent` | 위치정보 동의 조회 / 동의 `{termsVersion}` / 철회(산책 경로·진행 중 산책·사진 핀 삭제) |
 | | 🔓 `POST /auth/login` | 이메일 로그인 |
 | | 🔓 `POST /auth/social/{kakao\|google\|naver\|apple}` | 소셜 로그인/자동가입 `{token, nickname?, authorizationCode?}` (`authorizationCode` 는 Apple 만) |
 | | 🔓 `POST /auth/refresh` | 토큰 재발급 `{refreshToken}` |

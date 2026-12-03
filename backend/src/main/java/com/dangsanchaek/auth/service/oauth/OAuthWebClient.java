@@ -16,5 +16,9 @@ public interface OAuthWebClient {
     String authorizeUrl(String redirectUri, String state);
 
     /** 콜백으로 받은 code 를 SocialTokenVerifier 가 검증할 토큰(액세스 토큰 또는 ID 토큰)으로 바꾼다 */
-    String exchangeCode(String code, String redirectUri, String state);
+    ExchangedToken exchangeCode(String code, String redirectUri, String state);
+
+    /** @param refreshToken 탈퇴 때 연결을 끊는 데 쓸 토큰 (구글만, 처음 동의할 때만 온다). 없으면 null */
+    record ExchangedToken(String token, String refreshToken) {
+    }
 }
