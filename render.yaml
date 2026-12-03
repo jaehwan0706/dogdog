@@ -60,7 +60,7 @@ services:
       # 자체 결제는 쓰지 않는다 (마켓은 쿠팡 링크). toss 는 토스 키가 없으면 서버가 켜지지 않음
       - key: PAYMENT_MODE
         value: mock
-      # 이메일 인증코드 발송 (Gmail SMTP). 비밀번호는 Google 계정에서 만든 앱 비밀번호 16자리
+      # 이메일 인증코드 발송 (Gmail SMTP). 지금 앱은 이메일 인증을 쓰지 않아 비워 둬도 된다 (#51)
       - key: MAIL_HOST
         value: smtp.gmail.com
       - key: MAIL_PORT
@@ -71,7 +71,7 @@ services:
         sync: false
       - key: MAIL_FROM_NAME
         value: 댕산책
-      # 1.0.0 앱 사용자가 업데이트한 뒤 Render 화면에서 true 로 바꾼다
+      # 앱이 이메일 인증을 쓰지 않으므로 true 로 바꾸면 이메일 가입이 막힌다. false 로 둔다
       - key: EMAIL_VERIFICATION_REQUIRED
         sync: false
       # 업로드 사진 저장소: Supabase Storage (S3 호환). Render 디스크는 재배포·재시작 때 지워지므로 여기에 저장한다

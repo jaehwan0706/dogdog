@@ -11,7 +11,7 @@
 ## 예상 엔드포인트
 
 - `POST /auth/login`
-- `POST /auth/email/send-code`, `POST /auth/email/verify-code` (이메일 가입 인증)
+- `POST /auth/email/send-code`, `POST /auth/email/verify-code` (이메일 가입 인증, 서버에만 있고 앱은 쓰지 않음)
 - `GET /dogs`, `GET /dogs/{id}`
 - `POST /dogs`, `PATCH /dogs/{id}` (사진 없이 JSON, 사진을 추가하거나 교체할 때는 같은 입력 필드와 `image` 파일을 multipart로 전송)
 - `POST /walks/start` (`{dogId?}`, 진행 중인 산책이 있으면 409 `WALK_ALREADY_IN_PROGRESS`)
