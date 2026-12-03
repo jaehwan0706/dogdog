@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
 import type { LegalDocId } from '../../legal';
@@ -128,8 +129,7 @@ function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: 
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.formPage}>
             <Pressable accessibilityLabel="로그인 방법 선택으로 돌아가기" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
               <Ionicons name="arrow-back-outline" size={22} color={colors.ink} />
@@ -147,8 +147,7 @@ function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: 
               <Text style={styles.signupText}>계정이 없나요? <Text style={styles.signupAccent}>회원가입</Text></Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -1,7 +1,8 @@
 import { PropsWithChildren, ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, type Edges } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
 import { colors, radius, spacing, typography } from '../theme';
 
 // scroll=false: 지도처럼 자체 제스처가 있는 화면에서 남은 영역을 children 이 채우도록 함
@@ -36,10 +37,10 @@ export function Screen({ title, subtitle, scroll = true, onBack, headerRight, co
   return (
     <SafeAreaView style={styles.safeArea} edges={edges}>
       {scroll ? (
-        <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
           {header}
           {children}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       ) : (
         <View style={[contentStyle, styles.fill]}>
           {header}

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { ApiError } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -95,8 +96,7 @@ export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitc
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView behavior="padding" style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.page}>
             <Pressable accessibilityLabel="로그인 방법 선택으로 돌아가기" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
               <Ionicons name="arrow-back-outline" size={22} color={colors.ink} />
@@ -167,8 +167,7 @@ export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitc
               <Text style={styles.switchText}>이미 계정이 있나요? <Text style={styles.switchAccent}>로그인</Text></Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
