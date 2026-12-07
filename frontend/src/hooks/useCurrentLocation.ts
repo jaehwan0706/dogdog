@@ -18,7 +18,7 @@ export type Coordinate = {
 
 // 위치 권한이 허용된 동안(enabled) 내 위치를 계속 받아온다.
 // 지도(WebView)는 위치를 직접 받지 않고, 여기서 받은 좌표를 전달받아 그리기만 함
-export function useCurrentLocation(enabled: boolean) {
+export function useCurrentLocation(enabled: boolean, refreshKey = 0) {
   const [location, setLocationState] = useState<Coordinate | null>(null);
   // 정밀(GPS) 위치를 한 번이라도 받았는지. 받은 뒤에는 대략적인 첫 위치로 덮어쓰지 않는다
   const gotPrecise = useRef(false);
@@ -41,13 +41,22 @@ export function useCurrentLocation(enabled: boolean) {
       return;
     }
     let active = true;
+    let lastTimestamp = location?.timestamp ?? 0;
+    const userId = authStore.getSession()?.user.id;
     gotPrecise.current = false;
+    const accept = (next: Coordinate, precise: boolean) => {
+      if (!active || authStore.getSession()?.user.id !== userId || !Number.isFinite(next.latitude) || !Number.isFinite(next.longitude) || next.timestamp < lastTimestamp) return;
+      if (!precise && gotPrecise.current) return;
+      if (precise) gotPrecise.current = true;
+      lastTimestamp = next.timestamp;
+      setLocation(next);
+    };
 
     // 빠른 첫 위치: 정밀 GPS 는 실내·첫 실행에서 수십 초 걸릴 수 있어서, 기기가 알고 있는 마지막 위치나
     // 와이파이·기지국 기반의 대략적인 위치를 먼저 받아 지도를 바로 옮긴다.
     // (오차가 커서 산책 기록에는 쓰이지 않는다: useWalkRecorder 가 오차 30m 넘는 위치를 버림)
     const showRoughFirst = (rough: Coordinate) => {
-      if (active && !gotPrecise.current) setLocation(rough);
+      accept(rough, false);
     };
     if (Platform.OS === 'web') {
       navigator.geolocation?.getCurrentPosition(
@@ -57,7 +66,7 @@ export function useCurrentLocation(enabled: boolean) {
       );
     } else {
       (async () => {
-        const position = (await Location.getLastKnownPositionAsync().catch(() => null))
+        const position = (await Location.getLastKnownPositionAsync({ maxAge: 60_000 }).catch(() => null))
           ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null));
         if (position) {
           const { coords, timestamp } = position;
@@ -65,9 +74,6 @@ export function useCurrentLocation(enabled: boolean) {
         }
       })();
     }
-    const markPrecise = () => {
-      gotPrecise.current = true;
-    };
     // 웹은 expo-location 을 거치지 않고 브라우저 위치 API 를 직접 쓴다.
     // expo-location(웹)은 자기 구독 번호(1, 2, ...)로 콜백을 찾는데, 브라우저에는 watchPosition 이 돌려준 번호를 넘긴다.
     // Chrome(PC)은 이 번호도 1부터라 우연히 맞지만, WebKit(iPhone 의 Safari·Chrome 모두)은 setTimeout 과 같은 순번을 써서
@@ -82,16 +88,15 @@ export function useCurrentLocation(enabled: boolean) {
       }
       const watchId = navigator.geolocation.watchPosition(
         ({ coords, timestamp }) => {
-          markPrecise();
-          setLocation({
+          accept({
             latitude: coords.latitude,
             longitude: coords.longitude,
             accuracy: coords.accuracy,
             timestamp,
-          });
+          }, true);
         },
         error => console.warn('[useCurrentLocation] 위치를 받을 수 없습니다.', error.code, error.message),
-        { enableHighAccuracy: true, maximumAge: 10_000 },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
       );
       return () => {
         active = false;
@@ -104,15 +109,14 @@ export function useCurrentLocation(enabled: boolean) {
 
     Location.watchPositionAsync(
       // 산책 중 경로 기록까지 고려해 High, 5m 이상 움직였을 때만 갱신
-      { accuracy: Location.Accuracy.High, distanceInterval: 5 },
+      { accuracy: Location.Accuracy.High, distanceInterval: 3, timeInterval: 1000 },
       ({ coords, timestamp }) => {
-        markPrecise();
-        setLocation({
+        accept({
           latitude: coords.latitude,
           longitude: coords.longitude,
           accuracy: coords.accuracy,
           timestamp,
-        });
+        }, true);
       },
     )
       .then(sub => {
@@ -130,7 +134,7 @@ export function useCurrentLocation(enabled: boolean) {
       cancelled = true;
       subscription?.remove();
     };
-  }, [enabled]);
+  }, [enabled, refreshKey]);
 
   return enabled ? location : null;
 }

@@ -4,8 +4,6 @@ import { AccessibilityInfo, Animated, Easing, Image, Platform, StyleSheet, View 
 // Crop the extra transparent margins so all three poses fill the same space.
 const poseSheet = { source: require('../../../assets/home-dog-poses.png'), width: 1774, height: 887 };
 const idleSheet = { source: require('../../../assets/home-dog-idle.png'), width: 1254, height: 1254 };
-const sceneWidth = 80;
-const sceneHeight = 72;
 
 const poses = {
   idle: { sheet: idleSheet, x: 124, y: 57, width: 1026, height: 1109 },
@@ -16,9 +14,12 @@ const poses = {
 type HomeDogProps = {
   mood: keyof typeof poses;
   active: boolean;
+  size?: number;
 };
 
-export function HomeDog({ mood, active }: HomeDogProps) {
+export function HomeDog({ mood, active, size = 80 }: HomeDogProps) {
+  const sceneWidth = size;
+  const sceneHeight = Math.round(size * 0.9);
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(true);
 
@@ -63,7 +64,7 @@ export function HomeDog({ mood, active }: HomeDogProps) {
   });
 
   return (
-    <View style={styles.scene} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+    <View style={[styles.scene, { width: sceneWidth, height: sceneHeight }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       <Animated.View style={[styles.crop, { width: crop.width * scale, height: crop.height * scale, transform: [{ translateY }, { rotate }] }]}>
         <Image
           source={crop.sheet.source}
@@ -76,7 +77,7 @@ export function HomeDog({ mood, active }: HomeDogProps) {
 }
 
 const styles = StyleSheet.create({
-  scene: { alignItems: 'center', height: sceneHeight, justifyContent: 'center', width: sceneWidth },
+  scene: { alignItems: 'center', justifyContent: 'center' },
   crop: { overflow: 'hidden' },
   image: { position: 'absolute' },
 });

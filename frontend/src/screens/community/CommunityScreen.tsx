@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
 import { PostCard, categoryLabel } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
+import { FilterChips } from '../../components/FilterChips';
 import { LoadState } from '../../components/shop/ShopParts';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
@@ -34,6 +35,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
     <Screen
       title="동네 댕친구"
       compact
+      fillContent
       headerRight={(
         <Pressable accessibilityLabel="글쓰기" accessibilityRole="button" onPress={() => navigation.navigate('PostWrite')} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
           <Ionicons name="create-outline" size={17} color={colors.white} />
@@ -54,30 +56,16 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           value={keywordInput}
         />
       </View>
-      <View style={styles.filters}>
-        {filters.map((value) => (
-          <Pressable key={value ?? 'ALL'} accessibilityRole="button" accessibilityState={{ selected: category === value }} onPress={() => setCategory(value)} style={[styles.filter, category === value && styles.filterActive]}>
-            <Text style={[styles.filterText, category === value && styles.filterTextActive]}>{value ? categoryLabel[value] : '전체'}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {items.length > 0 && !posts.error
+      <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={setCategory} />
+      {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
             {items.map((post) => <PostCard key={post.id} post={post} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
         )
         : posts.loading || posts.error
-          ? <LoadState loading={posts.loading} error={posts.error} onRetry={posts.reload} />
-          : (
-            <View style={styles.empty}>
-              <View style={styles.emptyIcon}>
-                <Ionicons name={keyword ? 'search-outline' : 'chatbubbles-outline'} size={24} color={colors.inkSoft} />
-              </View>
-              <Text style={styles.emptyTitle}>{keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'}</Text>
-              <Text style={styles.emptyText}>{keyword ? '다른 검색어로 찾아보세요.' : '동네 보호자에게 첫 이야기를 들려주세요.'}</Text>
-            </View>
-          )}
+          ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
+          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : '동네 보호자에게 첫 이야기를 들려주세요.'} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
     </Screen>
   );
 }
@@ -85,17 +73,8 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
 const styles = StyleSheet.create({
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
   searchInput: { ...typography.body, color: colors.ink, flex: 1, minHeight: 44, paddingVertical: spacing.sm },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  filter: { alignItems: 'center', borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  filterActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
-  filterText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
-  filterTextActive: { color: colors.orange },
   feed: { gap: spacing.sm },
   write: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   writeText: { ...typography.label, color: colors.white, fontSize: 13, lineHeight: 18 },
   pressed: { opacity: 0.75 },
-  empty: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.section },
-  emptyIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 50, justifyContent: 'center', width: 50 },
-  emptyTitle: { ...typography.heading, color: colors.ink, textAlign: 'center' },
-  emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
 });

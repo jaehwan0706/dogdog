@@ -24,7 +24,7 @@ const methods = [
 
 export function PaymentScreen({ navigation, route }: ShopScreenProps<'Payment'>) {
   const { orderNo } = route.params;
-  const { data: order, loading, error, reload } = useAsyncData(() => shopService.getOrder(orderNo), [orderNo]);
+  const { data: order, loading, error, notFound, reload } = useAsyncData(() => shopService.getOrder(orderNo), [orderNo]);
   const [method, setMethod] = useState<(typeof methods)[number]['key']>('CARD');
   const [processing, setProcessing] = useState(false);
 
@@ -62,9 +62,9 @@ export function PaymentScreen({ navigation, route }: ShopScreenProps<'Payment'>)
   };
 
   return (
-    <Screen title="결제" onBack={cancel}>
-      <LoadState loading={loading} error={error} onRetry={reload} />
-      {order ? (
+    <Screen title="결제" onBack={notFound ? navigation.goBack : cancel} fillContent>
+      <LoadState fill={!order || notFound} loading={loading} error={error} notFound={notFound} onBack={navigation.goBack} onRetry={reload} />
+      {order && !notFound ? (
         <>
           <AppCard>
             <View style={styles.summary}>

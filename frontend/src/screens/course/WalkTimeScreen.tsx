@@ -1,10 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
+import { LoadState } from '../../components/LoadState';
 import { useWalkTimeRecommendation } from '../../hooks/useWalkTimeRecommendation';
 import type { RootScreenProps, RootStackParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -27,22 +28,13 @@ export function WalkTimeScreen({ navigation }: RootScreenProps<'WalkTime'>) {
       </AppCard>
     );
   } else if (!data) {
-    body = (
-      <View style={styles.center}>
-        {recommendation.error ? (
-          <>
-            <Text style={styles.body}>{recommendation.error}</Text>
-            <AppButton label="다시 시도" variant="ghost" onPress={recommendation.reload} />
-          </>
-        ) : <ActivityIndicator color={colors.inkSoft} />}
-      </View>
-    );
+    body = <LoadState fill loading={recommendation.loading || location.status === 'unknown'} error={recommendation.error} empty={!recommendation.loading && location.status === 'granted' && !recommendation.error} onRetry={recommendation.reload} />;
   } else {
     body = <RecommendationBody data={data} />;
   }
 
   return (
-    <Screen title="산책하기 좋은 시간" onBack={navigation.goBack}>
+    <Screen title="산책하기 좋은 시간" onBack={navigation.goBack} fillContent>
       {body}
     </Screen>
   );

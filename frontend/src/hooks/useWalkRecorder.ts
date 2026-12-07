@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { walkService } from '../api/walk/walkService';
-import type { WalkDetail, WalkPoint } from '../types/walk';
+import type { WalkDetail, WalkDog, WalkPoint } from '../types/walk';
 import { distanceMeters, routeMeters } from '../utils/geo';
+import { walkParticipants } from '../utils/walkStats';
 import type { Coordinate } from './useCurrentLocation';
 
 // 이 간격마다 모아 둔 좌표를 서버에 보낸다. 앱이 꺼져도 그 전까지의 경로는 서버에 남는다
@@ -17,16 +18,19 @@ const MIN_STEP_METERS = 5;
 // 직전 위치에서 이보다 빠르게 이동한 것으로 나오면 GPS 튐으로 보고 버린다 (뛰는 속도 ≈ 3~4 m/s)
 const MAX_SPEED_METERS_PER_SECOND = 6;
 
-export type RecorderPhase = 'preparing' | 'recording' | 'ending' | 'failed';
+export type RecorderPhase = 'preparing' | 'countdown' | 'starting' | 'recording' | 'ending' | 'failed';
+type StartupState = 'idle' | 'checking' | 'ready' | 'starting' | 'recording' | 'cancelled';
 
 /**
- * 산책 1회 기록. enabled(위치 권한 허용)가 되면 진행 중인 산책을 이어받거나 새로 시작하고,
+ * 산책 1회 기록. enabled(위치 권한 허용)가 되면 진행 중인 산책을 확인하고,
+ * 새 산책은 카운트다운이 끝나 start()를 호출할 때 서버에 생성한다.
  * 받은 위치를 경로에 쌓아 30초마다 서버로 보낸다. 거리·시간의 최종 값은 종료 시 서버가 계산한다.
  */
-export function useWalkRecorder({ enabled, location, dogId }: { enabled: boolean; location: Coordinate | null; dogId?: number }) {
+export function useWalkRecorder({ enabled, location, dogIds }: { enabled: boolean; location: Coordinate | null; dogIds: number[] }) {
   const [phase, setPhase] = useState<RecorderPhase>('preparing');
   const [error, setError] = useState<string | null>(null);
   const [walkId, setWalkId] = useState<number | null>(null);
+  const [walkDogs, setWalkDogs] = useState<WalkDog[] | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [resumed, setResumed] = useState(false);
   const [route, setRoute] = useState<WalkPoint[]>([]);
@@ -39,11 +43,23 @@ export function useWalkRecorder({ enabled, location, dogId }: { enabled: boolean
   // 마지막으로 경로에 넣은 위치의 측정 시각 (이어받은 산책의 서버 좌표는 시각이 없어 null)
   const lastPointTime = useRef<number | null>(null);
   const flushing = useRef(false);
+  // 취소와 카운트다운 종료가 겹쳐도 서버에 중복 요청하지 않도록 동기적으로 상태를 확인한다.
+  const startup = useRef<StartupState>('idle');
+  const mounted = useRef(true);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const begin = useCallback((walk: WalkDetail, isResumed: boolean) => {
+    startup.current = 'recording';
     setWalkId(walk.id);
+    setWalkDogs(walkParticipants(walk));
     // 서버 시각은 시간대 없는 현지 시각이라 Date.parse 가 기기 현지 시각으로 해석한다
     setStartedAt(Date.parse(walk.startedAt));
+    setNow(Date.now());
     setRoute(walk.points);
     setResumed(isResumed);
     lastPoint.current = walk.points.at(-1) ?? null;
@@ -54,30 +70,64 @@ export function useWalkRecorder({ enabled, location, dogId }: { enabled: boolean
   }, []);
 
   const prepare = useCallback(async () => {
+    if (!enabledRef.current || !mounted.current || !['idle', 'ready'].includes(startup.current)) return;
+    startup.current = 'checking';
     setPhase('preparing');
     setError(null);
     try {
       // 앱이 꺼졌다 켜졌으면 진행 중인 산책을 이어서 기록한다
       const current = await walkService.getCurrent();
+      if (!mounted.current || startup.current !== 'checking') return;
+      if (!enabledRef.current) {
+        startup.current = 'idle';
+        return;
+      }
       if (current) {
         begin(current, true);
         return;
       }
-      const started = await walkService.start(dogId);
-      begin({ ...started, points: [] }, false);
+      startup.current = 'ready';
+      setPhase('countdown');
     } catch (e) {
+      if (!mounted.current || startup.current !== 'checking') return;
+      startup.current = 'idle';
+      if (!enabledRef.current) return;
+      setError(e instanceof Error ? e.message : '산책을 확인하지 못했어요.');
+      setPhase('failed');
+    }
+  }, [begin]);
+
+  const start = useCallback(async () => {
+    if (!enabledRef.current || !mounted.current || startup.current !== 'ready') return;
+    startup.current = 'starting';
+    setPhase('starting');
+    setError(null);
+    try {
+      const started = await walkService.start(dogIds);
+      if (mounted.current) begin({ ...started, points: [] }, false);
+    } catch (e) {
+      if (!mounted.current) return;
       // 다른 기기 등에서 그 사이에 시작했으면 그 산책을 이어받는다
       if (e instanceof ApiError && e.code === 'WALK_ALREADY_IN_PROGRESS') {
         const current = await walkService.getCurrent().catch(() => null);
-        if (current) {
+        if (current && mounted.current) {
           begin(current, true);
           return;
         }
       }
+      if (!mounted.current) return;
+      startup.current = 'idle';
       setError(e instanceof Error ? e.message : '산책을 시작하지 못했어요.');
       setPhase('failed');
     }
-  }, [begin, dogId]);
+  }, [begin, dogIds]);
+
+  // 서버에 시작 요청을 보내기 전에는 새 기록을 만들지 않고 나갈 수 있다.
+  const cancelStart = useCallback(() => {
+    if (startup.current === 'starting' || startup.current === 'recording') return false;
+    startup.current = 'cancelled';
+    return true;
+  }, []);
 
   useEffect(() => {
     if (enabled) prepare();
@@ -172,10 +222,13 @@ export function useWalkRecorder({ enabled, location, dogId }: { enabled: boolean
     phase,
     error,
     walkId,
+    walkDogs,
     resumed,
     route,
     distanceMeters: liveDistance,
     elapsedSeconds: startedAt ? Math.max(0, (now - startedAt) / 1000) : 0,
+    start,
+    cancelStart,
     retry: prepare,
     end,
     cancel,

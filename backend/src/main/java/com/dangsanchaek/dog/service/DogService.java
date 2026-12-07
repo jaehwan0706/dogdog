@@ -76,7 +76,7 @@ public class DogService {
             if (image != null) {
                 dog.changeProfileImage(null, savePhoto(image));
             } else {
-                dog.changeProfileImage(request.profileImageUrl(), null);
+                dog.changeProfileImage(request.profileImageUrl().isBlank() ? null : request.profileImageUrl(), null);
             }
             deletePhotoAfterCommit(previousKey);
         }

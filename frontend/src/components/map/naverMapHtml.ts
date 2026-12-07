@@ -136,6 +136,13 @@ export function buildNaverMapHtml(clientId: string, camera: MapCamera) {
     reportViewport();
 
     function updateMyLocation(message) {
+      if (message.latitude == null || message.longitude == null) {
+        if (myMarker) myMarker.setMap(null);
+        if (myCircle) myCircle.setMap(null);
+        myMarker = null;
+        myCircle = null;
+        return;
+      }
       var position = new naver.maps.LatLng(message.latitude, message.longitude);
       if (!myMarker) {
         myMarker = new naver.maps.Marker({

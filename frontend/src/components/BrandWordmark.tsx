@@ -1,11 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../theme';
 
-export function BrandWordmark() {
+export function BrandWordmark({ showIcon = true }: { showIcon?: boolean }) {
   return (
     <View style={styles.row} accessible accessibilityLabel="댕산책">
-      <View style={styles.mark}><Ionicons name="paw" size={20} color={colors.white} /></View>
+      {showIcon ? <Image source={require('../../assets/icon.png')} style={styles.mark} resizeMode="cover" accessible={false} /> : null}
       <Text style={styles.name}>댕산책</Text>
     </View>
   );
@@ -13,6 +12,6 @@ export function BrandWordmark() {
 
 const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
-  mark: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.md, height: 36, justifyContent: 'center', width: 36 },
+  mark: { backgroundColor: colors.ivory, borderColor: colors.line, borderWidth: 1, borderRadius: radius.md, height: 36, width: 36 },
   name: { ...typography.title, color: colors.ink },
 });

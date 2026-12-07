@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
 import type { PickedPhoto } from '../types/photoPin';
+import type { ProfilePhotoSource } from './profilePhotoCrop';
 import { confirmAction } from './dialog';
 
 export type PhotoSource = 'camera' | 'library';
@@ -15,6 +16,17 @@ function toPickedPhoto(asset: ImagePicker.ImagePickerAsset): PickedPhoto {
     mimeType,
     fileName: asset.fileName ?? `photo.${mimeType.split('/')[1] ?? 'jpg'}`,
   };
+}
+
+// 프로필에 한해 원본의 크기를 함께 받아 원형 크롭을 적용한다. 기존 사진 핀/게시글 선택 방식은 그대로 둔다.
+export async function pickProfilePhoto(): Promise<ProfilePhotoSource | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  const width = Math.round(asset.width);
+  const height = Math.round(asset.height);
+  if (!(width > 0 && height > 0)) throw new Error('사진 크기를 확인할 수 없어요. 다른 사진을 선택해 주세요.');
+  return { ...toPickedPhoto(asset), width, height };
 }
 
 // 앨범에서 여러 장 고르기 (최대 limit 장). 취소하면 빈 배열

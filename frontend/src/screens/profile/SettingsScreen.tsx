@@ -8,11 +8,15 @@ import { Screen } from '../../components/Screen';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { walkReminder } from '../../store/walkReminder';
+import { useAuthSession } from '../../store/authStore';
+import { useDogs } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
 import { confirmAction, notify } from '../../utils/dialog';
 
 export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'SettingsHome'> & { showAdmin: boolean }) {
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const session = useAuthSession();
+  const { dogs } = useDogs();
 
   const withdraw = () =>
     confirmAction({
@@ -25,19 +29,19 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
 
   return (
     <Screen title="설정">
-      <View style={styles.group}>
-        <SettingsRow
-          icon="person-circle-outline"
-          title="프로필"
-          description="내 프로필과 반려견 관리"
-          onPress={() => navigation.navigate('ProfileHome', { section: 'account' })}
-        />
+      <View style={styles.section}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>프로필 관리</Text>
+        <View style={styles.group}>
+          <SettingsRow icon="person-outline" title="내 프로필" badge="보호자" description={session?.user.nickname ? `${session.user.nickname} · 내 정보 관리` : '내 정보 관리'} featured onPress={() => navigation.navigate('ProfileHome', { section: 'account' })} />
+          <SettingsRow icon="paw-outline" title="반려견 프로필" description={dogs?.length ? `${dogs.map(d => d.name).join(', ')} · 프로필 관리` : '반려견 추가 및 정보 관리'} featured separated onPress={() => navigation.navigate('ProfileHome', { section: 'dogs' })} />
+        </View>
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>내 활동</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>활동 및 기록</Text>
         <View style={styles.group}>
-          <SettingsRow icon="calendar-clear-outline" title="산책 기록" onPress={() => rootNavigation.navigate('WalkHistory')} />
+          <SettingsRow icon="heart-outline" title="건강 관리" description="반려견 건강 캘린더 및 기록" onPress={() => navigation.navigate('DogHealth')} />
+          <SettingsRow icon="calendar-clear-outline" title="산책 기록" separated onPress={() => rootNavigation.navigate('WalkHistory')} />
           <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
           {walkReminder.supported ? <SettingsRow icon="notifications-outline" title="산책 알림" separated onPress={() => navigation.navigate('WalkReminder')} /> : null}
         </View>
@@ -74,12 +78,14 @@ type SettingsRowProps = {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   description?: string;
+  badge?: string;
+  featured?: boolean;
   separated?: boolean;
   destructive?: boolean;
   onPress: () => void;
 };
 
-function SettingsRow({ icon, title, description, separated, destructive, onPress }: SettingsRowProps) {
+function SettingsRow({ icon, title, description, badge, featured, separated, destructive, onPress }: SettingsRowProps) {
   return (
     <Pressable
       accessibilityLabel={title}
@@ -88,9 +94,9 @@ function SettingsRow({ icon, title, description, separated, destructive, onPress
       onPress={onPress}
       style={({ pressed }) => [styles.row, separated && styles.separated, pressed && styles.pressed]}
     >
-      <Ionicons name={icon} size={21} color={destructive ? colors.danger : colors.inkSoft} />
+      <View style={featured && styles.iconBadge}><Ionicons name={icon} size={featured ? 25 : 22} color={destructive ? colors.danger : featured ? colors.orange : colors.inkSoft} /></View>
       <View style={styles.copy}>
-        <Text style={[styles.title, destructive && styles.danger]}>{title}</Text>
+        <View style={styles.titleRow}><Text style={[styles.title, destructive && styles.danger]}>{title}</Text>{badge ? <Text style={styles.badge}>{badge}</Text> : null}</View>
         {description ? <Text style={styles.description}>{description}</Text> : null}
       </View>
       <Ionicons name="chevron-forward-outline" size={16} color={colors.inkFaint} />
@@ -99,13 +105,16 @@ function SettingsRow({ icon, title, description, separated, destructive, onPress
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
+  section: { gap: spacing.sm, marginBottom: spacing.xs },
   sectionTitle: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18, paddingLeft: spacing.xs },
   group: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 52, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   separated: { borderTopColor: colors.line, borderTopWidth: 1 },
   pressed: { backgroundColor: colors.ivorySoft },
   copy: { flex: 1, gap: 2 },
+  iconBadge: { alignItems: 'center', backgroundColor: colors.orangeSoft, borderRadius: radius.pill, width: 46, height: 46, justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: 3 },
+  badge: { ...typography.caption, color: colors.orange, backgroundColor: colors.orangeSoft, borderRadius: radius.sm, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 3, fontWeight: '600' },
   title: { ...typography.body, color: colors.ink, fontWeight: '600' },
   description: { ...typography.label, color: colors.inkSoft, fontWeight: '400' },
   danger: { color: colors.danger },

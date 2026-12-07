@@ -15,7 +15,7 @@ public interface WalkRepository extends JpaRepository<Walk, Long> {
     Optional<Walk> findFirstByOwnerIdAndStatusOrderByIdDesc(Long ownerId, WalkStatus status);
 
     @Query("""
-            select w from Walk w left join fetch w.dog
+            select distinct w from Walk w left join fetch w.dog left join fetch w.dogs
             where w.owner.id = :ownerId and w.status = :status
               and w.startedAt >= :from and w.startedAt < :to
             order by w.startedAt desc""")

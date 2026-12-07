@@ -13,10 +13,10 @@ export function MyPostsScreen({ navigation }: ProfileScreenProps<'MyPosts'>) {
   const openPost = (postId: number) => navigation.getParent()?.navigate('커뮤니티', { screen: 'PostDetail', params: { postId }, initial: false });
 
   return (
-    <Screen title="내가 쓴 글" onBack={navigation.goBack}>
+    <Screen title="내가 쓴 글" onBack={navigation.goBack} fillContent>
       {items.length > 0 && !posts.error
         ? items.map((post) => <PostCard key={post.id} post={post} onPress={() => openPost(post.id)} />)
-        : <LoadState loading={posts.loading} error={posts.error} empty emptyText="아직 작성한 글이 없어요." onRetry={posts.reload} />}
+        : <LoadState fill loading={posts.loading} error={posts.error} empty emptyText="아직 작성한 글이 없어요." icon="document-text-outline" onRetry={posts.reload} />}
     </Screen>
   );
 }

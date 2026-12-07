@@ -1,16 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dogService } from '../../api/dog/dogService';
 import { AppButton } from '../../components/AppButton';
 import { BreedAutocomplete } from '../../components/dog/BreedAutocomplete';
 import { DogAvatar } from '../../components/dog/DogAvatar';
+import { ProfilePhotoEditor } from '../../components/dog/ProfilePhotoEditor';
 import { dogStore } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { Dog, DogGender, DogInput } from '../../types/dog';
 import type { PickedPhoto } from '../../types/photoPin';
 import { formatDateInput, isValidDate } from '../../utils/format';
-import { pickPhoto } from '../../utils/pickPhoto';
+import { pickProfilePhoto } from '../../utils/pickPhoto';
+import type { PhotoCrop, ProfilePhotoSource } from '../../utils/profilePhotoCrop';
 
 const profilePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
 
@@ -22,26 +24,31 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
   const [birthDate, setBirthDate] = useState(dog?.birthDate ?? '');
   const [weight, setWeight] = useState(dog?.weightKg ? String(dog.weightKg) : '');
   const [neutered, setNeutered] = useState<boolean | undefined>(dog?.neutered ?? undefined);
-  const [photo, setPhoto] = useState<PickedPhoto>();
+  const [selection, setSelection] = useState<{ photo: PickedPhoto; source: ProfilePhotoSource; crop: PhotoCrop }>();
+  const [editingPhoto, setEditingPhoto] = useState<{ source: ProfilePhotoSource; crop?: PhotoCrop }>();
+  const photo = selection?.photo;
+  const [useDefaultPhoto, setUseDefaultPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [selectingPhoto, setSelectingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const busy = saving || selectingPhoto;
-  const photoLabel = photo || dog?.profileImageUrl ? '사진 변경' : '사진 추가';
+  const busy = saving || selectingPhoto || Boolean(editingPhoto);
+  const hasSavedPhoto = Boolean(dog?.profileImageUrl);
+  const photoLabel = photo || (hasSavedPhoto && !useDefaultPhoto) ? '사진 변경' : '사진 추가';
 
   const choosePhoto = async () => {
     if (busy) return;
+    Keyboard.dismiss();
     setSelectingPhoto(true);
     setPhotoError(null);
     try {
-      const picked = await pickPhoto('library');
+      const picked = await pickProfilePhoto();
       if (!picked) return;
       if (!profilePhotoTypes.has(picked.mimeType.toLowerCase())) {
         setPhotoError('JPG, PNG, WebP, HEIC 사진을 선택해 주세요.');
         return;
       }
-      setPhoto(picked);
+      setEditingPhoto({ source: picked });
     } catch {
       setPhotoError('사진을 가져오지 못했어요. 다시 선택해 주세요.');
     } finally {
@@ -64,7 +71,7 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
     setSaving(true);
     setError(null);
     try {
-      const saved = dog ? await dogService.updateDog(dog.id, input, photo) : await dogService.createDog(input, photo);
+      const saved = dog ? await dogService.updateDog(dog.id, input, photo, useDefaultPhoto) : await dogService.createDog(input, photo);
       dogStore.upsert(saved);
       onSaved(saved);
     } catch (e) {
@@ -77,17 +84,35 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
   return (
     <View style={styles.form}>
       <View style={styles.photoRow}>
-        <DogAvatar dog={dog} previewUri={photo?.uri} size={78} iconSize={28} />
+        <DogAvatar dog={useDefaultPhoto ? undefined : dog} previewUri={photo?.uri} size={78} iconSize={28} />
         <View style={styles.photoActions}>
           <Pressable accessibilityLabel={photoLabel} accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={choosePhoto} style={({ pressed }) => [styles.photoButton, pressed && styles.photoPressed]}>
             <Ionicons name="image-outline" size={17} color={colors.orange} />
             <Text style={styles.photoButtonLabel}>{photoLabel}</Text>
           </Pressable>
-          {photo ? (
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setPhoto(undefined)} style={styles.photoCancel}>
-              <Text style={styles.label}>선택 취소</Text>
-            </Pressable>
-          ) : null}
+          <View style={styles.photoSecondaryActions}>
+            {selection ? (
+              <>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={() => { Keyboard.dismiss(); setEditingPhoto({ source: selection.source, crop: selection.crop }); }} style={styles.photoCancel}>
+                  <Text style={styles.photoButtonLabel}>사진 조정</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSelection(undefined)} style={styles.photoCancel}>
+                  <Text style={styles.label}>선택 취소</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {hasSavedPhoto && (photo || !useDefaultPhoto) ? (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setSelection(undefined); setUseDefaultPhoto(true); setPhotoError(null); }} style={styles.photoCancel}>
+                <Text style={styles.label}>기본 사진으로 변경</Text>
+              </Pressable>
+            ) : null}
+            {useDefaultPhoto && !photo ? (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setUseDefaultPhoto(false)} style={styles.photoCancel}>
+                <Text style={styles.label}>기존 사진으로 되돌리기</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {useDefaultPhoto && !photo ? <Text style={styles.photoHint}>저장하면 기본 사진으로 변경돼요.</Text> : null}
         </View>
       </View>
       {photoError ? <Text accessibilityRole="alert" style={styles.error}>{photoError}</Text> : null}
@@ -109,6 +134,14 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
       </Field>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <AppButton disabled={!name.trim() || busy} label={saving ? '저장 중…' : submitLabel} onPress={save} />
+      {editingPhoto ? (
+        <ProfilePhotoEditor
+          source={editingPhoto.source}
+          initialCrop={editingPhoto.crop}
+          onCancel={() => setEditingPhoto(undefined)}
+          onApply={(edited, crop) => { setSelection({ photo: edited, source: editingPhoto.source, crop }); setEditingPhoto(undefined); }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -137,7 +170,9 @@ const styles = StyleSheet.create({
   photoButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md },
   photoButtonLabel: { ...typography.label, color: colors.orange },
   photoPressed: { backgroundColor: colors.orangeSoft },
+  photoSecondaryActions: { flexDirection: 'row', flexWrap: 'wrap' },
   photoCancel: { justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
+  photoHint: { ...typography.caption, color: colors.inkSoft, paddingHorizontal: spacing.sm },
   field: { gap: spacing.xs },
   label: { ...typography.label, color: colors.inkSoft },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg },

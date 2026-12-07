@@ -12,7 +12,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,6 +23,10 @@ import lombok.NoArgsConstructor;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 산책 1회 기록. 시작하면 IN_PROGRESS 로 만들고, 산책 중 경로 좌표(WalkPoint)를 나눠 받은 뒤
@@ -43,6 +50,14 @@ public class Walk extends BaseTimeEntity {
     @JoinColumn(name = "dog_id")
     private Dog dog;
 
+    // dog은 구버전 앱 호환용 대표 반려견. 모든 동반 반려견은 walk_dogs에 연결한다.
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "walk_dogs",
+            joinColumns = @JoinColumn(name = "walk_id"),
+            inverseJoinColumns = @JoinColumn(name = "dog_id"))
+    @OrderBy("id ASC")
+    private Set<Dog> dogs = new LinkedHashSet<>();
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private WalkStatus status;
@@ -59,15 +74,34 @@ public class Walk extends BaseTimeEntity {
     @Column(name = "duration_seconds", nullable = false)
     private int durationSeconds;
 
-    private Walk(User owner, Dog dog, LocalDateTime startedAt) {
+    private Walk(User owner, List<Dog> dogs, LocalDateTime startedAt) {
         this.owner = owner;
-        this.dog = dog;
+        this.dog = dogs.isEmpty() ? null : dogs.getFirst();
+        this.dogs.addAll(dogs);
         this.status = WalkStatus.IN_PROGRESS;
         this.startedAt = startedAt;
     }
 
     public static Walk start(User owner, Dog dog, LocalDateTime now) {
-        return new Walk(owner, dog, now);
+        return new Walk(owner, dog == null ? List.of() : List.of(dog), now);
+    }
+
+    public static Walk startGroup(User owner, List<Dog> dogs, LocalDateTime now) {
+        return new Walk(owner, dogs, now);
+    }
+
+    public List<Dog> getParticipants() {
+        // 이전 앱/데이터는 join row가 없을 수 있으므로 기존 dog_id도 포함한다.
+        List<Dog> participants = new ArrayList<>();
+        if (dog != null) participants.add(dog);
+        for (Dog candidate : dogs) {
+            if (dog == null || !dog.getId().equals(candidate.getId())) participants.add(candidate);
+        }
+        return participants;
+    }
+
+    public boolean includesDog(Long dogId) {
+        return getParticipants().stream().anyMatch(participant -> participant.getId().equals(dogId));
     }
 
     public void finish(LocalDateTime now, int distanceMeters) {

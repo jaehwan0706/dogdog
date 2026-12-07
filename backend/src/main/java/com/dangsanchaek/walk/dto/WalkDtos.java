@@ -3,11 +3,13 @@ package com.dangsanchaek.walk.dto;
 import com.dangsanchaek.walk.domain.Walk;
 import com.dangsanchaek.walk.domain.WalkPoint;
 import com.dangsanchaek.walk.domain.WalkStatus;
+import com.dangsanchaek.dog.domain.Dog;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
@@ -23,6 +25,13 @@ public final class WalkDtos {
 
     /** dogId 가 없으면 반려견 없이 기록한다. */
     public record WalkStartRequest(Long dogId) {
+    }
+
+    public record WalkGroupStartRequest(
+            @NotNull(message = "함께 산책할 반려견을 선택해 주세요.")
+            @Size(min = 2, max = 10, message = "함께 산책할 반려견은 2~10마리까지 선택할 수 있어요.")
+            List<@NotNull @Positive Long> dogIds
+    ) {
     }
 
     /** seq 는 산책마다 0부터 1씩 늘리는 순번. 이미 받은 seq 는 무시하므로 실패한 묶음을 그대로 재전송해도 된다. */
@@ -62,14 +71,23 @@ public final class WalkDtos {
             LocalDateTime startedAt,
             LocalDateTime endedAt,
             int distanceMeters,
-            int durationSeconds
+            int durationSeconds,
+            List<WalkDogResponse> dogs
     ) {
         public static WalkResponse from(Walk walk) {
+            List<WalkDogResponse> participants = walk.getParticipants().stream().map(WalkDogResponse::from).toList();
+            WalkDogResponse primary = participants.isEmpty() ? null : participants.getFirst();
             return new WalkResponse(walk.getId(),
-                    walk.getDog() == null ? null : walk.getDog().getId(),
-                    walk.getDog() == null ? null : walk.getDog().getName(),
+                    primary == null ? null : primary.id(),
+                    primary == null ? null : primary.name(),
                     walk.getStatus(), walk.getStartedAt(), walk.getEndedAt(),
-                    walk.getDistanceMeters(), walk.getDurationSeconds());
+                    walk.getDistanceMeters(), walk.getDurationSeconds(), participants);
+        }
+    }
+
+    public record WalkDogResponse(Long id, String name) {
+        public static WalkDogResponse from(Dog dog) {
+            return new WalkDogResponse(dog.getId(), dog.getName());
         }
     }
 
@@ -89,12 +107,13 @@ public final class WalkDtos {
             LocalDateTime endedAt,
             int distanceMeters,
             int durationSeconds,
+            List<WalkDogResponse> dogs,
             List<WalkPointResponse> points
     ) {
         public static WalkDetailResponse of(Walk walk, List<WalkPoint> points) {
             WalkResponse w = WalkResponse.from(walk);
             return new WalkDetailResponse(w.id(), w.dogId(), w.dogName(), w.status(), w.startedAt(), w.endedAt(),
-                    w.distanceMeters(), w.durationSeconds(), points.stream().map(WalkPointResponse::from).toList());
+                    w.distanceMeters(), w.durationSeconds(), w.dogs(), points.stream().map(WalkPointResponse::from).toList());
         }
     }
 }

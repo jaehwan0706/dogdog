@@ -5,6 +5,7 @@ import { photoPinService } from '../map/photoPinService';
 import { walkService } from '../walk/walkService';
 import { authStore } from '../../store/authStore';
 import { walkReminder } from '../../store/walkReminder';
+import { healthStorage } from '../../store/healthStorage';
 import type { User } from '../../types/auth';
 
 export const userService = {
@@ -45,6 +46,9 @@ export const userService = {
     }
     const userId = authStore.getSession()?.user.id;
     authStore.clear();
-    if (userId !== undefined) await walkReminder.forget(userId);
+    if (userId !== undefined) {
+      await healthStorage.clearUser(userId).catch(() => {});
+      await walkReminder.forget(userId);
+    }
   },
 };

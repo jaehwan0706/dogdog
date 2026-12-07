@@ -1,4 +1,4 @@
-import type { Walk } from '../types/walk';
+import type { Walk, WalkDog } from '../types/walk';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -20,13 +20,27 @@ export function startOfWeek(date: Date) {
 // 서버 startedAt 은 시간대 없는 현지 시각이라 앞 10자리가 곧 현지 날짜
 export const walkDateKey = (walk: Walk) => walk.startedAt.slice(0, 10);
 
+export function walkParticipants(walk: Pick<Walk, 'dogId' | 'dogName' | 'dogs'>): WalkDog[] {
+  return walk.dogs?.length ? walk.dogs : walk.dogId == null ? [] : [{ id: walk.dogId, name: walk.dogName }];
+}
+
+export function walkIncludesDog(walk: Walk, dogId: number) {
+  return walkParticipants(walk).some(dog => dog.id === dogId);
+}
+
+export function participantLabel(participants: WalkDog[], registeredDogs?: { id: number; name: string }[] | null) {
+  const names = participants.map(dog => dog.name ?? registeredDogs?.find(item => item.id === dog.id)?.name).filter((name): name is string => !!name);
+  if (!names.length) return null;
+  return names.length > 3 ? `${names[0]} 외 ${names.length - 1}마리` : names.join(', ');
+}
+
 export function homeWalkStatus(walks: Walk[] | null, dogId: number | undefined, today: Date) {
   if (dogId === undefined || !walks?.length) return 'idle';
 
   const todayKey = toDateKey(today);
   const walkedDays = new Set<string>();
   for (const walk of walks) {
-    if (walk.dogId !== dogId || walk.status !== 'FINISHED') continue;
+    if (!walkIncludesDog(walk, dogId) || walk.status !== 'FINISHED') continue;
     const day = walkDateKey(walk);
     if (day <= todayKey) walkedDays.add(day);
   }

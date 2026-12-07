@@ -1,23 +1,27 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { walkService } from '../../api/walk/walkService';
-import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
+import { LoadState } from '../../components/LoadState';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useDogs } from '../../store/dogStore';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { Walk } from '../../types/walk';
 import { formatDistance, formatDuration } from '../../utils/geo';
-import { summarize, toDateKey, walkDateKey } from '../../utils/walkStats';
+import { participantLabel, summarize, toDateKey, walkDateKey, walkIncludesDog, walkParticipants } from '../../utils/walkStats';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 산책 기록을 월별로 보여주고 선택한 산책을 상세 화면 또는 지도에서 연다.
 export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHistory'>) {
   const pickForMap = route.params?.pickForMap === true;
+  const dogId = route.params?.dogId;
+  const { dogs } = useDogs();
+  const dogName = dogs?.find(dog => dog.id === dogId)?.name;
   const now = new Date();
   // 보고 있는 달의 1일
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
@@ -32,7 +36,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   const moveMonth = (offset: number) => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
-  const list = walks.data ?? [];
+  const list = !walks.loading && !walks.error ? (walks.data ?? []).filter(walk => dogId === undefined || walkIncludesDog(walk, dogId)) : [];
   const total = summarize(list);
   const groups = groupByDate(list);
 
@@ -45,7 +49,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
   };
 
   return (
-    <Screen title={pickForMap ? '지도에서 볼 산책 선택' : '산책 기록'} onBack={navigation.goBack}>
+    <Screen title={pickForMap ? '지도에서 볼 산책 선택' : '산책 기록'} subtitle={dogName ? `${dogName}의 산책 기록` : undefined} onBack={navigation.goBack} fillContent>
       <View style={styles.monthBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="이전 달" hitSlop={10} onPress={() => moveMonth(-1)}>
           <MaterialCommunityIcons name="chevron-left" size={26} color={colors.ink} />
@@ -56,7 +60,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
         </Pressable>
       </View>
 
-      <AppCard>
+      <AppCard style={styles.summaryCard}>
         <View style={styles.summary}>
           <SummaryItem value={`${total.count}회`} label="산책" />
           <SummaryItem value={formatDistance(total.distanceMeters)} label="총 거리" />
@@ -64,20 +68,8 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
         </View>
       </AppCard>
 
-      {walks.data === null ? (
-        <View style={styles.center}>
-          {walks.error ? (
-            <>
-              <Text style={styles.empty}>{walks.error}</Text>
-              <AppButton label="다시 시도" variant="ghost" onPress={reload} />
-            </>
-          ) : <ActivityIndicator color={colors.inkSoft} />}
-        </View>
-      ) : list.length === 0 ? (
-        <View style={styles.center}>
-          <MaterialCommunityIcons name="paw-outline" size={36} color={colors.inkFaint} />
-          <Text style={styles.empty}>이 달에는 산책 기록이 없어요.</Text>
-        </View>
+      {walks.loading || walks.error || list.length === 0 ? (
+        <LoadState fill loading={walks.loading} error={walks.error} empty emptyText="이 달에는 산책 기록이 없어요" description="산책을 마치면 이곳에 기록이 남아요." icon="footsteps-outline" onRetry={reload} />
       ) : (
         groups.map(([dateKey, items]) => (
           <View key={dateKey} style={styles.group}>
@@ -92,7 +84,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
                 <View style={styles.itemIcon}><MaterialCommunityIcons name="walk" size={20} color={colors.inkSoft} /></View>
                 <View style={styles.itemCopy}>
                   <Text style={styles.itemTitle}>{formatDistance(walk.distanceMeters)} · {formatDuration(walk.durationSeconds)}</Text>
-                  <Text style={styles.itemBody}>{walk.startedAt.slice(11, 16)} 시작{walk.dogName ? ` · ${walk.dogName}` : ''}</Text>
+                  <Text style={styles.itemBody}>{walk.startedAt.slice(11, 16)} 시작{participantLabel(walkParticipants(walk), dogs) ? ` · ${participantLabel(walkParticipants(walk), dogs)}` : ''}</Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={20} color={colors.inkFaint} />
               </Pressable>
@@ -133,6 +125,7 @@ function SummaryItem({ value, label }: { value: string; label: string }) {
 const styles = StyleSheet.create({
   monthBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   monthTitle: { ...typography.heading, color: colors.ink },
+  summaryCard: { backgroundColor: colors.orangeSoft, borderColor: colors.orangeLine },
   summary: { flexDirection: 'row', justifyContent: 'space-between' },
   summaryItem: { alignItems: 'center', flex: 1 },
   summaryValue: { ...typography.heading, color: colors.ink },

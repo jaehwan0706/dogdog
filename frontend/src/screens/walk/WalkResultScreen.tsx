@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { photoPinService } from '../../api/map/photoPinService';
 import { walkService } from '../../api/walk/walkService';
 import { AppButton } from '../../components/AppButton';
 import { Screen } from '../../components/Screen';
+import { LoadState } from '../../components/LoadState';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import { ROUTE_ENDPOINTS } from '../../components/map/naverMapHtml';
 import { PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useStartCamera } from '../../hooks/useStartCamera';
+import { useDogs } from '../../store/dogStore';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PhotoPin } from '../../types/photoPin';
@@ -17,10 +19,12 @@ import { confirmAction, notify } from '../../utils/dialog';
 import { withJosa } from '../../utils/format';
 import { formatClock, formatDistance } from '../../utils/geo';
 import { ROUTE_UNKNOWN_SPEED_COLOR, WALK_SPEED_BANDS, walkRouteSpeedSegments } from '../../utils/walkRouteSpeed';
+import { participantLabel, walkParticipants } from '../../utils/walkStats';
 
 // 산책 결과: 경로 지도 + 거리·시간·사진. 산책 종료 직후와 산책 기록 목록(WalkHistoryScreen)에서 함께 쓴다
 export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkResult'>) {
   const { walkId } = route.params;
+  const { dogs } = useDogs();
   const walk = useAsyncData(() => walkService.getDetail(walkId), [walkId]);
   const pins = useAsyncData(
     async () => (await photoPinService.getMyPins()).filter((pin) => pin.walkId === walkId),
@@ -69,7 +73,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
       },
     });
 
-  const data = walk.data;
+  const data = walk.notFound ? null : walk.data;
   const speedSegments = useMemo(() => data ? walkRouteSpeedSegments(data.points) : [], [data]);
   // 경로·사진이 없는 짧은 산책이면 지난번 내 위치에서 보여준다 (없으면 서울시청)
   const startCamera = useStartCamera(16);
@@ -79,22 +83,16 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
     : null, [data, firstPhoto]);
   if (!data) {
     return (
-      <Screen title="산책 기록" onBack={navigation.goBack}>
-        <View style={styles.center}>
-          {walk.error ? (
-            <>
-              <Text style={styles.body}>{walk.error}</Text>
-              <AppButton label="다시 시도" variant="ghost" onPress={walk.reload} />
-            </>
-          ) : <ActivityIndicator color={colors.inkSoft} />}
-        </View>
+      <Screen title="산책 기록" onBack={navigation.goBack} fillContent>
+        <LoadState fill loading={walk.loading} error={walk.error} notFound={walk.notFound} empty={!walk.loading && !walk.error} onRetry={walk.reload} onBack={navigation.goBack} />
       </Screen>
     );
   }
 
   const first = data.points[0];
   const started = new Date(Date.parse(data.startedAt));
-  const title = data.dogName ? `${withJosa(data.dogName, '과', '와')} 함께 걸었어요` : '산책을 마쳤어요';
+  const dogNames = participantLabel(walkParticipants(data), dogs);
+  const title = dogNames ? `${withJosa(dogNames, '과', '와')} 함께 걸었어요` : '산책을 마쳤어요';
   const distance = formatDistance(data.distanceMeters);
   const distanceUnit = distance.endsWith('km') ? 'km' : 'm';
   const photoCount = pins.data ? `${pins.data.length}장` : '—';
@@ -209,14 +207,14 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.section },
   body: { ...typography.body, color: colors.ink },
   content: { gap: spacing.lg, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  summary: { backgroundColor: colors.ivorySoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
+  summary: { backgroundColor: colors.orangeSoft, borderColor: colors.orangeLine, borderWidth: 1, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
   distanceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   distanceLabel: { ...typography.label, color: colors.inkSoft },
   paw: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   distanceValue: { ...typography.display, fontSize: 42, lineHeight: 49, fontVariant: ['tabular-nums'], color: colors.ink },
   distanceUnit: { ...typography.heading, color: colors.inkSoft },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.ivory },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white },
   statValue: { ...typography.heading, fontVariant: ['tabular-nums'], color: colors.ink },
   statLabel: { ...typography.caption, color: colors.inkSoft },
   mapCard: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },

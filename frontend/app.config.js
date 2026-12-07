@@ -28,6 +28,7 @@ const asset = (name) => {
   return fs.existsSync(file) ? `./assets/${name}` : undefined;
 };
 const SPLASH_BACKGROUND = '#F5F7F5'; // theme colors.ivory
+const ICON_BACKGROUND = '#F8F6F2'; // 마스코트 아이콘의 배경색 (iOS 아이콘과 동일)
 const icon = asset('icon.png');
 const adaptiveIcon = asset('adaptive-icon.png');
 const splash = asset('splash.png');
@@ -35,6 +36,7 @@ const splash = asset('splash.png');
 module.exports = ({ config }) => ({
   ...config,
   ...(icon ? { icon } : {}),
+  ...(icon ? { web: { ...config.web, favicon: icon } } : {}),
   ios: {
     ...config.ios,
     bundleIdentifier: APP_ID,
@@ -46,7 +48,7 @@ module.exports = ({ config }) => ({
   android: {
     ...config.android,
     package: APP_ID,
-    ...(adaptiveIcon ? { adaptiveIcon: { foregroundImage: adaptiveIcon, backgroundColor: SPLASH_BACKGROUND } } : {}),
+    ...(adaptiveIcon ? { adaptiveIcon: { foregroundImage: adaptiveIcon, backgroundColor: ICON_BACKGROUND } } : {}),
   },
   plugins: [
     ...(config.plugins ?? []),
