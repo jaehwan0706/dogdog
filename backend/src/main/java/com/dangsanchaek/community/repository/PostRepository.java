@@ -31,6 +31,13 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Page<Post> search(Long viewerId, PostCategory category, RecruitStatus recruitStatus, String keyword,
                       Pageable pageable);
 
+    /** 이 사진 key 들 중 postId 가 아닌 다른 글에 이미 붙어 있는 것이 있는지 (다른 사람 사진을 가져다 쓰지 못하게) */
+    @Query("""
+            select count(p) > 0 from Post p join p.imageKeys k
+            where k in :keys and (:postId is null or p.id <> :postId)
+            """)
+    boolean existsImageKeyInOtherPost(java.util.Collection<String> keys, Long postId);
+
     @EntityGraph(attributePaths = "author")
     Page<Post> findByAuthorId(Long authorId, Pageable pageable);
 

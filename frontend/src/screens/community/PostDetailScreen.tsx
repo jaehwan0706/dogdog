@@ -140,7 +140,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${categoryLabel[data.category]}`} />
             <Text style={styles.title}>{data.title}</Text>
             <Text style={styles.body}>{data.content}</Text>
-            {data.imageUrls.map((url) => <Image key={url} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}
+            {data.imageUrls.map((url, index) => <Image key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>

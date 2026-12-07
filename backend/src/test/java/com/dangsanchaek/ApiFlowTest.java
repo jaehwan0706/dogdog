@@ -194,14 +194,14 @@ class ApiFlowTest {
         String reader = signup();
 
         String post = call(post("/posts"), author, """
-                {"category":"FREE","title":"첫 산책","content":"한강 산책 다녀왔어요","imageUrls":["https://img/1.jpg"]}""")
+                {"category":"FREE","title":"첫 산책","content":"한강 산책 다녀왔어요"}""")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         Integer postId = JsonPath.read(post, "$.id");
 
         // 비로그인 목록/상세 허용
         call(get("/posts?category=FREE"), null, null).andExpect(status().isOk());
         call(get("/posts/" + postId), null, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageUrls[0]").value("https://img/1.jpg"));
+                .andExpect(jsonPath("$.imageUrls", hasSize(0)));
         // 비로그인 작성 불가
         call(post("/posts"), null, "{\"category\":\"FREE\",\"title\":\"x\",\"content\":\"y\"}")
                 .andExpect(status().isUnauthorized());

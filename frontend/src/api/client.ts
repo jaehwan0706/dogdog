@@ -3,6 +3,11 @@
 
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
+// 서버가 준 "/files/..." 같은 상대 경로에 API 주소를 붙인다 (S3 등 전체 주소는 그대로)
+export function toAbsoluteUrl(url: string): string {
+  return url.startsWith('/') ? `${API_BASE_URL}${url}` : url;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);

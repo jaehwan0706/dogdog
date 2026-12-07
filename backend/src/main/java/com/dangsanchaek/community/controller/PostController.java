@@ -12,6 +12,7 @@ import com.dangsanchaek.community.dto.PostDtos.ParticipantResponse;
 import com.dangsanchaek.community.dto.PostDtos.ParticipationResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.PostDetailResponse;
+import com.dangsanchaek.community.dto.PostDtos.PostImageResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostSummaryResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostUpdateRequest;
 import com.dangsanchaek.community.dto.PostDtos.RecruitStatusRequest;
@@ -25,6 +26,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,7 +35,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -57,6 +61,13 @@ public class PostController {
                                                   @RequestParam(defaultValue = "0") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
         return postService.search(userId, category, recruitStatus, keyword, pageable(page, size));
+    }
+
+    /** 사진 1장 업로드 (multipart/form-data: image). 받은 key 를 글쓰기·수정의 imageKeys 에 넣는다 */
+    @PostMapping(value = "/posts/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<PostImageResponse> uploadImage(@LoginUser Long userId,
+                                                         @RequestPart("image") MultipartFile image) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(postService.uploadImage(userId, image));
     }
 
     @PostMapping("/posts")
