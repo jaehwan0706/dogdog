@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused, type CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -12,7 +12,7 @@ import { Screen } from '../../components/Screen';
 import { FacilityDetailSheet } from '../../components/map/FacilitySheets';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import type { MapLatLng, MapMoveTo, MapViewport } from '../../components/map/naverMapCommon';
-import { PhotoPinCreateSheet, PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
+import { PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { FACILITY_NOTICE_TEXT, useFacilitiesInView } from '../../hooks/useFacilitiesInView';
@@ -21,10 +21,9 @@ import { FALLBACK_CENTER, useStartCamera } from '../../hooks/useStartCamera';
 import type { RootScreenProps, RootTabParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import { FACILITY_GROUPS, type FacilityGroup, type FacilitySummary } from '../../types/facility';
-import type { PhotoPin, PickedPhoto } from '../../types/photoPin';
+import type { PhotoPin } from '../../types/photoPin';
 import { confirmAction, notify } from '../../utils/dialog';
 import { formatDistance, formatDuration } from '../../utils/geo';
-import { pickPhoto, type PhotoSource } from '../../utils/pickPhoto';
 import { walkDateKey } from '../../utils/walkStats';
 
 // 지도 확대 수준 (시작 위치는 지난번 내 위치, 없으면 서울시청 — useStartCamera)
@@ -133,47 +132,9 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
     setSelectedFacilityId(facility.id);
   };
 
-  // 사진 핀 만들기: 버튼 누른 순간의 위치 → 사진 고르기 → 미리보기·메모 → 저장
-  const [draft, setDraft] = useState<{ photo: PickedPhoto; latitude: number; longitude: number } | null>(null);
-  const [saving, setSaving] = useState(false);
+  // 사진 핀 상세·삭제. 사진 핀은 산책 중에만 남긴다 (WalkScreen)
   const [selectedPin, setSelectedPin] = useState<PhotoPin | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const startPhotoPin = () => {
-    if (!myLocation) {
-      notify('현재 위치를 확인하는 중이에요', '위치가 잡힌 뒤에 사진 핀을 남길 수 있어요.');
-      return;
-    }
-    const { latitude, longitude } = myLocation;
-    const pick = async (source: PhotoSource) => {
-      const photo = await pickPhoto(source);
-      if (photo) setDraft({ photo, latitude, longitude });
-    };
-    // 웹은 Alert 버튼이 동작하지 않아 바로 파일 선택
-    if (Platform.OS === 'web') {
-      pick('library');
-      return;
-    }
-    Alert.alert('사진 핀 남기기', '지금 위치에 남길 사진을 골라주세요.', [
-      { text: '사진 찍기', onPress: () => pick('camera') },
-      { text: '앨범에서 선택', onPress: () => pick('library') },
-      { text: '취소', style: 'cancel' },
-    ]);
-  };
-
-  const savePhotoPin = async (memo: string) => {
-    if (!draft) return;
-    setSaving(true);
-    try {
-      const created = await photoPinService.createPin({ ...draft, memo: memo || undefined });
-      pins.setData((current) => [created, ...(current ?? [])]);
-      setDraft(null);
-    } catch (e) {
-      notify('사진 핀을 저장하지 못했어요', e instanceof Error ? e.message : undefined);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   // 사진 핀 목록에서 '지도에서 보기': 핀 목록을 받은 뒤 그 위치로 옮기고 상세를 연다
   const pickedPinId = route.params?.pinId;
@@ -331,17 +292,6 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
               />
             </Pressable>
           )}
-          {hasLocation && (
-            <Pressable
-              style={styles.addPinButton}
-              onPress={startPhotoPin}
-              accessibilityRole="button"
-              accessibilityLabel="사진 남기기"
-            >
-              <Ionicons name="camera-outline" size={22} color={colors.white} />
-              <Text style={styles.addPinText}>사진 남기기</Text>
-            </Pressable>
-          )}
           {!showWalk && (status === 'denied' || status === 'blocked') && (
             <View style={styles.banner}>
               <AppCard>
@@ -359,7 +309,6 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
         </View>
       </View>
 
-      <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={saving} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
       <PhotoPinDetailSheet pin={selectedPin} deleting={deleting} onClose={() => setSelectedPin(null)} onDelete={deletePhotoPin} />
       <FacilityDetailSheet facilityId={selectedFacilityId} onClose={() => setSelectedFacilityId(null)} />
     </Screen>
@@ -427,8 +376,6 @@ const styles = StyleSheet.create({
   mapCard: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   map: { flex: 1 },
   locationButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md, width: 44 },
-  addPinButton: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: 99, bottom: spacing.md, elevation: 3, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, position: 'absolute', right: spacing.md, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4 },
-  addPinText: { color: colors.white, ...typography.label },
   pinError: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', top: spacing.md },
   pinErrorText: { color: colors.danger, ...typography.caption },
   banner: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md },
