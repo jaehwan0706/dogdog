@@ -2,9 +2,11 @@ package com.dangsanchaek.community.domain;
 
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.common.entity.BaseTimeEntity;
+import com.dangsanchaek.region.domain.Region;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -67,6 +69,10 @@ public class Post extends BaseTimeEntity {
     @Column(name = "image_url", nullable = false, length = 500)
     private List<String> imageKeys = new ArrayList<>();
 
+    /** 작성할 때의 작성자 동네. 이 기능 이전의 글은 null (동네 목록에 나오지 않음) */
+    @Embedded
+    private Region region;
+
     // ---- 모집(친구모집/품앗이) 전용 필드 ----
     @Column(name = "meet_at")
     private LocalDateTime meetAt;
@@ -101,9 +107,10 @@ public class Post extends BaseTimeEntity {
     private boolean hidden;
 
     @Builder
-    private Post(User author, PostCategory category, String title, String content, List<String> imageKeys,
-                 LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
+    private Post(User author, Region region, PostCategory category, String title, String content,
+                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
         this.author = author;
+        this.region = region == null ? null : region.copy();
         this.category = category;
         this.title = title;
         this.content = content;

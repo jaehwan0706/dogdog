@@ -6,6 +6,7 @@ import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostParticipant;
 import com.dangsanchaek.community.domain.RecruitStatus;
+import com.dangsanchaek.region.dto.RegionDtos.PostRegionResponse;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -100,6 +101,7 @@ public final class PostDtos {
     public record PostSummaryResponse(
             Long id,
             PostCategory category,
+            PostRegionResponse region,
             String title,
             String contentPreview,
             String thumbnailUrl,
@@ -115,7 +117,8 @@ public final class PostDtos {
             String content = post.getContent();
             String preview = content.length() > 100 ? content.substring(0, 100) + "…" : content;
             String thumbnail = post.getImageKeys().isEmpty() ? null : imageUrl.apply(post.getImageKeys().getFirst());
-            return new PostSummaryResponse(post.getId(), post.getCategory(), post.getTitle(), preview, thumbnail,
+            return new PostSummaryResponse(post.getId(), post.getCategory(), PostRegionResponse.from(post.getRegion()),
+                    post.getTitle(), preview, thumbnail,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(), post.getCommentCount(), likedByMe,
                     post.isHidden(), RecruitInfo.from(post), post.getCreatedAt());
         }
@@ -124,6 +127,7 @@ public final class PostDtos {
     public record PostDetailResponse(
             Long id,
             PostCategory category,
+            PostRegionResponse region,
             String title,
             String content,
             /** 서명 URL (일정 시간만 유효) */
@@ -144,8 +148,9 @@ public final class PostDtos {
         public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating,
                                             UnaryOperator<String> imageUrl) {
             List<String> keys = List.copyOf(post.getImageKeys());
-            return new PostDetailResponse(post.getId(), post.getCategory(), post.getTitle(), post.getContent(),
-                    keys.stream().map(imageUrl).toList(), keys, AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
+            return new PostDetailResponse(post.getId(), post.getCategory(), PostRegionResponse.from(post.getRegion()),
+                    post.getTitle(), post.getContent(), keys.stream().map(imageUrl).toList(), keys,
+                    AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
                     post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), RecruitInfo.from(post),
                     post.getCreatedAt(), post.getUpdatedAt());
         }

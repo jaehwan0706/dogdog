@@ -29,11 +29,13 @@ public class RecruitService {
     private final PostParticipantRepository participantRepository;
     private final PostService postService;
     private final UserReader userReader;
+    private final PostAccessPolicy accessPolicy;
 
     @Transactional
     public ParticipationResponse join(Long userId, Long postId, boolean liabilityAgreed) {
         User user = userReader.getActiveUser(userId);
         Post post = lockRecruitPost(postId);
+        accessPolicy.check(userId, post);
         if (post.getCategory() == PostCategory.CARE_SHARE && !liabilityAgreed) {
             throw new BusinessException(ErrorCode.LIABILITY_AGREEMENT_REQUIRED);
         }
@@ -54,6 +56,7 @@ public class RecruitService {
         return ParticipationResponse.of(post, true);
     }
 
+    /** 참여 취소는 동네를 옮긴 뒤에도 할 수 있다 (내 참여 기록이므로) */
     @Transactional
     public ParticipationResponse leave(Long userId, Long postId) {
         Post post = lockRecruitPost(postId);
@@ -65,9 +68,10 @@ public class RecruitService {
     }
 
     @Transactional(readOnly = true)
-    public List<ParticipantResponse> getParticipants(Long postId) {
+    public List<ParticipantResponse> getParticipants(Long viewerId, Long postId) {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        accessPolicy.check(viewerId, post);
         if (!post.isRecruit()) {
             throw new BusinessException(ErrorCode.NOT_RECRUIT_POST);
         }

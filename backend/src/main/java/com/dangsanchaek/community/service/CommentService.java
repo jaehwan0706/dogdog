@@ -29,12 +29,14 @@ public class CommentService {
     private final PostRepository postRepository;
     private final UserReader userReader;
     private final UserBlockRepository userBlockRepository;
+    private final PostAccessPolicy accessPolicy;
 
     @Transactional
     public CommentResponse create(Long userId, Long postId, CommentCreateRequest request) {
         User author = userReader.getActiveUser(userId);
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        accessPolicy.check(userId, post);
         Comment parent = null;
         if (request.parentId() != null) {
             parent = commentRepository.findById(request.parentId())
@@ -53,9 +55,9 @@ public class CommentService {
      */
     @Transactional(readOnly = true)
     public List<CommentResponse> getComments(Long viewerId, Long postId) {
-        if (!postRepository.existsById(postId)) {
-            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
-        }
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        accessPolicy.check(viewerId, post);
         Set<Long> blocked = viewerId == null ? Set.of() : userBlockRepository.findBlockedIds(viewerId);
         List<Comment> all = commentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
                 .filter(c -> !blocked.contains(c.getAuthor().getId()))
