@@ -8,6 +8,28 @@ export type PhotoSource = 'camera' | 'library';
 // 서버 업로드 한도(10MB) 안에 들어오도록 화질을 낮춰서 받는다
 const QUALITY = 0.7;
 
+function toPickedPhoto(asset: ImagePicker.ImagePickerAsset): PickedPhoto {
+  const mimeType = asset.mimeType ?? 'image/jpeg';
+  return {
+    uri: asset.uri,
+    mimeType,
+    fileName: asset.fileName ?? `photo.${mimeType.split('/')[1] ?? 'jpg'}`,
+  };
+}
+
+// 앨범에서 여러 장 고르기 (최대 limit 장). 취소하면 빈 배열
+export async function pickPhotos(limit: number): Promise<PickedPhoto[]> {
+  if (limit <= 0) return [];
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: QUALITY,
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    orderedSelection: true,
+  });
+  return result.canceled ? [] : result.assets.slice(0, limit).map(toPickedPhoto);
+}
+
 // 카메라로 찍거나 앨범에서 고른 사진 1장. 취소했거나 권한이 없으면 null
 export async function pickPhoto(source: PhotoSource): Promise<PickedPhoto | null> {
   if (source === 'camera') {
@@ -29,13 +51,5 @@ export async function pickPhoto(source: PhotoSource): Promise<PickedPhoto | null
     : await ImagePicker.launchImageLibraryAsync(options);
 
   const asset = result.canceled ? null : result.assets[0];
-  if (!asset) {
-    return null;
-  }
-  const mimeType = asset.mimeType ?? 'image/jpeg';
-  return {
-    uri: asset.uri,
-    mimeType,
-    fileName: asset.fileName ?? `photo.${mimeType.split('/')[1] ?? 'jpg'}`,
-  };
+  return asset ? toPickedPhoto(asset) : null;
 }

@@ -66,6 +66,7 @@ public enum ErrorCode {
 
     // 커뮤니티
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
+    INVALID_POST_IMAGE(HttpStatus.BAD_REQUEST, "첨부한 사진을 찾을 수 없어요. 사진을 다시 올려 주세요."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     RECRUIT_FIELDS_REQUIRED(HttpStatus.BAD_REQUEST, "모집 게시글은 일시(meetAt, 현재 이후)와 모집 인원(maxParticipants)이 필요합니다."),
     NOT_RECRUIT_POST(HttpStatus.BAD_REQUEST, "모집(친구모집/품앗이) 게시글이 아닙니다."),

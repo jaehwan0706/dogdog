@@ -35,7 +35,8 @@ export type PostDetail = {
   category: PostCategory;
   title: string;
   content: string;
-  imageUrls: string[];
+  imageUrls: string[]; // 1시간 동안 유효한 서명 주소
+  imageKeys: string[]; // 수정할 때 그대로 돌려보내는 사진 key (imageUrls 와 같은 순서)
   author: Author;
   likeCount: number;
   commentCount: number;
@@ -52,6 +53,7 @@ export type PostCreateInput = {
   category: PostCategory;
   title: string;
   content: string;
+  imageKeys?: string[]; // uploadImage 로 받은 key (최대 10장, 순서대로 보여줌)
   // WALK_MATE / CARE_SHARE 는 meetAt, maxParticipants 필수
   meetAt?: string; // YYYY-MM-DDTHH:mm:ss
   placeName?: string;
@@ -73,6 +75,9 @@ export type Comment = {
   updatedAt: string;
   replies: Comment[];
 };
+
+// 게시글 사진 업로드 결과
+export type UploadedPostImage = { key: string; url: string };
 
 export type LikeResult = { postId: number; liked: boolean; likeCount: number };
 

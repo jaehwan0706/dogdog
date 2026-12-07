@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public final class PostDtos {
 
@@ -31,7 +32,8 @@ public final class PostDtos {
             @NotNull(message = "카테고리를 선택해 주세요. (FREE, WALK_MATE, CARE_SHARE)") PostCategory category,
             @NotBlank(message = "제목을 입력해 주세요.") @Size(max = 100, message = "제목은 100자 이하여야 합니다.") String title,
             @NotBlank(message = "내용을 입력해 주세요.") @Size(max = 5000, message = "내용은 5000자 이하여야 합니다.") String content,
-            @Size(max = 10, message = "이미지는 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageUrls,
+            /** POST /posts/images 로 올리고 받은 key (순서대로 보여준다) */
+            @Size(max = 10, message = "사진은 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageKeys,
             LocalDateTime meetAt,
             @Size(max = 100) String placeName,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
@@ -50,7 +52,8 @@ public final class PostDtos {
     public record PostUpdateRequest(
             @Size(min = 1, max = 100) String title,
             @Size(min = 1, max = 5000) String content,
-            @Size(max = 10) List<@NotBlank @Size(max = 500) String> imageUrls,
+            /** 보내면 사진 목록 전체를 이 순서로 바꾼다 (기존 사진은 상세의 imageKeys 를 그대로 보내면 유지) */
+            @Size(max = 10, message = "사진은 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageKeys,
             LocalDateTime meetAt,
             @Size(max = 100) String placeName,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
@@ -90,6 +93,10 @@ public final class PostDtos {
         }
     }
 
+    /** 사진 업로드 결과. key 는 글쓰기·수정 요청의 imageKeys 에, url 은 미리보기에 쓴다 */
+    public record PostImageResponse(String key, String url) {
+    }
+
     public record PostSummaryResponse(
             Long id,
             PostCategory category,
@@ -104,10 +111,10 @@ public final class PostDtos {
             RecruitInfo recruit,
             LocalDateTime createdAt
     ) {
-        public static PostSummaryResponse of(Post post, boolean likedByMe) {
+        public static PostSummaryResponse of(Post post, boolean likedByMe, UnaryOperator<String> imageUrl) {
             String content = post.getContent();
             String preview = content.length() > 100 ? content.substring(0, 100) + "…" : content;
-            String thumbnail = post.getImageUrls().isEmpty() ? null : post.getImageUrls().getFirst();
+            String thumbnail = post.getImageKeys().isEmpty() ? null : imageUrl.apply(post.getImageKeys().getFirst());
             return new PostSummaryResponse(post.getId(), post.getCategory(), post.getTitle(), preview, thumbnail,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(), post.getCommentCount(), likedByMe,
                     post.isHidden(), RecruitInfo.from(post), post.getCreatedAt());
@@ -119,7 +126,10 @@ public final class PostDtos {
             PostCategory category,
             String title,
             String content,
+            /** 서명 URL (일정 시간만 유효) */
             List<String> imageUrls,
+            /** 수정할 때 그대로 돌려보내는 사진 key (imageUrls 와 같은 순서) */
+            List<String> imageKeys,
             AuthorResponse author,
             int likeCount,
             int commentCount,
@@ -131,9 +141,11 @@ public final class PostDtos {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating) {
+        public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating,
+                                            UnaryOperator<String> imageUrl) {
+            List<String> keys = List.copyOf(post.getImageKeys());
             return new PostDetailResponse(post.getId(), post.getCategory(), post.getTitle(), post.getContent(),
-                    List.copyOf(post.getImageUrls()), AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
+                    keys.stream().map(imageUrl).toList(), keys, AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
                     post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), RecruitInfo.from(post),
                     post.getCreatedAt(), post.getUpdatedAt());
         }

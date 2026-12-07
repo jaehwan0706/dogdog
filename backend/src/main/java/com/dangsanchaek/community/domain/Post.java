@@ -59,12 +59,13 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, length = 5000)
     private String content;
 
+    /** 첨부 사진의 저장소 key (post-images/{uuid}.jpg). 응답할 때 서명 URL 로 바꾼다. 컬럼 이름은 예전 그대로 image_url */
     @BatchSize(size = 100)
     @ElementCollection
     @CollectionTable(name = "post_images", joinColumns = @JoinColumn(name = "post_id"))
     @OrderColumn(name = "sort_order")
     @Column(name = "image_url", nullable = false, length = 500)
-    private List<String> imageUrls = new ArrayList<>();
+    private List<String> imageKeys = new ArrayList<>();
 
     // ---- 모집(친구모집/품앗이) 전용 필드 ----
     @Column(name = "meet_at")
@@ -100,13 +101,13 @@ public class Post extends BaseTimeEntity {
     private boolean hidden;
 
     @Builder
-    private Post(User author, PostCategory category, String title, String content, List<String> imageUrls,
+    private Post(User author, PostCategory category, String title, String content, List<String> imageKeys,
                  LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
         this.author = author;
         this.category = category;
         this.title = title;
         this.content = content;
-        if (imageUrls != null) this.imageUrls.addAll(imageUrls);
+        if (imageKeys != null) this.imageKeys.addAll(imageKeys);
         if (category.isRecruit()) {
             this.meetAt = meetAt;
             this.placeName = placeName;
@@ -135,9 +136,9 @@ public class Post extends BaseTimeEntity {
 
     public void changeContent(String content) { this.content = content; }
 
-    public void replaceImages(List<String> imageUrls) {
-        this.imageUrls.clear();
-        this.imageUrls.addAll(imageUrls);
+    public void replaceImages(List<String> imageKeys) {
+        this.imageKeys.clear();
+        this.imageKeys.addAll(imageKeys);
     }
 
     public void changeMeetAt(LocalDateTime meetAt) { this.meetAt = meetAt; }

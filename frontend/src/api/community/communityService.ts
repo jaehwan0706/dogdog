@@ -1,8 +1,10 @@
-import { apiRequest } from '../client';
+import { apiRequest, toAbsoluteUrl } from '../client';
 import { isMockAuth } from '../auth/authService';
+import { appendPhoto } from '../photoUpload';
 import { authStore } from '../../store/authStore';
 import type { PageResponse } from '../../types/shop';
-import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostDetail, PostSummary, PostUpdateInput } from '../../types/community';
+import type { PickedPhoto } from '../../types/photoPin';
+import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostDetail, PostSummary, PostUpdateInput, UploadedPostImage } from '../../types/community';
 
 export type PostQuery = { category?: PostCategory; keyword?: string; page?: number };
 
@@ -10,6 +12,8 @@ export type CommunityService = {
   getPosts: (query?: PostQuery) => Promise<PageResponse<PostSummary>>;
   getMyPosts: (page?: number) => Promise<PageResponse<PostSummary>>;
   getPost: (postId: number) => Promise<PostDetail>;
+  // 사진 1장을 올리고 key 를 받는다. 글을 등록·수정할 때 imageKeys 에 넣는다
+  uploadImage: (photo: PickedPhoto) => Promise<UploadedPostImage>;
   createPost: (input: PostCreateInput) => Promise<PostDetail>;
   updatePost: (postId: number, input: PostUpdateInput) => Promise<PostDetail>;
   deletePost: (postId: number) => Promise<void>;
@@ -23,12 +27,32 @@ export type CommunityService = {
   deleteComment: (commentId: number) => Promise<void>;
 };
 
+// 사진 주소는 서버가 상대 경로("/files/...")로 줄 수 있어 API 주소를 붙인다
+function withAbsoluteThumbnail(page: PageResponse<PostSummary>): PageResponse<PostSummary> {
+  return { ...page, content: page.content.map((post) => (post.thumbnailUrl ? { ...post, thumbnailUrl: toAbsoluteUrl(post.thumbnailUrl) } : post)) };
+}
+
+function withAbsoluteImages(post: PostDetail): PostDetail {
+  return { ...post, imageUrls: post.imageUrls.map(toAbsoluteUrl) };
+}
+
+async function imageFormData(photo: PickedPhoto) {
+  const form = new FormData();
+  await appendPhoto(form, photo);
+  return form;
+}
+
 const httpCommunityService: CommunityService = {
-  getPosts: ({ category, keyword, page = 0 } = {}) => apiRequest<PageResponse<PostSummary>>('/posts', { query: { category, keyword, page, size: 20 } }),
-  getMyPosts: (page = 0) => apiRequest<PageResponse<PostSummary>>('/users/me/posts', { query: { page, size: 20 } }),
-  getPost: (postId) => apiRequest<PostDetail>(`/posts/${postId}`),
-  createPost: (input) => apiRequest<PostDetail>('/posts', { method: 'POST', body: input }),
-  updatePost: (postId, input) => apiRequest<PostDetail>(`/posts/${postId}`, { method: 'PATCH', body: input }),
+  getPosts: async ({ category, keyword, page = 0 } = {}) =>
+    withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/posts', { query: { category, keyword, page, size: 20 } })),
+  getMyPosts: async (page = 0) => withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/users/me/posts', { query: { page, size: 20 } })),
+  getPost: async (postId) => withAbsoluteImages(await apiRequest<PostDetail>(`/posts/${postId}`)),
+  uploadImage: async (photo) => {
+    const image = await apiRequest<UploadedPostImage>('/posts/images', { method: 'POST', body: await imageFormData(photo) });
+    return { ...image, url: toAbsoluteUrl(image.url) };
+  },
+  createPost: async (input) => withAbsoluteImages(await apiRequest<PostDetail>('/posts', { method: 'POST', body: input })),
+  updatePost: async (postId, input) => withAbsoluteImages(await apiRequest<PostDetail>(`/posts/${postId}`, { method: 'PATCH', body: input })),
   deletePost: (postId) => apiRequest<void>(`/posts/${postId}`, { method: 'DELETE' }),
   like: (postId) => apiRequest<LikeResult>(`/posts/${postId}/likes`, { method: 'POST' }),
   unlike: (postId) => apiRequest<LikeResult>(`/posts/${postId}/likes`, { method: 'DELETE' }),
@@ -55,7 +79,7 @@ function findPost(postId: number) {
   return post;
 }
 
-function toSummary({ content, imageUrls, comments, mine, participating, updatedAt, ...post }: MockPost): PostSummary {
+function toSummary({ content, imageUrls, imageKeys, comments, mine, participating, updatedAt, ...post }: MockPost): PostSummary {
   return { ...post, contentPreview: content.length > 100 ? `${content.slice(0, 100)}…` : content, thumbnailUrl: imageUrls[0] ?? null };
 }
 
@@ -75,16 +99,19 @@ const mockCommunityService: CommunityService = {
     const { comments, ...post } = findPost(postId);
     return post;
   },
+  // 서버 없이 실행할 때는 기기 안의 사진 주소를 key 로 쓴다
+  uploadImage: async (photo) => ({ key: photo.uri, url: photo.uri }),
   async createPost(input) {
     const now = new Date().toISOString();
     const recruit = input.category === 'FREE' ? null : { meetAt: input.meetAt!, placeName: input.placeName ?? null, latitude: null, longitude: null, maxParticipants: input.maxParticipants!, participantCount: 0, status: 'OPEN' as const };
-    const post: MockPost = { id: mockId++, category: input.category, title: input.title, content: input.content, imageUrls: [], author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, recruit, createdAt: now, updatedAt: now, comments: [] };
+    const imageKeys = input.imageKeys ?? [];
+    const post: MockPost = { id: mockId++, category: input.category, title: input.title, content: input.content, imageUrls: imageKeys, imageKeys, author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, recruit, createdAt: now, updatedAt: now, comments: [] };
     mockPosts.unshift(post);
     return mockCommunityService.getPost(post.id);
   },
-  async updatePost(postId, { meetAt, placeName, maxParticipants, ...fields }) {
+  async updatePost(postId, { meetAt, placeName, maxParticipants, imageKeys, ...fields }) {
     const post = findPost(postId);
-    Object.assign(post, fields, { updatedAt: new Date().toISOString() });
+    Object.assign(post, fields, { updatedAt: new Date().toISOString() }, imageKeys && { imageKeys, imageUrls: imageKeys });
     if (post.recruit) {
       post.recruit = { ...post.recruit, meetAt: meetAt ?? post.recruit.meetAt, placeName: placeName ?? post.recruit.placeName, maxParticipants: maxParticipants ?? post.recruit.maxParticipants };
     }
