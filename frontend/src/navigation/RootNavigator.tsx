@@ -9,6 +9,7 @@ import { MapScreen } from '../screens/map/MapScreen';
 import { WalkScreen } from '../screens/walk/WalkScreen';
 import { WalkResultScreen } from '../screens/walk/WalkResultScreen';
 import { WalkHistoryScreen } from '../screens/walk/WalkHistoryScreen';
+import { PhotoPinListScreen } from '../screens/map/PhotoPinListScreen';
 import { WalkTimeScreen } from '../screens/course/WalkTimeScreen';
 import { CourseScreen } from '../screens/course/CourseScreen';
 import { CommunityNavigator, type CommunityStackParamList } from './CommunityNavigator';
@@ -18,7 +19,8 @@ import { colors, radius, typography } from '../theme';
 
 export type RootTabParamList = {
   홈: undefined;
-  지도: { walkId?: number } | undefined;
+  // walkId: 지도에 띄울 지난 산책, pinId: 지도에서 열 사진 핀 (사진 핀 목록의 '지도에서 보기')
+  지도: { walkId?: number; pinId?: number } | undefined;
   커뮤니티: NavigatorScreenParams<CommunityStackParamList> | undefined;
   마켓: undefined;
   설정: NavigatorScreenParams<ProfileStackParamList> | undefined;
@@ -40,6 +42,7 @@ export type RootStackParamList = {
   Walk: { guide?: WalkGuide } | undefined;
   WalkResult: { walkId: number };
   WalkHistory: { pickForMap: true } | undefined;
+  PhotoPins: undefined;
   WalkTime: undefined;
   // minutes: 목표 산책 시간 (추천 시간대의 권장 시간). 없으면 평소 산책 시간
   Course: { minutes?: number } | undefined;
@@ -107,6 +110,7 @@ export function RootNavigator() {
         <Stack.Screen name="Walk" component={WalkScreen} options={{ gestureEnabled: false }} />
         <Stack.Screen name="WalkResult" component={WalkResultScreen} />
         <Stack.Screen name="WalkHistory" component={WalkHistoryScreen} />
+        <Stack.Screen name="PhotoPins" component={PhotoPinListScreen} />
         <Stack.Screen name="WalkTime" component={WalkTimeScreen} />
         <Stack.Screen name="Course" component={CourseScreen} />
       </Stack.Navigator>

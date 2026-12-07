@@ -175,6 +175,21 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
     }
   };
 
+  // 사진 핀 목록에서 '지도에서 보기': 핀 목록을 받은 뒤 그 위치로 옮기고 상세를 연다
+  const pickedPinId = route.params?.pinId;
+  useEffect(() => {
+    if (pickedPinId === undefined || pins.data === null) return;
+    navigation.setParams({ pinId: undefined });
+    const pin = pins.data.find((item) => item.id === pickedPinId);
+    if (!pin) return;
+    setFilter('photo');
+    setFollow(false);
+    setQuery('');
+    setSearchResults(null);
+    setMoveTo({ latitude: pin.latitude, longitude: pin.longitude, zoom: 17 });
+    setSelectedPin(pin);
+  }, [navigation, pickedPinId, pins.data]);
+
   const deletePhotoPin = (pin: PhotoPin) =>
     confirmAction({
       title: '사진 핀을 삭제할까요?',

@@ -59,12 +59,15 @@ export function PhotoPinCreateSheet({ photo, saving, onCancel, onSave }: {
   );
 }
 
-// 지도에서 핀을 눌렀을 때 상세 + 삭제
-export function PhotoPinDetailSheet({ pin, deleting, onClose, onDelete }: {
+// 핀(지도 마커·사진 핀 목록)을 눌렀을 때 상세 + 삭제.
+// 목록에서 열면 지도에서 보기·산책 기록 보기 버튼도 보인다
+export function PhotoPinDetailSheet({ pin, deleting, onClose, onDelete, onShowOnMap, onShowWalk }: {
   pin: PhotoPin | null;
   deleting: boolean;
   onClose: () => void;
   onDelete: (pin: PhotoPin) => void;
+  onShowOnMap?: (pin: PhotoPin) => void;
+  onShowWalk?: (pin: PhotoPin) => void;
 }) {
   return (
     <Sheet visible={pin !== null} onClose={onClose}>
@@ -73,6 +76,20 @@ export function PhotoPinDetailSheet({ pin, deleting, onClose, onDelete }: {
           <Image source={{ uri: pin.imageUrl }} style={styles.photo} resizeMode="cover" />
           {pin.memo && <Text style={styles.memo}>{pin.memo}</Text>}
           <Text style={styles.caption}>{formatMeetAt(pin.createdAt)}</Text>
+          {onShowOnMap || (onShowWalk && pin.walkId !== null) ? (
+            <View style={styles.buttons}>
+              {onShowOnMap ? (
+                <View style={styles.button}>
+                  <AppButton label="지도에서 보기" variant="secondary" onPress={() => onShowOnMap(pin)} disabled={deleting} />
+                </View>
+              ) : null}
+              {onShowWalk && pin.walkId !== null ? (
+                <View style={styles.button}>
+                  <AppButton label="산책 기록 보기" variant="secondary" onPress={() => onShowWalk(pin)} disabled={deleting} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.buttons}>
             <View style={styles.button}>
               <AppButton label={deleting ? '삭제 중…' : '삭제'} variant="ghost" onPress={() => onDelete(pin)} disabled={deleting} />
