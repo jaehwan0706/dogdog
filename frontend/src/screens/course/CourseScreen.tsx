@@ -84,7 +84,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           />
         </View>
         {courses.length === 0 ? (
-          <AppCard><Text style={styles.body}>반경 3km 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.</Text></AppCard>
+          <AppCard><Text style={styles.body}>걸어서 갈 만한 거리(1.5km) 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.</Text></AppCard>
         ) : courses.map((course, index) => (
           <CourseCard key={course.id} course={course} rank={index} selected={course.id === selected?.id} onPress={() => setSelectedId(course.id)} />
         ))}
