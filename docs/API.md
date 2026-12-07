@@ -27,8 +27,9 @@
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만)
 - `GET /recommendations/courses?lat&lng&minutes?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간)
 - `GET /posts`
-- `POST /posts`
-- `GET /posts/{id}`
+- `POST /posts` (`imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체)
+- `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
+- `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
 - `GET /users/me`
 - `GET/POST/DELETE /users/me/location-consent` (계정별 위치정보 동의. 철회하면 경로·사진 핀 삭제)
@@ -40,6 +41,8 @@
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
 - 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
+
+게시글 사진은 글쓰기 화면에서 고른 사진을 등록할 때 `POST /posts/images` 로 한 장씩 올리고, 받은 `key` 를 순서대로 `imageKeys` 에 넣어 글을 등록·수정한다. 응답의 `imageUrls`·`thumbnailUrl` 은 1시간 유효한 서명 URL 이고, 수정 화면은 상세의 `imageKeys` 를 그대로 돌려보내 기존 사진을 유지한다. 다른 글에 이미 붙은 key 나 형식이 틀린 key 는 `INVALID_POST_IMAGE` 로 거부하며, 사진을 빼거나 글을 지우면 파일은 DB 변경이 확정된 뒤 정리한다.
 
 반려견 사진을 업로드하면 서버가 파일 키를 보관하고 `profileImageUrl`에 유효 기간이 있는 서명 URL을 반환한다. 사진을 교체하거나 반려견을 삭제하면 기존 파일은 DB 변경이 확정된 뒤 정리한다.
 
