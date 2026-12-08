@@ -44,6 +44,11 @@ public enum ErrorCode {
     // 위치정보
     LOCATION_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "위치정보 이용에 동의해야 이용할 수 있습니다."),
 
+    // 동네
+    REGION_REQUIRED(HttpStatus.BAD_REQUEST, "커뮤니티에서 동네를 먼저 설정해 주세요. 설정 버튼이 없으면 앱을 최신 버전으로 업데이트해 주세요."),
+    REGION_NOT_FOUND(HttpStatus.BAD_REQUEST, "이 위치의 동네를 찾지 못했어요. 국내에서만 동네를 설정할 수 있어요."),
+    REGION_LOOKUP_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "동네 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."),
+
     // 반려견
     DOG_NOT_FOUND(HttpStatus.NOT_FOUND, "반려견 정보를 찾을 수 없습니다."),
     DOG_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "반려견은 최대 10마리까지 등록할 수 있습니다."),

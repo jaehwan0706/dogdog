@@ -21,11 +21,12 @@ public class PostLikeService {
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
     private final UserReader userReader;
+    private final PostAccessPolicy accessPolicy;
 
     @Transactional
     public LikeResponse like(Long userId, Long postId) {
         userReader.getActiveUser(userId);
-        ensurePostExists(postId);
+        ensureAccessible(userId, postId);
         if (!postLikeRepository.existsByPostIdAndUserId(postId, userId)) {
             postLikeRepository.saveAndFlush(new PostLike(postId, userId));
             postRepository.addLikeCount(postId, 1);
@@ -35,16 +36,15 @@ public class PostLikeService {
 
     @Transactional
     public LikeResponse unlike(Long userId, Long postId) {
-        ensurePostExists(postId);
+        ensureAccessible(userId, postId);
         if (postLikeRepository.deleteByPostIdAndUserId(postId, userId) > 0) {
             postRepository.addLikeCount(postId, -1);
         }
         return new LikeResponse(postId, false, postRepository.findLikeCount(postId));
     }
 
-    private void ensurePostExists(Long postId) {
-        if (!postRepository.existsById(postId)) {
-            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
-        }
+    private void ensureAccessible(Long userId, Long postId) {
+        accessPolicy.check(userId, postRepository.findById(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND)));
     }
 }
