@@ -93,7 +93,7 @@ export function PhotoPinListScreen({ navigation }: RootScreenProps<'PhotoPins'>)
           loading={pins.loading}
           error={pins.error}
           empty
-          emptyText="아직 남긴 사진 핀이 없어요. 지도에서 카메라 버튼으로 지금 있는 곳에 사진을 남겨 보세요."
+          emptyText="아직 남긴 사진 핀이 없어요. 산책 중에 카메라 버튼으로 지금 있는 곳에 사진을 남겨 보세요."
           onRetry={pins.reload}
         />
       )}
