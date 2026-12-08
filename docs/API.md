@@ -28,8 +28,9 @@
 - `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세)
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만)
 - `GET /recommendations/courses?lat&lng&minutes?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간)
-- `GET /posts`
-- `POST /posts` (`imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체)
+- `GET/PUT /users/me/region` (내 동네. PUT `{latitude, longitude}` → 행정동으로 바꿔 저장, 좌표는 저장 안 함)
+- `GET /posts?scope=CITY|DONG` (내 동네가 속한 시(기본) 또는 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`)
+- `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체)
 - `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
 - `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
@@ -43,6 +44,8 @@
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
 - 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
+
+커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 서버는 카카오 로컬 API(좌표 → 행정동, `app.region.kakao-rest-api-key` = 환경변수 `KAKAO_REST_API_KEY`, 카카오 콘솔에서 '카카오맵' 사용 설정 필요)로 행정동을 찾고, 키가 없으면 예시 동네를 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하거나 탈퇴하면 동네도 지워진다.
 
 게시글 사진은 글쓰기 화면에서 고른 사진을 등록할 때 `POST /posts/images` 로 한 장씩 올리고, 받은 `key` 를 순서대로 `imageKeys` 에 넣어 글을 등록·수정한다. 응답의 `imageUrls`·`thumbnailUrl` 은 1시간 유효한 서명 URL 이고, 수정 화면은 상세의 `imageKeys` 를 그대로 돌려보내 기존 사진을 유지한다. 다른 글에 이미 붙은 key 나 형식이 틀린 key 는 `INVALID_POST_IMAGE` 로 거부하며, 사진을 빼거나 글을 지우면 파일은 DB 변경이 확정된 뒤 정리한다.
 

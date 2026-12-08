@@ -34,3 +34,5 @@ app:
     service-key: ""
   tmap:
     app-key: ""
+  region:
+    kakao-rest-api-key: ""

@@ -3,6 +3,16 @@
 export type PostCategory = 'FREE' | 'WALK_MATE' | 'CARE_SHARE';
 export type RecruitStatus = 'OPEN' | 'CLOSED';
 
+// 행정동 단위 동네 (백엔드 RegionDtos.RegionResponse)
+// city: 커뮤니티 목록 단위. 일반구가 있는 시는 시 전체(천안시 동남구 → 천안시), 그 밖에는 시군구(아산시, 성동구)
+export type Region = { code: string; sido: string; sigungu: string; city: string; dong: string };
+
+// 게시글에 붙는 동네: 작성자가 특정되지 않도록 시 단위만 내려온다
+export type PostRegion = { city: string };
+
+// 목록 범위: 내 시 전체(CITY, 앱 기본) / 내 행정동만(DONG, 서버만 지원)
+export type RegionScope = 'CITY' | 'DONG';
+
 export type Author = { id: number; nickname: string; profileImageUrl: string | null };
 
 export type RecruitInfo = {
@@ -18,6 +28,7 @@ export type RecruitInfo = {
 export type PostSummary = {
   id: number;
   category: PostCategory;
+  region: PostRegion | null; // 동네 기능 이전의 글은 null
   title: string;
   contentPreview: string;
   thumbnailUrl: string | null;
@@ -33,6 +44,7 @@ export type PostSummary = {
 export type PostDetail = {
   id: number;
   category: PostCategory;
+  region: PostRegion | null;
   title: string;
   content: string;
   imageUrls: string[]; // 1시간 동안 유효한 서명 주소

@@ -30,7 +30,7 @@ export function setUnauthorizedHandler(handler: () => Promise<boolean>) {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   // 로그인·재발급 요청처럼 401 이어도 재발급을 다시 시도하면 안 되는 요청

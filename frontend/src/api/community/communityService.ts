@@ -1,12 +1,14 @@
-import { apiRequest, toAbsoluteUrl } from '../client';
+import { ApiError, apiRequest, toAbsoluteUrl } from '../client';
 import { isMockAuth } from '../auth/authService';
 import { appendPhoto } from '../photoUpload';
+import { regionService } from '../region/regionService';
 import { authStore } from '../../store/authStore';
 import type { PageResponse } from '../../types/shop';
 import type { PickedPhoto } from '../../types/photoPin';
-import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostDetail, PostSummary, PostUpdateInput, UploadedPostImage } from '../../types/community';
+import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostDetail, PostSummary, PostUpdateInput, RegionScope, UploadedPostImage } from '../../types/community';
 
-export type PostQuery = { category?: PostCategory; keyword?: string; page?: number };
+// scope 를 주면 내 시(CITY) / 내 동네(DONG) 글만. 동네를 설정하지 않았으면 서버가 REGION_REQUIRED 오류를 준다
+export type PostQuery = { scope?: RegionScope; category?: PostCategory; keyword?: string; page?: number };
 
 export type CommunityService = {
   getPosts: (query?: PostQuery) => Promise<PageResponse<PostSummary>>;
@@ -43,8 +45,8 @@ async function imageFormData(photo: PickedPhoto) {
 }
 
 const httpCommunityService: CommunityService = {
-  getPosts: async ({ category, keyword, page = 0 } = {}) =>
-    withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/posts', { query: { category, keyword, page, size: 20 } })),
+  getPosts: async ({ scope, category, keyword, page = 0 } = {}) =>
+    withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/posts', { query: { scope, category, keyword, page, size: 20 } })),
   getMyPosts: async (page = 0) => withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/users/me/posts', { query: { page, size: 20 } })),
   getPost: async (postId) => withAbsoluteImages(await apiRequest<PostDetail>(`/posts/${postId}`)),
   uploadImage: async (photo) => {
@@ -91,9 +93,19 @@ function participation(post: MockPost): ParticipationResult {
   return { postId: post.id, participating: post.participating, participantCount: post.recruit!.participantCount, maxParticipants: post.recruit!.maxParticipants, status: post.recruit!.status };
 }
 
+async function mockRegionOrThrow() {
+  const { region } = await regionService.getMyRegion();
+  if (!region) throw new ApiError(400, 'REGION_REQUIRED', '동네를 먼저 설정해 주세요.');
+  return region;
+}
+
 const mockCommunityService: CommunityService = {
-  getPosts: async ({ category, keyword } = {}) =>
-    page(mockPosts.filter((post) => (!category || post.category === category) && (!keyword || `${post.title}${post.content}`.includes(keyword))).map(toSummary)),
+  async getPosts({ scope, category, keyword } = {}) {
+    const region = scope ? await mockRegionOrThrow() : null;
+    // 서버 없이 실행할 때는 시 단위로만 거른다 (글에는 시만 있음)
+    const inRegion = (post: MockPost) => !region || post.region?.city === region.city;
+    return page(mockPosts.filter((post) => inRegion(post) && (!category || post.category === category) && (!keyword || `${post.title}${post.content}`.includes(keyword))).map(toSummary));
+  },
   getMyPosts: async () => page(mockPosts.filter((post) => post.mine).map(toSummary)),
   getPost: async (postId) => {
     const { comments, ...post } = findPost(postId);
@@ -102,10 +114,11 @@ const mockCommunityService: CommunityService = {
   // 서버 없이 실행할 때는 기기 안의 사진 주소를 key 로 쓴다
   uploadImage: async (photo) => ({ key: photo.uri, url: photo.uri }),
   async createPost(input) {
+    const region = await mockRegionOrThrow();
     const now = new Date().toISOString();
     const recruit = input.category === 'FREE' ? null : { meetAt: input.meetAt!, placeName: input.placeName ?? null, latitude: null, longitude: null, maxParticipants: input.maxParticipants!, participantCount: 0, status: 'OPEN' as const };
     const imageKeys = input.imageKeys ?? [];
-    const post: MockPost = { id: mockId++, category: input.category, title: input.title, content: input.content, imageUrls: imageKeys, imageKeys, author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, recruit, createdAt: now, updatedAt: now, comments: [] };
+    const post: MockPost = { id: mockId++, category: input.category, region: { city: region.city }, title: input.title, content: input.content, imageUrls: imageKeys, imageKeys, author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, recruit, createdAt: now, updatedAt: now, comments: [] };
     mockPosts.unshift(post);
     return mockCommunityService.getPost(post.id);
   },
