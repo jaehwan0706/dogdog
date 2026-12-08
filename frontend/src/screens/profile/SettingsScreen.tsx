@@ -38,6 +38,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
         <Text accessibilityRole="header" style={styles.sectionTitle}>내 활동</Text>
         <View style={styles.group}>
           <SettingsRow icon="calendar-clear-outline" title="산책 기록" onPress={() => rootNavigation.navigate('WalkHistory')} />
+          <SettingsRow icon="images-outline" title="사진 핀" separated onPress={() => rootNavigation.navigate('PhotoPins')} />
           <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
           {walkReminder.supported ? <SettingsRow icon="notifications-outline" title="산책 알림" separated onPress={() => navigation.navigate('WalkReminder')} /> : null}
         </View>
