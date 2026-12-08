@@ -65,8 +65,19 @@ public class CourseRecommendationService {
     static final double SAME_ROUTE_METERS = 200;
     /** 고른 공원끼리 이보다 가까우면 하나만 */
     static final double MIN_PARK_GAP_METERS = 250;
+    /**
+     * 공원 찾는 반경(직선). 목표 거리에 맞춰 정하되 집 앞에서 걸어 나가는 산책이라
+     * 편도 20~25분(약 2km)을 넘지 않게 한다. 짧은 산책도 집 앞 공원은 보이도록 최소값을 둔다.
+     */
+    static final double MIN_RADIUS_METERS = 400;
+    static final double MAX_RADIUS_METERS = 2000;
     /** 목표 거리 안에 공원이 없을 때 넓혀 찾는 반경 */
-    static final double FALLBACK_RADIUS_METERS = 3000;
+    static final double FALLBACK_RADIUS_METERS = 1500;
+    /**
+     * 공원까지 편도로 걷는 거리 상한. 화면에는 걷는 길(TMAP) 거리가 보이므로 직선 반경과 별개로 이 값으로도 거른다
+     * (직선 1.5km 라도 강·큰길을 돌아가면 걷는 길은 2.5km 넘게 나온다). 경로를 못 받은 공원은 직선 × 우회 계수로 추정
+     */
+    static final double MAX_ONE_WAY_WALK_METERS = 2000;
     static final int RECENT_WALKS = 30;
     static final int PATH_MAX_POINTS = 150;
     /** 실제 걷는 길로 거리를 다시 재는 공원 수 (TMAP 호출 수) */
@@ -126,7 +137,7 @@ public class CourseRecommendationService {
                                      Map<Long, List<WalkPoint>> routes) {
         // 왕복이므로 편도 직선거리는 목표의 절반을 우회 계수로 나눈 정도까지
         double reach = targetMeters / 2 / DETOUR_FACTOR;
-        List<Scored> picked = scanParks(lat, lng, Math.clamp(reach * 1.3, 400, 4000), targetMeters, pace, habit, routes, false);
+        List<Scored> picked = scanParks(lat, lng, Math.clamp(reach * 1.3, MIN_RADIUS_METERS, MAX_RADIUS_METERS), targetMeters, pace, habit, routes, false);
         return picked.isEmpty()
                 ? scanParks(lat, lng, FALLBACK_RADIUS_METERS, targetMeters, pace, habit, routes, true)
                 : picked;
@@ -155,7 +166,10 @@ public class CourseRecommendationService {
             double parkRadius = park.getAreaSquareMeters() == null ? 30 : Math.sqrt(park.getAreaSquareMeters() / Math.PI);
             // 공원 안에서 걷는 거리: 지름 정도, 최대 1.5km
             double inside = Math.min(1500, parkRadius * 2);
-            double total = 2 * Math.max(0, straight - parkRadius) * DETOUR_FACTOR + inside;
+            double oneWay = Math.max(0, straight - parkRadius) * DETOUR_FACTOR;
+            // 검색 범위는 네모라 모서리 쪽은 반경보다 멀다 → 원 안만
+            if (straight > radius || oneWay > MAX_ONE_WAY_WALK_METERS) continue;
+            double total = 2 * oneWay + inside;
             if (!beyondTarget && total > targetMeters * 1.8) continue;
             candidates.add(new Candidate(park, straight, parkRadius, scorePark(park, straight, parkRadius, total, null,
                     targetMeters, pace, habit, routes, facilities, beyondTarget && total > targetMeters * 1.8)));
@@ -174,6 +188,8 @@ public class CourseRecommendationService {
                 ranked.add(c.estimated());
                 continue;
             }
+            // 실제 걷는 길이 너무 길면(강·큰길 우회) 뺀다
+            if (route.get().distanceMeters() > MAX_ONE_WAY_WALK_METERS) continue;
             double total = 2.0 * route.get().distanceMeters();
             ranked.add(scorePark(c.park(), c.straight(), c.parkRadius(), total, route.get(), targetMeters, pace, habit,
                     routes, facilities, beyondTarget && total > targetMeters * 1.8));
