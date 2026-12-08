@@ -7,6 +7,7 @@ import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
+import com.dangsanchaek.community.domain.PostRegionScope;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.dto.PostDtos.PostCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.PostDetailResponse;
@@ -17,6 +18,8 @@ import com.dangsanchaek.community.repository.PostLikeRepository;
 import com.dangsanchaek.community.repository.PostParticipantRepository;
 import com.dangsanchaek.community.repository.PostRepository;
 import com.dangsanchaek.infra.service.FileStorage;
+import com.dangsanchaek.region.domain.Region;
+import com.dangsanchaek.region.service.UserRegionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,7 +43,9 @@ public class PostService {
     private final PostLikeRepository postLikeRepository;
     private final PostParticipantRepository participantRepository;
     private final UserReader userReader;
+    private final UserRegionService userRegionService;
     private final FileStorage fileStorage;
+    private final PostAccessPolicy accessPolicy;
 
     static final String IMAGE_DIRECTORY = "post-images";
     private static final Pattern IMAGE_KEY = Pattern.compile(IMAGE_DIRECTORY + "/[0-9a-f-]{36}\\.(jpg|png|webp|heic)");
@@ -58,6 +63,9 @@ public class PostService {
     @Transactional
     public PostDetailResponse create(Long userId, PostCreateRequest request) {
         User author = userReader.getActiveUser(userId);
+        // 글은 작성자의 동네로 올라간다. 동네를 설정하지 않았으면 글을 쓸 수 없다
+        Region region = userRegionService.findRegion(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
         List<String> imageKeys = request.imageKeys() == null ? List.of() : request.imageKeys();
         validateNewImageKeys(imageKeys, null, Set.of());
         if (request.category().isRecruit()) {
@@ -68,6 +76,7 @@ public class PostService {
         }
         Post post = postRepository.save(Post.builder()
                 .author(author)
+                .region(region)
                 .category(request.category())
                 .title(request.title().strip())
                 .content(request.content())
@@ -83,13 +92,18 @@ public class PostService {
     }
 
     /**
-     * 목록 조회. 모든 조건은 선택. 로그인 상태면 likedByMe 를 채운다.
+     * 목록 조회: 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만.
+     * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
      */
     @Transactional(readOnly = true)
-    public PageResponse<PostSummaryResponse> search(Long viewerId, PostCategory category, RecruitStatus recruitStatus,
-                                                    String keyword, Pageable pageable) {
+    public PageResponse<PostSummaryResponse> search(Long viewerId, PostRegionScope scope, PostCategory category,
+                                                    RecruitStatus recruitStatus, String keyword, Pageable pageable) {
+        Region region = userRegionService.findRegion(viewerId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
+        String regionCode = scope == PostRegionScope.DONG ? region.getCode() : null;
+        String cityCode = scope == PostRegionScope.DONG ? null : region.getCityCode();
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, category, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 
@@ -104,9 +118,8 @@ public class PostService {
                 // 관리자가 숨긴 글은 작성자 본인만 볼 수 있다
                 .filter(p -> !p.isHidden() || p.isWrittenBy(viewerId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        if (viewerId == null) {
-            return PostDetailResponse.of(post, false, false, false, this::imageUrl);
-        }
+        // 다른 시의 글은 볼 수 없다 (작성자 본인·관리자 제외)
+        accessPolicy.check(viewerId, post);
         return PostDetailResponse.of(post,
                 postLikeRepository.existsByPostIdAndUserId(postId, viewerId),
                 post.isWrittenBy(viewerId),

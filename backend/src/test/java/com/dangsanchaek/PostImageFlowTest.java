@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class PostImageFlowTest {
 
+    private static final String SEONGSU = "{\"latitude\":37.5446,\"longitude\":127.0447}";
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 4, 5, 6};
 
     @Autowired
@@ -44,6 +46,9 @@ class PostImageFlowTest {
     void 게시글_사진_업로드_첨부_수정_삭제() throws Exception {
         String author = signup();
         String other = signup();
+        // 글을 쓰고 보려면 같은 동네가 필요하다 (테스트는 예시 동네: 성수동)
+        call(put("/users/me/region"), author, SEONGSU).andExpect(status().isOk());
+        call(put("/users/me/region"), other, SEONGSU).andExpect(status().isOk());
 
         // 업로드: 로그인 필요, 이미지 파일만
         upload(null, image("image/jpeg")).andExpect(status().isUnauthorized());

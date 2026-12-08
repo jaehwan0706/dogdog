@@ -3,6 +3,7 @@ package com.dangsanchaek.community.controller;
 import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.common.security.LoginUser;
 import com.dangsanchaek.community.domain.PostCategory;
+import com.dangsanchaek.community.domain.PostRegionScope;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.dto.PostDtos.CommentCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.CommentResponse;
@@ -52,15 +53,19 @@ public class PostController {
 
     // ---------------- 게시글 ----------------
 
-    /** 목록: GET /posts?category=WALK_MATE&recruitStatus=OPEN&keyword=한강&page=0&size=20 (비로그인 허용) */
+    /**
+     * 목록: GET /posts?scope=CITY&category=WALK_MATE&recruitStatus=OPEN&keyword=한강&page=0&size=20.
+     * 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만. 동네가 없으면 REGION_REQUIRED
+     */
     @GetMapping("/posts")
     public PageResponse<PostSummaryResponse> list(@LoginUser(required = false) Long userId,
+                                                  @RequestParam(required = false) PostRegionScope scope,
                                                   @RequestParam(required = false) PostCategory category,
                                                   @RequestParam(required = false) RecruitStatus recruitStatus,
                                                   @RequestParam(required = false) String keyword,
                                                   @RequestParam(defaultValue = "0") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
-        return postService.search(userId, category, recruitStatus, keyword, pageable(page, size));
+        return postService.search(userId, scope, category, recruitStatus, keyword, pageable(page, size));
     }
 
     /** 사진 1장 업로드 (multipart/form-data: image). 받은 key 를 글쓰기·수정의 imageKeys 에 넣는다 */
@@ -115,8 +120,8 @@ public class PostController {
     // ---------------- 친구모집 / 품앗이 참여 ----------------
 
     @GetMapping("/posts/{postId}/participants")
-    public List<ParticipantResponse> participants(@PathVariable Long postId) {
-        return recruitService.getParticipants(postId);
+    public List<ParticipantResponse> participants(@LoginUser(required = false) Long userId, @PathVariable Long postId) {
+        return recruitService.getParticipants(userId, postId);
     }
 
     @PostMapping("/posts/{postId}/participants")
