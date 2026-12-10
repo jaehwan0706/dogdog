@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused, type CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -12,7 +12,7 @@ import { Screen } from '../../components/Screen';
 import { FacilityDetailSheet } from '../../components/map/FacilitySheets';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import type { MapLatLng, MapMoveTo, MapViewport } from '../../components/map/naverMapCommon';
-import { PhotoPinCreateSheet, PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
+import { PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { FACILITY_NOTICE_TEXT, useFacilitiesInView } from '../../hooks/useFacilitiesInView';
@@ -21,10 +21,9 @@ import { FALLBACK_CENTER, useStartCamera } from '../../hooks/useStartCamera';
 import type { RootScreenProps, RootTabParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import { FACILITY_GROUPS, type FacilityGroup, type FacilitySummary } from '../../types/facility';
-import type { PhotoPin, PickedPhoto } from '../../types/photoPin';
+import type { PhotoPin } from '../../types/photoPin';
 import { confirmAction, notify } from '../../utils/dialog';
 import { formatDistance, formatDuration } from '../../utils/geo';
-import { pickPhoto, type PhotoSource } from '../../utils/pickPhoto';
 import { walkDateKey } from '../../utils/walkStats';
 
 // 지도 확대 수준 (시작 위치는 지난번 내 위치, 없으면 서울시청 — useStartCamera)
@@ -38,7 +37,8 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const isFocused = useIsFocused();
   const { status, request } = useLocationPermission();
   const hasLocation = status === 'granted';
-  const myLocation = useCurrentLocation(hasLocation);
+  const [locationRefresh, setLocationRefresh] = useState(0);
+  const myLocation = useCurrentLocation(hasLocation && isFocused, locationRefresh);
   const startCamera = useStartCamera(MAP_ZOOM);
   // 처음엔 내 위치를 따라가고, 지도를 직접 끌면 멈춤 → 내 위치 버튼으로 다시 켬
   const [follow, setFollow] = useState(true);
@@ -78,10 +78,15 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const [group, setGroup] = useState<FacilityGroup | undefined>(undefined);
   const [selectedFacilityId, setSelectedFacilityId] = useState<number | null>(null);
   const [moveTo, setMoveTo] = useState<MapMoveTo | null>(null);
+  const recenter = () => {
+    setFollow(true);
+    setMoveTo(myLocation ? { latitude: myLocation.latitude, longitude: myLocation.longitude } : null);
+    if (!myLocation || Date.now() - myLocation.timestamp > 15_000) setLocationRefresh(value => value + 1);
+  };
   const { facilities, loading: facilityLoading, notice: facilityNotice } = useFacilitiesInView({
     enabled: showFacilities,
     viewport,
-    categories: FACILITY_GROUPS.find((item) => item.value === group)?.categories,
+    categories: filter === 'facility' ? FACILITY_GROUPS.find((item) => item.value === group)?.categories : undefined,
   });
 
   // 시설 이름 검색 (지도 가운데에서 가까운 순)
@@ -133,47 +138,24 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
     setSelectedFacilityId(facility.id);
   };
 
-  // 사진 핀 만들기: 버튼 누른 순간의 위치 → 사진 고르기 → 미리보기·메모 → 저장
-  const [draft, setDraft] = useState<{ photo: PickedPhoto; latitude: number; longitude: number } | null>(null);
-  const [saving, setSaving] = useState(false);
+  // 사진 핀 상세·삭제. 사진 핀은 산책 중에만 남긴다 (WalkScreen)
   const [selectedPin, setSelectedPin] = useState<PhotoPin | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const startPhotoPin = () => {
-    if (!myLocation) {
-      notify('현재 위치를 확인하는 중이에요', '위치가 잡힌 뒤에 사진 핀을 남길 수 있어요.');
-      return;
-    }
-    const { latitude, longitude } = myLocation;
-    const pick = async (source: PhotoSource) => {
-      const photo = await pickPhoto(source);
-      if (photo) setDraft({ photo, latitude, longitude });
-    };
-    // 웹은 Alert 버튼이 동작하지 않아 바로 파일 선택
-    if (Platform.OS === 'web') {
-      pick('library');
-      return;
-    }
-    Alert.alert('사진 핀 남기기', '지금 위치에 남길 사진을 골라주세요.', [
-      { text: '사진 찍기', onPress: () => pick('camera') },
-      { text: '앨범에서 선택', onPress: () => pick('library') },
-      { text: '취소', style: 'cancel' },
-    ]);
-  };
-
-  const savePhotoPin = async (memo: string) => {
-    if (!draft) return;
-    setSaving(true);
-    try {
-      const created = await photoPinService.createPin({ ...draft, memo: memo || undefined });
-      pins.setData((current) => [created, ...(current ?? [])]);
-      setDraft(null);
-    } catch (e) {
-      notify('사진 핀을 저장하지 못했어요', e instanceof Error ? e.message : undefined);
-    } finally {
-      setSaving(false);
-    }
-  };
+  // 사진 핀 목록에서 '지도에서 보기': 핀 목록을 받은 뒤 그 위치로 옮기고 상세를 연다
+  const pickedPinId = route.params?.pinId;
+  useEffect(() => {
+    if (pickedPinId === undefined || pins.data === null) return;
+    navigation.setParams({ pinId: undefined });
+    const pin = pins.data.find((item) => item.id === pickedPinId);
+    if (!pin) return;
+    setFilter('photo');
+    setFollow(false);
+    setQuery('');
+    setSearchResults(null);
+    setMoveTo({ latitude: pin.latitude, longitude: pin.longitude, zoom: 17 });
+    setSelectedPin(pin);
+  }, [navigation, pickedPinId, pins.data]);
 
   const deletePhotoPin = (pin: PhotoPin) =>
     confirmAction({
@@ -273,12 +255,12 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
 
         <View style={styles.mapCard}>
           {/* 시작 위치(지난번 내 위치)를 읽은 뒤에 지도를 만든다. 지도는 처음 만들 때만 시작 위치를 읽음 */}
-          {startCamera && <NaverWebMap
+          {startCamera ? <NaverWebMap
             style={styles.map}
             initialCamera={startCamera}
             myLocation={myLocation}
             follow={follow}
-            onUserGesture={() => setFollow(false)}
+            onUserGesture={() => { setFollow(false); setMoveTo(null); }}
             route={walkRoute}
             fitRoute={showWalk}
             showRouteEndpoints={showWalk}
@@ -288,7 +270,7 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
             onFacilityPress={setSelectedFacilityId}
             onCameraIdle={setViewport}
             moveTo={moveTo}
-          />}
+          /> : <View style={styles.mapLoading}><ActivityIndicator color={colors.orange} /></View>}
           {showFacilities && (facilityLoading || facilityNotice) && (
             <View style={styles.facilityNotice} pointerEvents="none">
               {facilityLoading ? <ActivityIndicator size="small" color={colors.inkSoft} /> : null}
@@ -302,10 +284,10 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
               <Text style={styles.pinErrorText}>사진 핀을 불러오지 못했어요 · 다시 시도</Text>
             </Pressable>
           )}
-          {myLocation && (
+          {hasLocation && (
             <Pressable
               style={styles.locationButton}
-              onPress={() => setFollow(true)}
+              onPress={recenter}
               accessibilityRole="button"
               accessibilityLabel="내 위치로 이동"
             >
@@ -314,17 +296,6 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
                 size={22}
                 color={follow ? colors.orange : colors.inkSoft}
               />
-            </Pressable>
-          )}
-          {hasLocation && (
-            <Pressable
-              style={styles.addPinButton}
-              onPress={startPhotoPin}
-              accessibilityRole="button"
-              accessibilityLabel="사진 남기기"
-            >
-              <Ionicons name="camera-outline" size={22} color={colors.white} />
-              <Text style={styles.addPinText}>사진 남기기</Text>
             </Pressable>
           )}
           {!showWalk && (status === 'denied' || status === 'blocked') && (
@@ -344,7 +315,6 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
         </View>
       </View>
 
-      <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={saving} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
       <PhotoPinDetailSheet pin={selectedPin} deleting={deleting} onClose={() => setSelectedPin(null)} onDelete={deletePhotoPin} />
       <FacilityDetailSheet facilityId={selectedFacilityId} onClose={() => setSelectedFacilityId(null)} />
     </Screen>
@@ -380,7 +350,8 @@ function Filter({ label, active = false, onPress }: { label: string; active?: bo
 
 const styles = StyleSheet.create({
   mapRegion: { flex: 1, gap: spacing.sm, minHeight: 0 },
-  search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  mapLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   searchInput: { color: colors.ink, flex: 1, padding: 0, ...typography.body },
   results: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, elevation: 4, left: 0, overflow: 'hidden', position: 'absolute', right: 0, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 8, top: 0, zIndex: 2 },
   resultList: { maxHeight: 176 },
@@ -391,29 +362,27 @@ const styles = StyleSheet.create({
   resultEmpty: { color: colors.inkSoft, padding: spacing.md, ...typography.body },
   resultClose: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
   resultCloseText: { color: colors.inkSoft, ...typography.label },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, backgroundColor: colors.ivorySoft, borderRadius: radius.md, paddingHorizontal: spacing.xs },
   groupChip: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
-  groupChipActive: { backgroundColor: colors.orangeSoft },
+  groupChipActive: { backgroundColor: colors.orangeTint },
   groupChipText: { color: colors.inkSoft, ...typography.label },
-  groupChipTextActive: { color: colors.orange, fontWeight: '700' },
+  groupChipTextActive: { color: colors.orangeDeep, fontWeight: '700' },
   facilityNotice: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, position: 'absolute', top: spacing.md + 50 },
   facilityNoticeText: { color: colors.inkSoft, ...typography.caption },
   filterBar: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
   filters: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: spacing.xs },
   filter: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  filterActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  filterActive: { backgroundColor: colors.orange, borderColor: colors.orange },
   filterText: { color: colors.inkSoft, ...typography.label, fontSize: 13, lineHeight: 18 },
-  filterTextActive: { color: colors.orange },
+  filterTextActive: { color: colors.white },
   facilityCount: { ...typography.caption, color: colors.inkSoft },
   walkSummary: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 32, paddingHorizontal: spacing.xs },
   walkSummaryText: { ...typography.label, color: colors.ink, flex: 1 },
   walkRetry: { ...typography.label, color: colors.orange },
   // 남은 세로 공간을 지도가 채우도록 flex: 1 (Screen scroll={false})
-  mapCard: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  mapCard: { flex: 1, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   map: { flex: 1 },
   locationButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md, width: 44 },
-  addPinButton: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: 99, bottom: spacing.md, elevation: 3, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, position: 'absolute', right: spacing.md, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4 },
-  addPinText: { color: colors.white, ...typography.label },
   pinError: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', top: spacing.md },
   pinErrorText: { color: colors.danger, ...typography.caption },
   banner: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md },

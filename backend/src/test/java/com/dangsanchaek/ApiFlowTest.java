@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -192,16 +193,20 @@ class ApiFlowTest {
     void 게시글_좋아요_댓글_답글() throws Exception {
         String author = signup();
         String reader = signup();
+        setRegion(author);
+        setRegion(reader);
 
         String post = call(post("/posts"), author, """
-                {"category":"FREE","title":"첫 산책","content":"한강 산책 다녀왔어요","imageUrls":["https://img/1.jpg"]}""")
+                {"category":"FREE","title":"첫 산책","content":"한강 산책 다녀왔어요"}""")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         Integer postId = JsonPath.read(post, "$.id");
 
-        // 비로그인 목록/상세 허용
-        call(get("/posts?category=FREE"), null, null).andExpect(status().isOk());
-        call(get("/posts/" + postId), null, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageUrls[0]").value("https://img/1.jpg"));
+        // 동네 커뮤니티라 비로그인은 목록·상세 불가, 같은 시 회원은 가능
+        call(get("/posts?category=FREE"), null, null).andExpect(jsonPath("$.code").value("REGION_REQUIRED"));
+        call(get("/posts/" + postId), null, null).andExpect(status().isNotFound());
+        call(get("/posts?category=FREE"), reader, null).andExpect(status().isOk());
+        call(get("/posts/" + postId), reader, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrls", hasSize(0)));
         // 비로그인 작성 불가
         call(post("/posts"), null, "{\"category\":\"FREE\",\"title\":\"x\",\"content\":\"y\"}")
                 .andExpect(status().isUnauthorized());
@@ -224,15 +229,15 @@ class ApiFlowTest {
         // 답글의 답글 불가
         call(post("/posts/" + postId + "/comments"), reader, "{\"content\":\"x\",\"parentId\":" + replyId + "}")
                 .andExpect(status().isBadRequest());
-        call(get("/posts/" + postId + "/comments"), null, null)
+        call(get("/posts/" + postId + "/comments"), reader, null)
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].replies", hasSize(1)));
-        call(get("/posts/" + postId), null, null).andExpect(jsonPath("$.commentCount").value(2));
+        call(get("/posts/" + postId), reader, null).andExpect(jsonPath("$.commentCount").value(2));
 
         // 남의 댓글 수정 불가, 본인 삭제 → 답글이 있으니 "삭제된 댓글" 로 남음
         call(patch("/comments/" + commentId), author, "{\"content\":\"hack\"}").andExpect(status().isForbidden());
         call(delete("/comments/" + commentId), reader, null).andExpect(status().isNoContent());
-        call(get("/posts/" + postId + "/comments"), null, null)
+        call(get("/posts/" + postId + "/comments"), reader, null)
                 .andExpect(jsonPath("$[0].deleted").value(true))
                 .andExpect(jsonPath("$[0].replies", hasSize(1)));
 
@@ -241,7 +246,7 @@ class ApiFlowTest {
         call(patch("/posts/" + postId), author, "{\"title\":\"수정된 제목\"}")
                 .andExpect(jsonPath("$.title").value("수정된 제목"));
         call(delete("/posts/" + postId), author, null).andExpect(status().isNoContent());
-        call(get("/posts/" + postId), null, null).andExpect(status().isNotFound());
+        call(get("/posts/" + postId), author, null).andExpect(status().isNotFound());
     }
 
     @Test
@@ -250,6 +255,9 @@ class ApiFlowTest {
         String user1 = signup();
         String user2 = signup();
         String meetAt = LocalDateTime.now().plusDays(1).withNano(0).toString();
+        setRegion(author);
+        setRegion(user1);
+        setRegion(user2);
 
         // 모집 필수값 누락
         call(post("/posts"), author, "{\"category\":\"WALK_MATE\",\"title\":\"산책 같이해요\",\"content\":\"저녁\"}")
@@ -270,8 +278,8 @@ class ApiFlowTest {
         call(post("/posts/" + postId + "/participants"), user1, null).andExpect(status().isConflict());
         call(post("/posts/" + postId + "/participants"), user2, null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RECRUIT_FULL"));
-        call(get("/posts/" + postId + "/participants"), null, null).andExpect(jsonPath("$", hasSize(1)));
-        call(get("/posts?category=WALK_MATE&recruitStatus=OPEN"), null, null).andExpect(status().isOk());
+        call(get("/posts/" + postId + "/participants"), user2, null).andExpect(jsonPath("$", hasSize(1)));
+        call(get("/posts?category=WALK_MATE&recruitStatus=OPEN"), user2, null).andExpect(status().isOk());
 
         // 참여 취소 → 자리 남 → 작성자가 마감하면 신청 불가
         call(delete("/posts/" + postId + "/participants"), user1, null)
@@ -384,6 +392,8 @@ class ApiFlowTest {
         String writer = JsonPath.read(writerRes, "$.accessToken");
         Integer writerId = JsonPath.read(writerRes, "$.user.id");
         String reporter = signup();
+        setRegion(writer);
+        setRegion(reporter);
 
         Integer postId = JsonPath.read(call(post("/posts"), writer, """
                 {"category":"FREE","title":"신고 테스트","content":"광고 글입니다"}""")
@@ -406,7 +416,7 @@ class ApiFlowTest {
         call(post("/users/" + writerId + "/block"), reporter, null).andExpect(status().isNoContent());
         call(post("/users/" + writerId + "/block"), reporter, null).andExpect(status().isNoContent());
         call(get("/posts"), reporter, null).andExpect(jsonPath(mine, hasSize(0)));
-        call(get("/posts"), null, null).andExpect(jsonPath(mine, hasSize(1)));
+        call(get("/posts"), writer, null).andExpect(jsonPath(mine, hasSize(1)));
         call(get("/posts/" + postId + "/comments"), reporter, null).andExpect(jsonPath("$", hasSize(0)));
         call(get("/users/me/blocks"), reporter, null).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].userId").value(writerId));
@@ -425,7 +435,7 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.status").value("ACTION_TAKEN"))
                 .andExpect(jsonPath("$.target.hidden").value(true));
         call(patch("/admin/reports/" + reportId), admin, "{\"action\":\"DISMISS\"}").andExpect(status().isConflict());
-        call(get("/posts"), null, null).andExpect(jsonPath(mine, hasSize(0)));
+        call(get("/posts"), writer, null).andExpect(jsonPath(mine, hasSize(0)));
         call(get("/posts/" + postId), reporter, null).andExpect(status().isNotFound());
         call(get("/posts/" + postId), writer, null).andExpect(status().isOk()).andExpect(jsonPath("$.hidden").value(true));
         call(patch("/admin/posts/" + postId + "/visibility"), admin, "{\"hidden\":false}").andExpect(status().isNoContent());
@@ -558,6 +568,12 @@ class ApiFlowTest {
         if (token != null) req.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         return mvc.perform(req);
+    }
+
+    /** 글을 쓰려면 동네가 필요하다 (테스트는 키가 없어 예시 동네: 성수동) */
+    private void setRegion(String token) throws Exception {
+        call(put("/users/me/region"), token, "{\"latitude\":37.5446,\"longitude\":127.0447}")
+                .andExpect(status().isOk());
     }
 
     private String signup() throws Exception {

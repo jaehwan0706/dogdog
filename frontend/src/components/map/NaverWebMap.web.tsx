@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { colors } from '../../theme';
 import {
   CLIENT_ID,
   ERROR_MESSAGES,
@@ -166,7 +167,14 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
     const maps = naverWindow.naver?.maps;
     const map = mapRef.current;
     // 인증 실패 시 네이버 SDK 가 naver.maps 를 비우므로 그때는 그리지 않음
-    if (!isReady || !myLocation || !maps || !map) {
+    if (!isReady || !maps || !map) {
+      return;
+    }
+    if (!myLocation) {
+      myMarkerRef.current?.setMap(null);
+      myCircleRef.current?.setMap(null);
+      myMarkerRef.current = null;
+      myCircleRef.current = null;
       return;
     }
     const position = new maps.LatLng(myLocation.latitude, myLocation.longitude);
@@ -319,6 +327,7 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
   return (
     <View style={style}>
       {createElement('div', { ref: containerRef, style: { height: '100%', width: '100%' } })}
+      {!isReady && !error && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ivorySoft }]}><ActivityIndicator color={colors.orange} /></View>}
       {error && (errorFallback ?? <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />)}
     </View>
   );

@@ -1,23 +1,29 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { courseService } from '../../api/course/courseService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
+import { FilterChips } from '../../components/FilterChips';
+import { LoadState } from '../../components/LoadState';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import { FACILITY_MARKER_STYLE } from '../../components/map/naverMapHtml';
 import { Screen } from '../../components/Screen';
 import { useApproxLocation } from '../../hooks/useApproxLocation';
+import { useCurrentLocation } from '../../hooks/useCurrentLocation';
+import { useIsFocused } from '@react-navigation/native';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { Course } from '../../types/course';
+import type { Course, CourseType } from '../../types/course';
 import { formatDistance } from '../../utils/geo';
 
 // 맞춤 산책 코스: 주변 공원(공공데이터)과 내가 걸었던 길 중 목표 시간에 맞는 코스. 고르면 지도에 표시
 export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
   const minutes = route.params?.minutes;
-  const location = useApproxLocation();
+  const location = useApproxLocation(true);
+  const isFocused = useIsFocused();
+  const liveLocation = useCurrentLocation(isFocused && location.status === 'granted');
   const position = location.location;
   const recommendation = useAsyncData(
     () => (position ? courseService.recommend(position, minutes) : Promise.resolve(null)),
@@ -25,7 +31,9 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
   );
   const data = recommendation.data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const courses = data?.courses ?? [];
+  const [category, setCategory] = useState<CourseType | undefined>();
+  const allCourses = data?.courses;
+  const courses = useMemo(() => (allCourses ?? []).filter(course => !category || course.type === category), [allCourses, category]);
   const selected = courses.find((course) => course.id === selectedId) ?? courses[0] ?? null;
 
   const markers = useMemo(
@@ -39,8 +47,8 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
     return [position, { latitude: selected.latitude, longitude: selected.longitude }];
   }, [selected, position]);
   const myLocation = useMemo(
-    () => (position ? { ...position, accuracy: null, timestamp: 0 } : null),
-    [position],
+    () => liveLocation ?? (position ? { ...position, accuracy: null, timestamp: 0 } : null),
+    [position, liveLocation],
   );
 
   let body;
@@ -53,17 +61,8 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
         </View>
       </AppCard>
     );
-  } else if (!data || !position) {
-    body = (
-      <View style={styles.center}>
-        {recommendation.error ? (
-          <>
-            <Text style={styles.body}>{recommendation.error}</Text>
-            <AppButton label="다시 시도" variant="ghost" onPress={recommendation.reload} />
-          </>
-        ) : <ActivityIndicator color={colors.inkSoft} />}
-      </View>
-    );
+  } else if (!data || !position || recommendation.loading || recommendation.error) {
+    body = <LoadState fill loading={recommendation.loading || !position} error={recommendation.error} onRetry={recommendation.reload} loadingText={!position ? '현재 위치를 확인하는 중이에요' : '맞춤 코스를 찾는 중이에요'} />;
   } else {
     body = (
       <>
@@ -71,6 +70,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           목표 {data.targetMinutes}분 · 약 {formatDistance(data.targetMeters)}
           {minutes ? ' (날씨를 반영한 권장 시간)' : ' (평소 산책 시간)'}
         </Text>
+        <FilterChips<CourseType> options={[{ value: undefined, label: '전체' }, { value: 'PARK', label: '공원' }, { value: 'MY_ROUTE', label: '내가 걸었던 길' }]} value={category} onChange={value => { setCategory(value); setSelectedId(null); }} />
         <View style={styles.mapCard}>
           <NaverWebMap
             style={styles.map}
@@ -84,9 +84,12 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           />
         </View>
         {courses.length === 0 ? (
-          <AppCard><Text style={styles.body}>반경 3km 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.</Text></AppCard>
+          <LoadState empty emptyText={category === 'MY_ROUTE' ? '추천할 산책 기록이 없어요' : '근처에서 추천 코스를 찾지 못했어요'} description={category === 'MY_ROUTE' ? '다른 카테고리나 지도에서 주변 시설을 둘러보세요.' : '걸어서 갈 만한 거리(1.5km) 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.'} icon="map-outline" />
         ) : courses.map((course, index) => (
-          <CourseCard key={course.id} course={course} rank={index} selected={course.id === selected?.id} onPress={() => setSelectedId(course.id)} />
+          <View key={course.id} style={styles.courseItem}>
+            <CourseCard course={course} rank={allCourses?.findIndex(item => item.id === course.id) ?? index} selected={course.id === selected?.id} onPress={() => setSelectedId(course.id)} />
+            {course.id === selected?.id ? <AppButton label="선택한 코스 지도에서 보기" icon="map-outline" variant="secondary" onPress={() => navigation.navigate('CourseMap', { guide: { title: course.title, distanceMeters: course.distanceMeters, estimatedMinutes: course.estimatedMinutes, path: routeLine }, destination: { latitude: course.latitude, longitude: course.longitude }, type: course.type, address: course.address, estimated: course.path.length < 2 })} /> : null}
+          </View>
         ))}
         <Text style={styles.source}>
           공원 정보: 전국도시공원정보표준데이터(공공데이터포털). 공원까지 길은 TMAP 보행자 경로이고, '직선'으로 표시된 코스는 직선거리로 추정한 값이에요.
@@ -108,7 +111,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
   }
 
   return (
-    <Screen title="맞춤 산책 코스" onBack={navigation.goBack}>
+    <Screen title="맞춤 산책 코스" onBack={navigation.goBack} fillContent>
       {body}
     </Screen>
   );
@@ -152,25 +155,25 @@ function CourseCard({ course, rank, selected, onPress }: { course: Course; rank:
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.section },
+  courseItem: { gap: spacing.sm },
   body: { ...typography.body, color: colors.ink },
   actionSpacing: { marginTop: spacing.md },
-  target: { ...typography.label, color: colors.inkSoft },
-  mapCard: { borderRadius: radius.lg, height: 260, overflow: 'hidden' },
+  target: { ...typography.label, color: colors.inkSoft, backgroundColor: colors.ivorySoft, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  mapCard: { borderRadius: radius.xl, height: 236, overflow: 'hidden', borderColor: colors.line, borderWidth: 1 },
   map: { flex: 1 },
   card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.lg },
-  cardSelected: { borderColor: colors.orange, borderWidth: 2 },
+  cardSelected: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
   cardHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
-  badge: { alignItems: 'center', backgroundColor: colors.white, borderRadius: 99, borderWidth: 3, height: 40, justifyContent: 'center', width: 40 },
+  badge: { alignItems: 'center', backgroundColor: colors.white, borderRadius: 99, borderWidth: 2, height: 40, justifyContent: 'center', width: 40 },
   badgeEmoji: { fontSize: 18 },
   eyebrow: { ...typography.label, color: colors.orange },
   title: { ...typography.heading, color: colors.ink },
   caption: { ...typography.caption, color: colors.inkSoft },
   meta: { alignItems: 'flex-end' },
-  metaValue: { ...typography.heading, color: colors.inkSoft },
+  metaValue: { ...typography.heading, color: colors.ink, fontVariant: ['tabular-nums'] },
   reasonRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   reason: { ...typography.body, color: colors.ink, flex: 1 },
-  nearby: { backgroundColor: colors.ivory, borderRadius: radius.md, gap: 2, marginTop: spacing.xs, padding: spacing.sm },
+  nearby: { backgroundColor: colors.white, borderRadius: radius.md, gap: 2, marginTop: spacing.xs, padding: spacing.sm },
   nearbyItem: { ...typography.caption, color: colors.ink },
   source: { ...typography.caption, color: colors.inkFaint },
 });

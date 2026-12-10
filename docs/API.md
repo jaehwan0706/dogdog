@@ -14,7 +14,9 @@
 - `POST /auth/email/send-code`, `POST /auth/email/verify-code` (이메일 가입 인증, 서버에만 있고 앱은 쓰지 않음)
 - `GET /dogs`, `GET /dogs/{id}`
 - `POST /dogs`, `PATCH /dogs/{id}` (사진 없이 JSON, 사진을 추가하거나 교체할 때는 같은 입력 필드와 `image` 파일을 multipart로 전송)
+  - 기본 프로필 사진으로 변경하려면 PATCH JSON에 `profileImageUrl: ""`을 전송한다. 필드를 생략하면 기존 사진을 유지한다.
 - `POST /walks/start` (`{dogId?}`, 진행 중인 산책이 있으면 409 `WALK_ALREADY_IN_PROGRESS`)
+- `POST /walks/start-group` (`{dogIds: [1, 2]}`, 본인 소유의 서로 다른 반려견 2~10마리). 단일 산책과 동일한 경로·시간·거리를 한 번만 저장하고 모든 동반 반려견을 연결한다. 산책 응답의 `dogs: [{id, name}]` 에 동반 목록을 반환하며 기존 `dogId`/`dogName` 필드는 호환성을 위해 유지한다. 새 앱에서 다견 산책을 지원하려면 서버의 V20 마이그레이션 및 API가 먼저 배포되어야 한다.
 - `GET /walks/current` (진행 중인 산책 + 경로, 없으면 204)
 - `POST /walks/{id}/points` (`{points: [{seq, latitude, longitude}]}`, 최대 500개, 이미 받은 seq 는 무시 → `{lastSeq}`)
 - `PATCH /walks/{id}/end` (`{points?}` 남은 좌표, 거리·시간은 서버가 계산)
@@ -24,11 +26,14 @@
 - `DELETE /photo-pins/{id}`
 - `GET /facilities?swLat&swLng&neLat&neLng&categories?&limit?` (로그인 불필요, 지도 범위 안 친화시설을 가운데에서 가까운 순으로 최대 300개 → `{facilities, truncated}`, 범위 한 변 최대 0.5도)
 - `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세)
+- `GET /users/me/favorite-facilities` (내 즐겨찾기 시설, 최근 추가순), `PUT`/`DELETE /users/me/favorite-facilities/{facilityId}` (추가·해제, 여러 번 해도 결과 같음, 최대 200곳)
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만)
 - `GET /recommendations/courses?lat&lng&minutes?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간)
-- `GET /posts`
-- `POST /posts`
-- `GET /posts/{id}`
+- `GET/PUT /users/me/region` (내 동네. PUT `{latitude, longitude}` → 행정동으로 바꿔 저장, 좌표는 저장 안 함)
+- `GET /posts?scope=CITY|DONG&category?&topic?` (내 동네가 속한 시(기본) 또는 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
+- `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체). 자유게시판 글은 `topic` 을 보내고(생략하면 DAILY) 수정 때 바꿀 수 있다. 글·댓글·닉네임에 금칙어(`backend/src/main/resources/moderation/banned-words.txt`, 허용 표현은 `allowed-words.txt`, 운영 중 추가는 환경변수 `CONTENT_FILTER_EXTRA_BANNED_WORDS`)가 있으면 400 `CONTENT_NOT_ALLOWED`
+- `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
+- `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
 - `GET /users/me`
 - `GET/POST/DELETE /users/me/location-consent` (계정별 위치정보 동의. 철회하면 경로·사진 핀 삭제)
@@ -41,13 +46,17 @@
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
 - 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
 
+커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 서버는 카카오 로컬 API(좌표 → 행정동, `app.region.kakao-rest-api-key` = 환경변수 `KAKAO_REST_API_KEY`, 카카오 콘솔에서 '카카오맵' 사용 설정 필요)로 행정동을 찾고, 키가 없으면 예시 동네를 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하거나 탈퇴하면 동네도 지워진다.
+
+게시글 사진은 글쓰기 화면에서 고른 사진을 등록할 때 `POST /posts/images` 로 한 장씩 올리고, 받은 `key` 를 순서대로 `imageKeys` 에 넣어 글을 등록·수정한다. 응답의 `imageUrls`·`thumbnailUrl` 은 1시간 유효한 서명 URL 이고, 수정 화면은 상세의 `imageKeys` 를 그대로 돌려보내 기존 사진을 유지한다. 다른 글에 이미 붙은 key 나 형식이 틀린 key 는 `INVALID_POST_IMAGE` 로 거부하며, 사진을 빼거나 글을 지우면 파일은 DB 변경이 확정된 뒤 정리한다.
+
 반려견 사진을 업로드하면 서버가 파일 키를 보관하고 `profileImageUrl`에 유효 기간이 있는 서명 URL을 반환한다. 사진을 교체하거나 반려견을 삭제하면 기존 파일은 DB 변경이 확정된 뒤 정리한다.
 
 소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
 
 Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다. `authService.appleLogin` 이 `expo-apple-authentication` 으로 받은 값을 `POST /auth/social/apple` 에 `{ token: identityToken, nickname, authorizationCode }` 로 보낸다. iOS 전용 코드는 `appleSignIn.ios.ts`, `AppleLoginButton.ios.tsx` 에만 두고, 다른 플랫폼 파일은 아무것도 하지 않는다.
 
-인증·반려견·커뮤니티·내 정보는 각각 `src/api/auth/authService.ts`, `src/api/dog/dogService.ts`, `src/api/community/communityService.ts`, `src/api/user/userService.ts` 를 사용한다. 로그인 세션은 `src/store/authStore.ts`(Refresh Token 만 `src/store/tokenStorage.ts` 로 저장: 앱은 Keychain/Keystore, 웹은 localStorage. 앱 시작 시 `authService.restoreSession` 이 복구), 내 반려견 목록은 `src/store/dogStore.ts` 가 들고 있고, 반려견이 없으면 App 이 온보딩 화면을 띄운다. API 요청이 401 이면 `client.ts` 가 `/auth/refresh` 로 한 번 재발급 후 재시도한다. 사진 핀은 `src/api/map/photoPinService.ts` 를 사용한다. 사진은 운영에서 Supabase Storage(비공개 버킷), 로컬에서 서버 디스크에 저장되고, 응답의 `imageUrl` 은 1시간 유효한 서명 URL(`/files/...?expires=&signature=`)이라 지도 탭에 돌아올 때마다 목록을 다시 불러온다. 산책은 `src/api/walk/walkService.ts` 를 사용하고, 홈의 오늘·이번 주 통계와 산책 기록 목록(`WalkHistoryScreen`)은 `GET /users/me/walks` 결과를 앱에서 집계한다(`src/utils/walkStats.ts`, 칼로리는 대표 반려견 체중 × km × 0.8 추정). 친화시설은 `src/api/facility/facilityService.ts` 를 사용한다. 데이터는 한국문화정보원 '전국 반려동물 동반 가능 문화시설 위치 데이터'(공공데이터포털, 이용허락 제한 없음)로, 서버가 처음 뜰 때 `facilities` 테이블이 비어 있으면 `backend/src/main/resources/data/pet_facilities.csv.gz` 를 읽어 채운다(중복·동반 불가 시설 제외). categories 값: HOSPITAL, PHARMACY, CAFE, RESTAURANT, PET_SHOP, GROOMING, PET_CARE, STAY, TRAVEL, CULTURE. 홈의 날씨 카드·오늘의 추천 산책과 `WalkTimeScreen` 은 `src/api/recommendation/recommendationService.ts` 로 `GET /recommendations/walk-times` 를 부른다(위치는 이미 허용된 경우에만 조용히 받고, 없으면 허용 안내). 서버는 기상청 단기예보·초단기실황과 에어코리아(가까운 측정소 실시간 PM10·PM2.5 + 지역 예보)를 받아 시간마다 0~100점을 매기고, 최근 90일 산책 기록으로 평소 산책 시간대(최근일수록 가중)와 평소 산책 시간(중앙값)을 반영한다. 공공데이터 인증키는 `app.public-data.service-key`(환경변수 `PUBLIC_DATA_SERVICE_KEY`)이며, 비어 있으면 예시 날씨·미세먼지로 계산하고 응답의 `sample` 이 true 다. 맞춤 코스(`CourseScreen`, 홈 추천 카드의 '코스 보기')는 `src/api/course/courseService.ts` 로 `GET /recommendations/courses` 를 부르며, 추천 시간의 권장 산책 시간을 minutes 로 넘긴다. 서버는 목표 시간 × 내 평소 속도(최근 기록 중앙값, 없으면 분당 50m)로 목표 거리를 정하고, 주변 도시공원(전국도시공원정보표준데이터, 서버가 처음 뜰 때 `parks` 테이블이 비어 있으면 `backend/src/main/resources/data/city_parks.csv.gz` 를 읽어 채움, 중복·묘지공원 제외)과 최근 걸었던 경로를 거리 맞음·공원 크기·종류·화장실/음수대·주변 친화시설·다녀온 적 여부로 점수 매긴다. 공원 후보는 직선거리 × 1.3 왕복으로 먼저 추정하고, 상위 5곳은 TMAP 보행자 경로안내(`app.tmap.app-key`, 환경변수 `TMAP_APP_KEY`)로 실제 걷는 길을 받아 거리(편도 × 2)와 점수를 다시 계산한 뒤 경로 좌표를 `path` 로 내려준다(같은 출발·도착은 하루 캐시). 키가 없거나 TMAP 이 실패하면 직선 추정값을 쓰고 `path` 는 빈 배열이다.
+인증·반려견·커뮤니티·내 정보는 각각 `src/api/auth/authService.ts`, `src/api/dog/dogService.ts`, `src/api/community/communityService.ts`, `src/api/user/userService.ts` 를 사용한다. 로그인 세션은 `src/store/authStore.ts`(Refresh Token 만 `src/store/tokenStorage.ts` 로 저장: 앱은 Keychain/Keystore, 웹은 localStorage. 앱 시작 시 `authService.restoreSession` 이 복구), 내 반려견 목록은 `src/store/dogStore.ts` 가 들고 있고, 반려견이 없으면 App 이 온보딩 화면을 띄운다. API 요청이 401 이면 `client.ts` 가 `/auth/refresh` 로 한 번 재발급 후 재시도한다. 사진 핀은 `src/api/map/photoPinService.ts` 를 사용한다. 사진은 운영에서 Supabase Storage(비공개 버킷), 로컬에서 서버 디스크에 저장되고, 응답의 `imageUrl` 은 1시간 유효한 서명 URL(`/files/...?expires=&signature=`)이라 지도 탭에 돌아올 때마다 목록을 다시 불러온다. 산책은 `src/api/walk/walkService.ts` 를 사용하고, 홈의 오늘·이번 주 통계와 산책 기록 목록(`WalkHistoryScreen`)은 `GET /users/me/walks` 결과를 앱에서 집계한다(`src/utils/walkStats.ts`, 칼로리는 선택한 반려견 체중 × km × 0.8 추정). 친화시설은 `src/api/facility/facilityService.ts` 를 사용한다. 데이터는 한국문화정보원 '전국 반려동물 동반 가능 문화시설 위치 데이터'(공공데이터포털, 이용허락 제한 없음)로, 서버가 처음 뜰 때 `facilities` 테이블이 비어 있으면 `backend/src/main/resources/data/pet_facilities.csv.gz` 를 읽어 채운다(중복·동반 불가 시설 제외). categories 값: HOSPITAL, PHARMACY, CAFE, RESTAURANT, PET_SHOP, GROOMING, PET_CARE, STAY, TRAVEL, CULTURE. 홈의 날씨 카드·오늘의 추천 산책과 `WalkTimeScreen` 은 `src/api/recommendation/recommendationService.ts` 로 `GET /recommendations/walk-times` 를 부른다(위치는 이미 허용된 경우에만 조용히 받고, 없으면 허용 안내). 서버는 기상청 단기예보·초단기실황과 에어코리아(가까운 측정소 실시간 PM10·PM2.5 + 지역 예보)를 받아 시간마다 0~100점을 매기고, 최근 90일 산책 기록으로 평소 산책 시간대(최근일수록 가중)와 평소 산책 시간(중앙값)을 반영한다. 공공데이터 인증키는 `app.public-data.service-key`(환경변수 `PUBLIC_DATA_SERVICE_KEY`)이며, 비어 있으면 예시 날씨·미세먼지로 계산하고 응답의 `sample` 이 true 다. 맞춤 코스(`CourseScreen`, 홈 추천 카드의 '코스 보기')는 `src/api/course/courseService.ts` 로 `GET /recommendations/courses` 를 부르며, 추천 시간의 권장 산책 시간을 minutes 로 넘긴다. 서버는 목표 시간 × 내 평소 속도(최근 기록 중앙값, 없으면 분당 50m)로 목표 거리를 정하고, 주변 도시공원(전국도시공원정보표준데이터, 서버가 처음 뜰 때 `parks` 테이블이 비어 있으면 `backend/src/main/resources/data/city_parks.csv.gz` 를 읽어 채움, 중복·묘지공원 제외)과 최근 걸었던 경로를 거리 맞음·공원 크기·종류·화장실/음수대·주변 친화시설·다녀온 적 여부로 점수 매긴다. 공원 후보는 직선거리 × 1.3 왕복으로 먼저 추정하고, 상위 5곳은 TMAP 보행자 경로안내(`app.tmap.app-key`, 환경변수 `TMAP_APP_KEY`)로 실제 걷는 길을 받아 거리(편도 × 2)와 점수를 다시 계산한 뒤 경로 좌표를 `path` 로 내려준다(같은 출발·도착은 하루 캐시). 키가 없거나 TMAP 이 실패하면 직선 추정값을 쓰고 `path` 는 빈 배열이다.
 
 신고·차단은 `src/api/moderation/moderationService.ts`, 관리자 기능은 `src/api/admin/adminService.ts`(서버 전용, mock 없음)를 사용한다. 관리자 메뉴는 `/users/me` 의 `role` 이 `ADMIN` 일 때만 마이페이지에 보이고, 실제 권한 검사는 서버가 한다.
 

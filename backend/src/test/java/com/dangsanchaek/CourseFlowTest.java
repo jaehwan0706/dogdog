@@ -83,12 +83,21 @@ class CourseFlowTest {
     @Test
     void 목표_거리_안에_공원이_없으면_넓혀서_먼_공원을_표시() throws Exception {
         String user = signup();
-        // 37.53 에서 가장 가까운 공원은 약 2.7km 떨어진 강변수변공원 (10분 목표 500m 로는 닿지 않음)
-        mvc.perform(get("/recommendations/courses?lat=37.53&lng=127.0&minutes=10").header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+        // 37.518 에서 가장 가까운 공원은 약 1.3km 떨어진 강변수변공원 (10분 목표 500m 로는 닿지 않음)
+        mvc.perform(get("/recommendations/courses?lat=37.518&lng=127.0&minutes=10").header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courses[0].title").value("강변수변공원"))
                 .andExpect(jsonPath("$.courses[0].reasons[0]").value("목표(500m)보다 먼 코스예요. 가까운 공원이 없어요"))
                 .andExpect(jsonPath("$.courses[0].reasons", hasSize(lessThan(4))));
+    }
+
+    @Test
+    void 넓혀_찾는_반경_밖의_공원은_추천하지_않는다() throws Exception {
+        String user = signup();
+        // 37.53 에서 가장 가까운 공원은 약 2.7km (넓혀 찾는 반경 1.5km 밖) → 걸어서 가기 먼 공원은 빼고 빈 목록
+        mvc.perform(get("/recommendations/courses?lat=37.53&lng=127.0&minutes=10").header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses", hasSize(0)));
     }
 
     @Test

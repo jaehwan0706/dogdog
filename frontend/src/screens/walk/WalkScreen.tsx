@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Alert, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { usePreventRemove } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { photoPinService } from '../../api/map/photoPinService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
+import { DogAvatar } from '../../components/dog/DogAvatar';
 import { Screen } from '../../components/Screen';
 import { FacilityDetailSheet } from '../../components/map/FacilitySheets';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
-import type { MapViewport } from '../../components/map/naverMapCommon';
+import type { MapMoveTo, MapViewport } from '../../components/map/naverMapCommon';
 import { PhotoPinCreateSheet } from '../../components/map/PhotoPinSheets';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { FACILITY_NOTICE_TEXT, useFacilitiesInView } from '../../hooks/useFacilitiesInView';
@@ -18,12 +21,14 @@ import { useLocationPermission } from '../../hooks/useLocationPermission';
 import { useStartCamera } from '../../hooks/useStartCamera';
 import { useWalkRecorder } from '../../hooks/useWalkRecorder';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
-import { useMainDog } from '../../store/dogStore';
+import { useDogs, useSelectedDog } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PhotoPin, PickedPhoto } from '../../types/photoPin';
+import type { Dog } from '../../types/dog';
 import { confirmAction, notify } from '../../utils/dialog';
-import { withJosa } from '../../utils/format';
+import { dogSummary, withJosa } from '../../utils/format';
 import { formatClock, formatDistance } from '../../utils/geo';
+import { participantLabel } from '../../utils/walkStats';
 import { pickPhoto, type PhotoSource } from '../../utils/pickPhoto';
 
 // 지도 확대 수준 (시작 위치는 지난번 내 위치, 없으면 서울시청 — useStartCamera)
@@ -41,13 +46,22 @@ const FACILITY_PADDING = 0.5;
 export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   // 코스 추천에서 고른 코스. 지도에 안내선으로 보여 주고, 닫으면 안내선 없이 기록만
   const [guide, setGuide] = useState(route.params?.guide ?? null);
-  const dog = useMainDog();
+  const selectedDog = useSelectedDog();
+  const { dogs } = useDogs();
+  const [pickedDogIds, setPickedDogIds] = useState<number[]>(() => selectedDog ? [selectedDog.id] : []);
+  // 한 마리뿐이면 기존처럼 바로 카운트다운. 여러 마리는 사용자 확인 전까지 시작하지 않는다.
+  const [confirmedDogIds, setConfirmedDogIds] = useState<number[] | null>(() => (dogs?.length ?? 0) > 1 ? null : pickedDogIds);
   const { status, request } = useLocationPermission();
   const hasLocation = status === 'granted';
-  const location = useCurrentLocation(hasLocation);
+  const [locationRefresh, setLocationRefresh] = useState(0);
+  const location = useCurrentLocation(hasLocation, locationRefresh);
   const startCamera = useStartCamera(MAP_ZOOM);
-  const recorder = useWalkRecorder({ enabled: hasLocation, location, dogId: dog?.id });
+  const recorder = useWalkRecorder({ enabled: hasLocation, location, dogIds: confirmedDogIds ?? pickedDogIds });
+  // 진행 중인 산책을 이어갈 때에는 선택 화면을 건너뛰고 서버에 저장된 동반 반려견을 표시한다.
+  const participants = recorder.walkDogs ?? (confirmedDogIds ?? pickedDogIds).map(id => ({ id, name: dogs?.find(dog => dog.id === id)?.name ?? null }));
+  const dogName = participantLabel(participants, dogs);
   const [follow, setFollow] = useState(true);
+  const [moveTo, setMoveTo] = useState<MapMoveTo | null>(null);
 
   // 주변 친화시설: 경로가 가려지지 않게 기본은 끄고, 버튼으로 켤 때만 조회·표시
   const [showFacilities, setShowFacilities] = useState(false);
@@ -75,12 +89,15 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   // 종료(→ 결과 화면)·취소(→ 이전 화면)가 끝나 화면을 떠나는 중이면 뒤로가기를 막지 않는다
   const [leaving, setLeaving] = useState<{ to: 'result'; walkId: number } | { to: 'back' } | null>(null);
   const busy = recorder.phase === 'ending';
+  const cancelBeforeStart = () => {
+    if (recorder.cancelStart()) setLeaving({ to: 'back' });
+  };
 
   const finish = async () => {
     try {
       const finished = await recorder.end();
       // 오늘 산책했으니 오늘 알림은 뺀다
-      syncWalkReminder(dog?.name);
+      syncWalkReminder(participants[0]?.name ?? dogs?.find(dog => dog.id === participants[0]?.id)?.name);
       if (finished) setLeaving({ to: 'result', walkId: finished.id });
     } catch (e) {
       notify('산책을 저장하지 못했어요', `${e instanceof Error ? e.message : ''}\n기록은 그대로 있으니 잠시 후 다시 눌러주세요.`);
@@ -136,8 +153,9 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     };
   }, [recording]);
 
-  usePreventRemove(recording && !leaving, () => {
-    if (!busy) askFinish();
+  usePreventRemove((recording || recorder.phase === 'countdown' || recorder.phase === 'starting') && !leaving, () => {
+    if (recording && !busy) askFinish();
+    else if (recorder.phase === 'countdown') cancelBeforeStart();
   });
 
   const startPhotoPin = () => {
@@ -175,12 +193,18 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     }
   };
 
-  const withDog = dog ? `${withJosa(dog.name, '이와', '와')} 산책 중` : '산책 중';
+  const withDog = dogName ? `${withJosa(dogName, '이와', '와')} 산책 중` : '산책 중';
+  const showSelection = hasLocation && recorder.phase === 'countdown' && confirmedDogIds === null && !leaving;
+  const showCountdown = hasLocation && recorder.phase === 'countdown' && confirmedDogIds !== null && !leaving;
+  const showStarting = hasLocation && recorder.phase === 'starting';
+  const showStartOverlay = showSelection || showCountdown || showStarting;
 
   return (
+    <View style={styles.page}>
+    <View style={styles.page} pointerEvents={showStartOverlay ? 'none' : 'auto'} accessibilityElementsHidden={showStartOverlay} importantForAccessibility={showStartOverlay ? 'no-hide-descendants' : 'auto'} aria-hidden={showStartOverlay}>
     <Screen
-      title="산책 중"
-      subtitle={recorder.resumed ? `${withDog} · 이어서 기록하고 있어요` : withDog}
+      title={recording ? '산책 중' : '산책 준비'}
+      subtitle={recording ? (recorder.resumed ? `${withDog} · 이어서 기록하고 있어요` : withDog) : undefined}
       compact
       edges={['top', 'right', 'bottom', 'left']}
       scroll={false}
@@ -206,7 +230,8 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
           initialCamera={startCamera}
           myLocation={location}
           follow={follow}
-          onUserGesture={() => setFollow(false)}
+          onUserGesture={() => { setFollow(false); setMoveTo(null); }}
+          moveTo={moveTo}
           route={recorder.route}
           guide={guide?.path ?? EMPTY_GUIDE}
           photoPins={walkPins}
@@ -229,8 +254,8 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
           </View>
         )}
         <View pointerEvents="box-none" style={styles.mapControls}>
-          {location && (
-            <Pressable style={styles.mapButton} onPress={() => setFollow(true)} accessibilityRole="button" accessibilityLabel="내 위치로 이동">
+            {hasLocation && (
+              <Pressable style={styles.mapButton} onPress={() => { setFollow(true); setMoveTo(location ? { latitude: location.latitude, longitude: location.longitude } : null); if (!location || Date.now() - location.timestamp > 15_000) setLocationRefresh(key => key + 1); }} accessibilityRole="button" accessibilityLabel="내 위치로 이동">
               <Ionicons name={follow ? 'locate-outline' : 'navigate-outline'} size={22} color={follow ? colors.orange : colors.inkSoft} />
             </Pressable>
           )}
@@ -289,6 +314,20 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
       <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={savingPin} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
       <FacilityDetailSheet facilityId={selectedFacilityId} onClose={() => setSelectedFacilityId(null)} />
     </Screen>
+    </View>
+    {showSelection ? <WalkDogSelection dogs={dogs ?? []} selectedIds={pickedDogIds} onChange={setPickedDogIds} onCancel={cancelBeforeStart} onConfirm={() => {
+      const validIds = pickedDogIds.filter(id => dogs?.some(dog => dog.id === id));
+      if (validIds.length) setConfirmedDogIds(validIds);
+    }} /> : null}
+    {showCountdown ? <WalkStartCountdown onComplete={recorder.start} onCancel={cancelBeforeStart} /> : null}
+    {showStarting ? (
+      <CountdownFrame>
+        <Ionicons name="footsteps-outline" size={54} color={colors.orangeSoft} />
+        <Text style={styles.startingTitle}>산책 시작!</Text>
+        <ActivityIndicator color={colors.ivory} />
+      </CountdownFrame>
+    ) : null}
+    </View>
   );
 }
 
@@ -311,14 +350,145 @@ function Overlay({ children }: { children: React.ReactNode }) {
   );
 }
 
+function WalkDogSelection({ dogs, selectedIds, onChange, onCancel, onConfirm }: { dogs: Dog[]; selectedIds: number[]; onChange: (ids: number[]) => void; onCancel: () => void; onConfirm: () => void }) {
+  const allSelected = dogs.length > 0 && dogs.every(dog => selectedIds.includes(dog.id));
+  return (
+    <View style={styles.selectionScreen} accessibilityViewIsModal>
+      <Screen title="함께 산책할 반려견" subtitle="같이 걸을 아이를 한 마리 이상 선택해 주세요." onBack={onCancel} scroll={false} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.selectionHeader}>
+          <Text style={styles.selectionCount}>{selectedIds.length}마리 선택</Text>
+          <Pressable accessibilityRole="button" onPress={() => onChange(allSelected ? [] : dogs.map(dog => dog.id))} style={styles.selectAll}>
+            <Text style={styles.selectAllText}>{allSelected ? '전체 해제' : '전체 선택'}</Text>
+          </Pressable>
+        </View>
+        <ScrollView style={styles.selectionList} contentContainerStyle={styles.selectionContent} showsVerticalScrollIndicator={false}>
+          {dogs.map(dog => {
+            const selected = selectedIds.includes(dog.id);
+            return (
+              <Pressable key={dog.id} accessibilityRole="checkbox" accessibilityLabel={`${dog.name} 함께 산책`} accessibilityState={{ checked: selected }} onPress={() => onChange(selected ? selectedIds.filter(id => id !== dog.id) : [...selectedIds, dog.id])} style={[styles.selectionDog, selected && styles.selectionDogSelected]}>
+                <DogAvatar dog={dog} size={48} iconSize={23} />
+                <View style={styles.selectionCopy}>
+                  <Text style={styles.selectionName}>{dog.name}</Text>
+                  <Text style={styles.selectionMeta}>{dogSummary(dog)}</Text>
+                </View>
+                <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={selected ? colors.orange : colors.line} />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <AppButton label={selectedIds.length ? `${selectedIds.length}마리와 산책 시작하기` : '반려견을 선택해 주세요'} icon="footsteps-outline" disabled={selectedIds.length === 0} onPress={onConfirm} />
+        <AppButton label="취소" variant="ghost" onPress={onCancel} />
+      </Screen>
+    </View>
+  );
+}
+
+// 위치 수신은 기존대로 계속 진행하고, 새 산책의 서버 기록은 3초 뒤에 시작한다.
+function WalkStartCountdown({ onComplete, onCancel }: { onComplete: () => void; onCancel: () => void }) {
+  const [seconds, setSeconds] = useState(3);
+  const activeRef = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  const [active, setActive] = useState(activeRef.current);
+  const finished = useRef(false);
+  const motion = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+      if (mounted) setReduceMotion(enabled);
+    }).catch(() => {});
+    return () => { mounted = false; listener.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      motion.setValue(1);
+      return;
+    }
+    motion.setValue(0);
+    const animation = Animated.timing(motion, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    animation.start();
+    return () => animation.stop();
+  }, [seconds, motion, reduceMotion]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      activeRef.current = state === 'active';
+      setActive(activeRef.current);
+      // 앱을 다시 열었을 때 3초부터 세어, 화면 밖에서 자동 시작하지 않는다.
+      if (!activeRef.current) setSeconds(3);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!active || finished.current) return;
+    const timer = setTimeout(() => {
+      if (finished.current || !activeRef.current) return;
+      if (seconds > 1) setSeconds(seconds - 1);
+      else {
+        finished.current = true;
+        onComplete();
+      }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [active, seconds, onComplete]);
+
+  return (
+    <CountdownFrame>
+      <View style={styles.countdownBadge}>
+        <Ionicons name="footsteps-outline" size={18} color={colors.orangeSoft} />
+        <Text style={styles.countdownBadgeLabel}>산책 준비</Text>
+      </View>
+      <Animated.Text accessibilityLiveRegion="polite" accessibilityLabel={`${seconds}초 후 시작`} style={[styles.countdownNumber, { opacity: motion.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }), transform: [{ scale: motion.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>{seconds}</Animated.Text>
+      <View style={styles.countdownProgress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {[3, 2, 1].map(number => <View key={number} style={[styles.progressSegment, seconds <= number && styles.progressSegmentActive]} />)}
+      </View>
+      <Text style={styles.countdownTitle}>곧 산책을 시작해요</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="취소" onPress={() => {
+        if (finished.current) return;
+        finished.current = true;
+        onCancel();
+      }} style={({ pressed }) => [styles.countdownCancel, pressed && styles.countdownCancelPressed]}>
+        <Ionicons name="close-outline" size={20} color={colors.ivory} />
+        <Text style={styles.countdownCancelLabel}>취소</Text>
+      </Pressable>
+    </CountdownFrame>
+  );
+}
+
+// 지도는 뒤에서 계속 준비하되, 카운트다운 동안에는 숫자와 취소에 집중할 수 있게 덮는다.
+function CountdownFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <SafeAreaView style={styles.countdownScreen} edges={['top', 'bottom', 'left', 'right']} accessibilityViewIsModal>
+      <StatusBar style="light" />
+      <View style={styles.countdownContent}>{children}</View>
+    </SafeAreaView>
+  );
+}
+
 const styles = StyleSheet.create({
-  stats: { alignItems: 'center', borderBottomColor: colors.line, borderBottomWidth: 1, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', paddingVertical: spacing.sm },
+  page: { flex: 1, backgroundColor: colors.ivory },
+  selectionScreen: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, backgroundColor: colors.ivory },
+  selectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  selectionCount: { ...typography.label, color: colors.inkSoft },
+  selectAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  selectAllText: { ...typography.label, color: colors.orange },
+  selectionList: { flex: 1 },
+  selectionContent: { gap: spacing.sm, paddingBottom: spacing.md },
+  selectionDog: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 76, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
+  selectionDogSelected: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  selectionCopy: { flex: 1, gap: 2 },
+  selectionName: { ...typography.heading, color: colors.ink },
+  selectionMeta: { ...typography.caption, color: colors.inkSoft },
+  stats: { alignItems: 'center', backgroundColor: colors.orangeSoft, borderColor: colors.orangeLine, borderWidth: 1, borderRadius: radius.lg, flexDirection: 'row', paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
   stat: { alignItems: 'center', flex: 1, gap: 2 },
   statValue: { ...typography.display, color: colors.ink, fontVariant: ['tabular-nums'] },
-  secondaryValue: { fontSize: typography.title.fontSize },
+  secondaryValue: { fontSize: typography.title.fontSize, color: colors.inkSoft },
   statLabel: { ...typography.label, color: colors.inkSoft },
-  divider: { backgroundColor: colors.line, height: 32, width: 1 },
-  mapCard: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  divider: { backgroundColor: colors.orangeLine, height: 32, width: 1 },
+  mapCard: { flex: 1, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   map: { flex: 1 },
   mapControls: { alignItems: 'flex-end', bottom: spacing.xl, gap: spacing.sm, position: 'absolute', right: spacing.md },
   mapButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
@@ -333,6 +503,19 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(245, 247, 245, 0.7)', justifyContent: 'center', padding: spacing.lg },
   overlayBody: { alignItems: 'stretch', gap: spacing.md },
   overlayText: { ...typography.body, color: colors.ink, textAlign: 'center' },
+  countdownScreen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, backgroundColor: colors.ink, justifyContent: 'center', paddingHorizontal: spacing.xl },
+  countdownContent: { width: '100%', maxWidth: 340, alignSelf: 'center', alignItems: 'center', gap: spacing.lg },
+  countdownBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  countdownBadgeLabel: { ...typography.label, color: colors.orangeSoft, fontSize: 13 },
+  countdownNumber: { color: colors.ivory, fontSize: 116, lineHeight: 136, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -4, textAlign: 'center' },
+  countdownProgress: { flexDirection: 'row', gap: spacing.sm },
+  progressSegment: { width: 42, height: 4, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
+  progressSegmentActive: { backgroundColor: '#CFA68B' },
+  countdownTitle: { ...typography.heading, color: colors.ivory, textAlign: 'center', marginTop: spacing.xs },
+  startingTitle: { ...typography.display, color: colors.ivory, textAlign: 'center' },
+  countdownCancel: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.xs, width: '100%', maxWidth: 240, minHeight: 50, borderRadius: radius.pill, borderColor: 'rgba(255,255,255,0.24)', borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: spacing.xl },
+  countdownCancelPressed: { opacity: 0.7 },
+  countdownCancelLabel: { ...typography.body, color: colors.ivory, fontWeight: '600' },
   discard: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
   discardLabel: { ...typography.label, color: colors.inkSoft },
 });

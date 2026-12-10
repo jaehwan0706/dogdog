@@ -22,8 +22,8 @@ export function OrderListScreen({ navigation }: ShopScreenProps<'OrderList'>) {
   );
 
   return (
-    <Screen title="주문 내역" onBack={() => navigation.goBack()}>
-      <LoadState loading={loading && !data} error={data ? null : error} empty={data?.content.length === 0} emptyText="아직 주문한 상품이 없어요." onRetry={reload} />
+    <Screen title="주문 내역" onBack={() => navigation.goBack()} fillContent>
+      <LoadState fill loading={loading && !data} error={data ? null : error} empty={data?.content.length === 0} emptyText="아직 주문한 상품이 없어요." onRetry={reload} />
       {data?.content.map((order) => (
         <Pressable key={order.orderNo} accessibilityRole="button" onPress={() => navigation.navigate('OrderDetail', { orderNo: order.orderNo })}>
           <AppCard>

@@ -1,11 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authService } from './src/api/auth/authService';
-import { AppButton } from './src/components/AppButton';
+import { LoadState } from './src/components/LoadState';
 import { LocationConsentHost } from './src/components/location/LocationConsentHost';
+import { useBirthdayReminderSync } from './src/hooks/useBirthdayReminderSync';
 import { useWalkReminderSync } from './src/hooks/useWalkReminderSync';
 import { legalDocFromWebPath } from './src/legal';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -49,7 +50,7 @@ function MainApp() {
   return (
     <SafeAreaProvider>
       {restoring
-        ? <View style={styles.center}><ActivityIndicator color={colors.inkSoft} /></View>
+        ? <View style={styles.center}><LoadState fill loading loadingText="로그인 정보를 확인하는 중이에요" /></View>
         : !session
           ? <LoginScreen />
           : <SignedInApp key={session.user.id} nicknameSetupRequired={session.user.nicknameSetupRequired === true} />}
@@ -61,6 +62,7 @@ function MainApp() {
 function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean }) {
   const { dogs, error } = useDogs();
   useWalkReminderSync();
+  useBirthdayReminderSync();
 
   useEffect(() => {
     dogStore.load();
@@ -70,7 +72,7 @@ function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean
   if (dogs === null) {
     return (
       <View style={styles.center}>
-        {error ? <AppButton label="다시 시도" variant="ghost" onPress={() => dogStore.load()} /> : <ActivityIndicator color={colors.inkSoft} />}
+        <LoadState fill loading={!error} error={error} onRetry={() => dogStore.load()} loadingText="반려견 정보를 불러오는 중이에요" />
       </View>
     );
   }

@@ -36,8 +36,9 @@ export function CartScreen({ navigation }: ShopScreenProps<'Cart'>) {
   const hasUnavailable = !!cart && availableIds.length < cart.items.length;
 
   return (
-    <Screen title="장바구니" onBack={() => navigation.goBack()}>
+    <Screen title="장바구니" onBack={() => navigation.goBack()} fillContent>
       <LoadState
+        fill
         loading={loading && !cart}
         error={cart ? null : error}
         empty={cart?.items.length === 0}

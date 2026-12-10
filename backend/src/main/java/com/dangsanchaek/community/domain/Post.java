@@ -2,9 +2,11 @@ package com.dangsanchaek.community.domain;
 
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.common.entity.BaseTimeEntity;
+import com.dangsanchaek.region.domain.Region;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -53,18 +55,29 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private PostCategory category;
 
+    /** 자유게시판 말머리. FREE 가 아니면 null */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 20)
+    private PostTopic topic;
+
     @Column(nullable = false, length = 100)
     private String title;
 
     @Column(nullable = false, length = 5000)
     private String content;
 
+    /** 첨부 사진의 저장소 key (post-images/{uuid}.jpg). 응답할 때 서명 URL 로 바꾼다. 컬럼 이름은 예전 그대로 image_url */
     @BatchSize(size = 100)
     @ElementCollection
     @CollectionTable(name = "post_images", joinColumns = @JoinColumn(name = "post_id"))
     @OrderColumn(name = "sort_order")
     @Column(name = "image_url", nullable = false, length = 500)
-    private List<String> imageUrls = new ArrayList<>();
+    private List<String> imageKeys = new ArrayList<>();
+
+    /** 작성할 때의 작성자 동네. 이 기능 이전의 글은 null (동네 목록에 나오지 않음) */
+    @Embedded
+    private Region region;
 
     // ---- 모집(친구모집/품앗이) 전용 필드 ----
     @Column(name = "meet_at")
@@ -100,13 +113,15 @@ public class Post extends BaseTimeEntity {
     private boolean hidden;
 
     @Builder
-    private Post(User author, PostCategory category, String title, String content, List<String> imageUrls,
-                 LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
+    private Post(User author, Region region, PostCategory category, PostTopic topic, String title, String content,
+                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
         this.author = author;
+        this.region = region == null ? null : region.copy();
         this.category = category;
+        this.topic = category == PostCategory.FREE ? (topic == null ? PostTopic.DAILY : topic) : null;
         this.title = title;
         this.content = content;
-        if (imageUrls != null) this.imageUrls.addAll(imageUrls);
+        if (imageKeys != null) this.imageKeys.addAll(imageKeys);
         if (category.isRecruit()) {
             this.meetAt = meetAt;
             this.placeName = placeName;
@@ -131,13 +146,18 @@ public class Post extends BaseTimeEntity {
 
     public void changeHidden(boolean hidden) { this.hidden = hidden; }
 
+    /** 자유게시판 글만 말머리를 바꿀 수 있다 (다른 카테고리는 무시) */
+    public void changeTopic(PostTopic topic) {
+        if (category == PostCategory.FREE && topic != null) this.topic = topic;
+    }
+
     public void changeTitle(String title) { this.title = title; }
 
     public void changeContent(String content) { this.content = content; }
 
-    public void replaceImages(List<String> imageUrls) {
-        this.imageUrls.clear();
-        this.imageUrls.addAll(imageUrls);
+    public void replaceImages(List<String> imageKeys) {
+        this.imageKeys.clear();
+        this.imageKeys.addAll(imageKeys);
     }
 
     public void changeMeetAt(LocalDateTime meetAt) { this.meetAt = meetAt; }

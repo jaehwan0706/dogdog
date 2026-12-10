@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useMemo, useState, type ComponentProps } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { AppButton } from '../components/AppButton';
 import { BrandWordmark } from '../components/BrandWordmark';
+import { LoadState } from '../components/LoadState';
 import { WalkStreakFlame } from '../components/WalkStreakFlame';
 import { DogAvatar } from '../components/dog/DogAvatar';
 import { HomeDog } from '../components/dog/HomeDog';
@@ -16,26 +17,31 @@ import { courseService } from '../api/course/courseService';
 import { walkService } from '../api/walk/walkService';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useWalkTimeRecommendation } from '../hooks/useWalkTimeRecommendation';
-import { useMainDog } from '../store/dogStore';
+import { dogStore, useDogs, useSelectedDog } from '../store/dogStore';
 import { dogSummary } from '../utils/format';
 import { formatDistance, formatDuration } from '../utils/geo';
 import { conditionIcon, formatTemperature } from '../utils/recommendation';
-import { addDays, estimateKcal, homeWalkStatus, summarize, toDateKey, walkDateKey, walkStreak, weekSummaries } from '../utils/walkStats';
+import { addDays, estimateKcal, homeWalkStatus, summarize, toDateKey, walkDateKey, walkIncludesDog, walkStreak, weekSummaries } from '../utils/walkStats';
 import { colors, radius, spacing, typography } from '../theme';
 
 const parkPhoto = require('../../assets/park-walk.jpg');
 
 const homeGreeting = {
-  idle: { title: '오늘 산책 어때요?', mood: 'idle' },
-  consecutive: { title: '오늘도 산책 어때요?', mood: 'happy' },
-  resting: { title: '산책 하고 싶어요..', mood: 'resting' },
+  idle: { title: '오늘 산책 어때요?', compactTitle: '오늘 산책\n어때요?', mood: 'idle' },
+  consecutive: { title: '오늘도 산책 어때요?', compactTitle: '오늘도 산책\n어때요?', mood: 'happy' },
+  resting: { title: '산책 하고 싶어요..', compactTitle: '산책 하고\n싶어요..', mood: 'resting' },
 } as const;
 
 // 반려견 이름·산책 통계는 서버 데이터, 날씨·추천 시간은 내 위치 기준 추천 API (위치 권한이 없으면 안내 문구)
 export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isFocused = useIsFocused();
-  const mainDog = useMainDog();
+  const mainDog = useSelectedDog();
+  const { dogs } = useDogs();
+  const multipleDogs = (dogs?.length ?? 0) > 1;
+  const { width } = useWindowDimensions();
+  const mascotSize = width < 360 ? 72 : 80;
+  const profilePhotoSize = width < 360 ? 76 : 88;
   const weightKg = mainDog?.weightKg;
 
   // 연속 산책 일수까지 보려고 이번 주보다 넉넉히 최근 60일을 받는다
@@ -51,7 +57,9 @@ export function HomeScreen() {
   const todayKey = toDateKey(today);
   const greeting = homeGreeting[homeWalkStatus(walks.error ? null : walks.data, mainDog?.id, today)];
   const stats = useMemo(() => {
-    const list = walks.data ?? [];
+    const allWalks = walks.data ?? [];
+    // 여러 반려견의 거리·시간을 섞어 선택한 아이의 활동으로 표시하지 않는다.
+    const list = multipleDogs && mainDog ? allWalks.filter(walk => walkIncludesDog(walk, mainDog.id)) : allWalks;
     const now = new Date();
     const week = weekSummaries(list, now);
     const weekKeys = new Set(week.map((day) => day.dateKey));
@@ -61,7 +69,7 @@ export function HomeScreen() {
       weekTotal: summarize(list.filter((walk) => weekKeys.has(walkDateKey(walk)))),
       streak: walkStreak(list, now),
     };
-  }, [walks.data, todayKey]);
+  }, [walks.data, todayKey, multipleDogs, mainDog?.id]);
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
   const dayOfMonth = today.getDate();
@@ -70,7 +78,7 @@ export function HomeScreen() {
   const selectedDay = stats.week[selectedDayIndex];
   const todayKcal = estimateKcal(stats.today.distanceMeters, weightKg);
   const selectedKcal = estimateKcal(selectedDay.distanceMeters, weightKg);
-  const openHistory = () => navigation.navigate('WalkHistory');
+  const openHistory = () => navigation.navigate('WalkHistory', multipleDogs && mainDog ? { dogId: mainDog.id } : undefined);
 
   const { location, recommendation } = useWalkTimeRecommendation();
   const walkTimes = recommendation.data;
@@ -85,9 +93,16 @@ export function HomeScreen() {
   );
   const topCourse = courses.data?.courses[0];
   const openCourse = () => navigation.navigate('Course', courseMinutes ? { minutes: courseMinutes } : undefined);
-  const openProfile = () => navigation.navigate('Tabs', {
+  const openProfile = () => {
+    if (!mainDog) return;
+    navigation.navigate('Tabs', {
+      screen: '설정',
+      params: { screen: 'DogEdit', params: { dogId: mainDog.id }, initial: false },
+    });
+  };
+  const openHealth = () => navigation.navigate('Tabs', {
     screen: '설정',
-    params: { screen: 'ProfileHome', params: { section: 'dogs' }, initial: false },
+    params: { screen: 'DogHealth', params: { dogId: mainDog?.id }, initial: false },
   });
   const coursePath = topCourse && topCourse.path.length > 1 ? topCourse.path : null;
   const weather = weatherCopy();
@@ -113,7 +128,7 @@ export function HomeScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <BrandWordmark />
+            <BrandWordmark showIcon={false} />
             <Text accessibilityLabel={`${year}년 ${month}월 ${dayOfMonth}일 ${weekday}`} style={styles.date}>
               {year}.{month}.{dayOfMonth} {weekday}
             </Text>
@@ -122,27 +137,61 @@ export function HomeScreen() {
           <View style={styles.welcome}>
             <View style={styles.intro}>
               <View style={styles.introCopy}>
-                <Text accessibilityRole="header" style={styles.greetingTitle}>{greeting.title}</Text>
+                <Text style={styles.greetingEyebrow}>우리 아이의 하루</Text>
+                <Text accessibilityRole="header" accessibilityLabel={greeting.title} style={styles.greetingTitle}>{width < 360 || (width < 400 && greeting.mood === 'happy') ? greeting.compactTitle : greeting.title}</Text>
                 {!mainDog ? <Text style={styles.detailText}>우리 아이와 함께 걷는 우리 동네</Text> : null}
               </View>
-              {mainDog ? <HomeDog mood={greeting.mood} active={isFocused} /> : null}
-            </View>
-            {mainDog ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${mainDog.name} 프로필 보기`} onPress={openProfile} style={({ pressed }) => [styles.dogLink, pressed && styles.pressed]}>
-                <DogAvatar dog={mainDog} size={36} iconSize={17} />
-                <View style={styles.dogCopy}>
-                  <Text style={[styles.rowTitle, styles.dogText]}>{mainDog.name}</Text>
-                  <Text style={[styles.detailText, styles.dogText]}>{dogSummary(mainDog)}</Text>
+              {mainDog ? (
+                <View style={[styles.mascotScene, { width: mascotSize + 6, height: mascotSize + 6 }]}>
+                  <HomeDog mood={greeting.mood} active={isFocused} size={mascotSize} />
                 </View>
-                <Ionicons name="chevron-forward-outline" size={16} color={colors.inkFaint} />
-              </Pressable>
+              ) : null}
+            </View>
+            {multipleDogs ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dogPicker} contentContainerStyle={styles.dogTabs}>
+                {dogs?.map(dog => {
+                  const selected = dog.id === mainDog?.id;
+                  return (
+                    <Pressable key={dog.id} accessibilityRole="tab" accessibilityLabel={`${dog.name} 선택`} accessibilityState={{ selected }} onPress={() => dogStore.select(dog.id)} style={({ pressed }) => [styles.dogTab, selected && styles.dogTabSelected, pressed && styles.pressed]}>
+                      <DogAvatar dog={dog} size={25} iconSize={14} />
+                      <Text numberOfLines={1} style={[styles.dogTabLabel, selected && styles.dogTabLabelSelected]}>{dog.name}</Text>
+                      {selected ? <Ionicons name="checkmark" size={14} color={colors.white} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            {mainDog ? (
+              <View style={styles.dogRow}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${mainDog.name} 프로필 사진`} onPress={openProfile} style={({ pressed }) => pressed && styles.pressed}>
+                  <DogAvatar dog={mainDog} size={profilePhotoSize} iconSize={30} />
+                </Pressable>
+                <View style={styles.dogDetails}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${mainDog.name} 프로필 수정`} accessibilityHint={dogSummary(mainDog)} onPress={openProfile} style={({ pressed }) => [styles.dogLink, pressed && styles.pressed]}>
+                    <View style={styles.dogCopy}>
+                      <Text numberOfLines={1} style={styles.dogName}>{mainDog.name}</Text>
+                      <Text numberOfLines={1} style={styles.detailText}>{dogSummary(mainDog)}</Text>
+                    </View>
+                    <View style={styles.editIcon}>
+                      <Ionicons name="create-outline" size={19} color={colors.inkSoft} />
+                    </View>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${mainDog.name} 건강 기록`} onPress={openHealth} style={({ pressed }) => [styles.healthButton, pressed && styles.pressed]}>
+                    <View style={styles.healthCopy}>
+                      <Ionicons name="heart-outline" size={18} color={colors.health} />
+                      <Text style={styles.healthLabel}>건강 기록</Text>
+                    </View>
+                    <Ionicons name="chevron-forward-outline" size={15} color={colors.health} />
+                  </Pressable>
+                </View>
+              </View>
             ) : null}
           </View>
 
           <View style={styles.walkSection}>
             <Pressable accessibilityRole="button" onPress={openWalkTime} style={({ pressed }) => [styles.weather, pressed && styles.pressed]}>
               <View style={styles.weatherIcon}>
-                <Ionicons name={walkTimes ? conditionIcon(walkTimes.current.sky, walkTimes.current.precipitation) : 'partly-sunny-outline'} size={22} color={colors.inkSoft} />
+                <Ionicons name={walkTimes ? conditionIcon(walkTimes.current.sky, walkTimes.current.precipitation) : 'partly-sunny-outline'} size={28} color={colors.inkSoft} />
               </View>
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>{weather.title}</Text>
@@ -154,10 +203,27 @@ export function HomeScreen() {
           </View>
 
           <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>오늘의 활동</Text>
+              <Pressable accessibilityRole="button" style={styles.textButton} onPress={openHistory}><Text style={styles.link}>기록 보기</Text><Ionicons name="chevron-forward" size={14} color={colors.orange} /></Pressable>
+            </View>
+            {walks.data ? (
+              <View style={styles.stats}>
+                <Stat icon="footsteps-outline" value={formatDistance(stats.today.distanceMeters)} label="거리" />
+                <View style={styles.statDivider} />
+                <Stat icon="time-outline" value={formatDuration(stats.today.durationSeconds)} label="산책 시간" />
+                <View style={styles.statDivider} />
+                <Stat icon="flame-outline" value={todayKcal === null ? '–' : `${todayKcal} kcal`} label="소모 칼로리" hint={todayKcal === null ? '체중 필요' : undefined} />
+              </View>
+            ) : null}
+            {walks.error || !walks.data ? <View style={styles.stateCard}><LoadState loading={!walks.error && walks.loading} error={walks.error} empty={!walks.loading && !walks.error && !walks.data} onRetry={reload} loadingText="산책 기록을 불러오는 중이에요" /></View> : null}
+          </View>
+
+          <View style={styles.section}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>추천 산책 코스</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={`추천 산책 코스 보기, ${courseTitle}`} onPress={openCourse} style={({ pressed }) => [styles.courseCard, pressed && styles.pressed]}>
-              {previewPath ? (
-                <View pointerEvents="none" style={styles.routePreview}>
+              <View pointerEvents="none" style={styles.routePreview}>
+                {previewPath ? (
                   <NaverWebMap
                     style={StyleSheet.absoluteFill}
                     initialCamera={{ ...previewPath[0], zoom: 15 }}
@@ -168,12 +234,15 @@ export function HomeScreen() {
                     showRouteEndpoints
                     errorFallback={<Image source={parkPhoto} style={styles.fillImage} />}
                   />
+                ) : <Image source={parkPhoto} style={styles.fillImage} resizeMode="cover" />}
+                <View style={styles.courseTag}>
+                  <Ionicons name="map-outline" size={15} color={colors.success} />
+                  <Text style={styles.courseTagText}>{topCourse ? (topCourse.type === 'MY_ROUTE' ? '익숙한 길' : '맞춤 추천') : '우리 동네'}</Text>
                 </View>
-              ) : null}
+              </View>
               <View style={styles.courseRow}>
-                {previewPath ? null : <Image source={parkPhoto} style={styles.courseThumb} />}
                 <View style={styles.rowCopy}>
-                  <Text style={styles.rowTitle}>{courseTitle}</Text>
+                  <Text style={styles.courseTitle}>{courseTitle}</Text>
                   <Text style={styles.detailText}>{courseDetail}</Text>
                   {topCourse ? (
                     <View style={styles.courseMetrics}>
@@ -182,52 +251,35 @@ export function HomeScreen() {
                     </View>
                   ) : null}
                 </View>
-                <Ionicons name="chevron-forward-outline" size={16} color={colors.inkFaint} />
+                <View style={styles.courseArrow}><Ionicons name="chevron-forward-outline" size={20} color={colors.orange} /></View>
               </View>
             </Pressable>
-          </View>
-
-          <View>
-            <View style={styles.sectionHeader}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>오늘의 활동</Text>
-              <Pressable accessibilityRole="button" style={styles.textButton} onPress={openHistory}><Text style={styles.link}>기록 보기</Text></Pressable>
-            </View>
-            {walks.data ? (
-              <View style={styles.stats}>
-                <Stat value={formatDistance(stats.today.distanceMeters)} label="거리" />
-                <Stat value={formatDuration(stats.today.durationSeconds)} label="산책 시간" />
-                <Stat value={todayKcal === null ? '–' : `${todayKcal} kcal`} label={todayKcal === null ? '칼로리 (체중 필요)' : '소모 칼로리'} />
-              </View>
-            ) : null}
-            {walks.error || !walks.data ? (
-              <Text style={styles.detailText}>{walks.error ? '산책 기록을 불러오지 못했어요.' : '산책 기록을 불러오고 있어요.'}</Text>
-            ) : null}
           </View>
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>이번 주 활동</Text>
-              <Pressable accessibilityRole="button" style={styles.textButton} onPress={openHistory}><Text style={styles.link}>자세히 보기</Text></Pressable>
+              <Pressable accessibilityRole="button" style={styles.textButton} onPress={openHistory}><Text style={styles.link}>자세히 보기</Text><Ionicons name="chevron-forward" size={14} color={colors.orange} /></Pressable>
             </View>
             {walks.data ? (
               <View style={styles.weekCard}>
                 <View style={styles.weekSummary}>
                   <Text style={styles.weekHeadline}>{stats.weekTotal.count}회 산책</Text>
-                  <View style={styles.streak}>
+                  <View style={[styles.streak, stats.streak > 0 && styles.streakActive]}>
                     <WalkStreakFlame days={stats.streak} />
                     <Text style={styles.detailText}>{stats.streak}일 연속</Text>
                   </View>
                 </View>
                 <View style={styles.weekDays}>
-                  {stats.week.map(({ day, count }, index) => {
+                  {stats.week.map(({ day, count, dateKey }, index) => {
                     const selected = selectedDayIndex === index;
                     const walked = count > 0;
 
                     return (
-                      <Pressable key={day} accessibilityRole="button" accessibilityLabel={`${day}요일 산책 기록 보기`} accessibilityState={{ selected }} onPress={() => setSelectedDayIndex(index)} style={styles.weekDay}>
+                      <Pressable key={day} accessibilityRole="button" accessibilityLabel={`${day}요일 산책 기록 보기`} accessibilityState={{ selected }} onPress={() => setSelectedDayIndex(index)} style={[styles.weekDay, selected && styles.weekDaySelected]}>
                         <Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{day}</Text>
                         <View style={[styles.dayDot, walked && styles.dayDotActive, selected && (walked ? styles.dayDotSelectedActive : styles.dayDotSelected)]}>
-                          {walked ? <Ionicons name="checkmark" size={16} color={colors.white} /> : null}
+                          {walked ? <Ionicons name="checkmark" size={16} color={colors.white} /> : <Text style={[styles.dayNumber, selected && styles.dayLabelSelected]}>{Number(dateKey.slice(-2))}</Text>}
                         </View>
                       </Pressable>
                     );
@@ -267,65 +319,90 @@ function CourseMetric({ icon, label }: { icon: ComponentProps<typeof Ionicons>['
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ icon, value, label, hint }: { icon: ComponentProps<typeof Ionicons>['name']; value: string; label: string; hint?: string }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <View style={styles.statLabelRow}><Ionicons name={icon} size={16} color={colors.inkSoft} /><Text style={styles.statLabel}>{label}</Text></View>
+      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.ivory },
-  scroll: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.section },
+  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.section },
   content: { alignSelf: 'center', gap: spacing.lg, maxWidth: 560, width: '100%' },
   header: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', minHeight: 36 },
   pressed: { opacity: 0.75 },
-  welcome: { gap: spacing.xs },
-  intro: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
-  introCopy: { flex: 1, gap: spacing.xs },
+  welcome: { backgroundColor: colors.orangeTint, borderColor: colors.orangeLine, borderWidth: 1, borderRadius: radius.xl, padding: spacing.md, gap: spacing.sm },
+  intro: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xs },
+  introCopy: { flex: 1, gap: 2 },
   date: { ...typography.body, color: colors.ink, flexShrink: 1, fontVariant: ['tabular-nums'], fontWeight: '700', textAlign: 'right' },
-  greetingTitle: { ...typography.display, color: colors.ink, fontSize: 26, lineHeight: 34 },
-  dogLink: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 44, paddingVertical: spacing.xs },
-  dogCopy: { alignItems: 'center', columnGap: spacing.sm, flex: 1, flexDirection: 'row', flexWrap: 'wrap' },
-  dogText: { flexShrink: 1, lineHeight: 20 },
+  greetingEyebrow: { ...typography.label, color: colors.orangeDeep, fontWeight: '700' },
+  greetingTitle: { ...typography.display, color: colors.ink, fontSize: 24, lineHeight: 31, letterSpacing: -0.5 },
+  mascotScene: { alignItems: 'center', justifyContent: 'center' },
+  dogPicker: { flexGrow: 0 },
+  dogTabs: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  dogTab: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.white, borderColor: colors.orangeLine, borderWidth: 1, minHeight: 40 },
+  dogTabSelected: { backgroundColor: colors.orange, borderColor: colors.orange },
+  dogTabLabel: { ...typography.label, color: colors.inkSoft, maxWidth: 100 },
+  dogTabLabelSelected: { color: colors.white, fontWeight: '700' },
+  dogRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, backgroundColor: colors.white, borderColor: colors.orangeLine, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  dogDetails: { flex: 1, minWidth: 0, gap: spacing.xs },
+  dogLink: { alignItems: 'center', minWidth: 0, flexDirection: 'row', gap: spacing.xs, minHeight: 44 },
+  dogCopy: { alignItems: 'flex-start', flex: 1, minWidth: 0, gap: 2 },
+  dogName: { ...typography.heading, color: colors.ink, fontSize: 19, lineHeight: 24, letterSpacing: -0.3 },
+  editIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.ivorySoft },
+  healthButton: { alignItems: 'center', justifyContent: 'space-between', flexDirection: 'row', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm, backgroundColor: colors.healthSoft, borderRadius: radius.md },
+  healthCopy: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
+  healthLabel: { ...typography.label, color: colors.health, fontSize: 13, fontWeight: '700', flexShrink: 1 },
   fillImage: { ...StyleSheet.absoluteFill, height: '100%', width: '100%' },
-  walkSection: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  weather: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 44 },
-  weatherIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
+  walkSection: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.xl, borderWidth: 1, gap: spacing.md, padding: spacing.md },
+  weather: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 48 },
+  weatherIcon: { alignItems: 'center', height: 44, justifyContent: 'center', width: 36 },
   rowCopy: { flex: 1, gap: 2 },
   rowTitle: { ...typography.body, color: colors.ink, fontWeight: '700' },
   detailText: { ...typography.label, color: colors.inkSoft, fontSize: 13, fontWeight: '400', lineHeight: 18 },
   section: { gap: spacing.sm },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
   sectionTitle: { ...typography.heading, color: colors.ink, flexShrink: 1 },
-  textButton: { justifyContent: 'center', minHeight: 44 },
+  textButton: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2, minHeight: 44 },
   link: { ...typography.label, color: colors.orange, fontSize: 13, lineHeight: 18 },
-  courseCard: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
-  routePreview: { backgroundColor: colors.ivorySoft, height: 144, overflow: 'hidden' },
-  courseRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 84, padding: spacing.md },
-  courseThumb: { backgroundColor: colors.ivorySoft, borderRadius: radius.sm, height: 64, width: 64 },
+  courseCard: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden' },
+  routePreview: { backgroundColor: colors.ivorySoft, height: 124, overflow: 'hidden' },
+  courseRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 72, padding: spacing.md },
+  courseTitle: { ...typography.heading, color: colors.ink, fontSize: 17, lineHeight: 23 },
+  courseTag: { position: 'absolute', top: spacing.md, left: spacing.md, flexDirection: 'row', gap: spacing.xs, alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.sm },
+  courseTagText: { ...typography.label, color: colors.success, fontWeight: '700' },
+  courseArrow: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.orangeSoft, width: 36, height: 36 },
   courseMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  courseMetric: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
+  courseMetric: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, borderRadius: radius.sm, backgroundColor: colors.ivorySoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   courseMetricText: { ...typography.label, color: colors.ink },
-  stats: { borderBottomColor: colors.line, borderBottomWidth: 1, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm },
-  stat: { flex: 1, gap: spacing.xs },
-  statValue: { ...typography.heading, color: colors.ink, fontVariant: ['tabular-nums'] },
-  statLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '400' },
-  weekCard: { backgroundColor: colors.white, borderRadius: radius.lg, gap: spacing.md, padding: spacing.lg },
+  stats: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
+  statDivider: { width: 1, height: 42, alignSelf: 'center', backgroundColor: colors.line },
+  stat: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.xs },
+  statValue: { ...typography.heading, color: colors.ink, fontVariant: ['tabular-nums'], fontSize: 20, lineHeight: 26, textAlign: 'center' },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },
+  statLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '400', textAlign: 'center' },
+  statHint: { ...typography.caption, color: colors.inkFaint, textAlign: 'center' },
+  stateCard: { borderRadius: radius.lg, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1 },
+  weekCard: { backgroundColor: colors.ivorySoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, gap: spacing.md, padding: spacing.lg },
   weekSummary: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
   weekHeadline: { ...typography.heading, color: colors.ink },
-  streak: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
+  streak: { alignItems: 'center', backgroundColor: colors.ivorySoft, flexDirection: 'row', gap: 2, paddingRight: spacing.sm, borderRadius: radius.pill },
+  streakActive: { backgroundColor: colors.orangeSoft },
   weekDays: { flexDirection: 'row', justifyContent: 'space-between' },
-  weekDay: { alignItems: 'center', flex: 1, gap: spacing.xs, minHeight: 44 },
+  weekDay: { alignItems: 'center', flex: 1, gap: spacing.xs, minHeight: 52, paddingVertical: spacing.xs, borderRadius: radius.md },
+  weekDaySelected: { backgroundColor: colors.orangeSoft },
   dayLabel: { ...typography.label, color: colors.inkSoft },
   dayLabelSelected: { color: colors.orange, fontWeight: '800' },
-  dayDot: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 28, justifyContent: 'center', width: 28 },
-  dayDotActive: { backgroundColor: colors.inkSoft },
-  dayDotSelected: { backgroundColor: colors.orangeSoft, borderColor: colors.orange, borderWidth: 2 },
+  dayDot: { alignItems: 'center', backgroundColor: colors.ivory, borderRadius: radius.pill, height: 28, justifyContent: 'center', width: 28 },
+  dayDotActive: { backgroundColor: colors.success },
+  dayDotSelected: { backgroundColor: colors.white, borderColor: colors.orange, borderWidth: 1 },
   dayDotSelectedActive: { backgroundColor: colors.orange },
-  dayDetail: { alignItems: 'center', backgroundColor: colors.ivory, borderRadius: radius.md, flexDirection: 'row', gap: spacing.md, padding: spacing.md },
+  dayNumber: { ...typography.label, color: colors.inkSoft },
+  dayDetail: { alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.md, flexDirection: 'row', gap: spacing.md, padding: spacing.md },
   weekFooter: { borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between', paddingTop: spacing.md },
   metricStrong: { color: colors.ink, fontWeight: '800' },
 });

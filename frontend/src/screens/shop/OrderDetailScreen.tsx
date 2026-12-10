@@ -18,7 +18,7 @@ import { StatusBadge } from './OrderListScreen';
 export function OrderDetailScreen({ navigation, route }: ShopScreenProps<'OrderDetail'>) {
   const { orderNo, justPaid = false } = route.params;
   const dogName = useMainDog()?.name ?? '우리 아이';
-  const { data: order, setData, loading, error, reload } = useAsyncData(() => shopService.getOrder(orderNo), [orderNo]);
+  const { data: order, setData, loading, error, notFound, reload } = useAsyncData(() => shopService.getOrder(orderNo), [orderNo]);
   const [cancelling, setCancelling] = useState(false);
 
   const cancel = () => {
@@ -42,9 +42,9 @@ export function OrderDetailScreen({ navigation, route }: ShopScreenProps<'OrderD
 
   return (
     // 결제 직후엔 뒤로가기 대신 마켓 홈으로
-    <Screen title={justPaid ? '주문 완료' : '주문 상세'} onBack={justPaid ? () => navigation.popToTop() : () => navigation.goBack()}>
-      <LoadState loading={loading} error={error} onRetry={reload} />
-      {order ? (
+    <Screen title={justPaid ? '주문 완료' : '주문 상세'} onBack={justPaid ? () => navigation.popToTop() : () => navigation.goBack()} fillContent>
+      <LoadState fill={!order || notFound} loading={loading} error={error} notFound={notFound} onBack={navigation.goBack} onRetry={reload} />
+      {order && !notFound ? (
         <>
           {justPaid && order.status === 'PAID' ? (
             <View style={styles.done}>

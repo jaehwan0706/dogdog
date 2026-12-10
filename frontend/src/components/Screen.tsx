@@ -14,11 +14,12 @@ type ScreenProps = PropsWithChildren<{
   onBack?: () => void;
   headerRight?: ReactNode;
   compact?: boolean;
+  fillContent?: boolean;
   edges?: Edges;
 }>;
 
-export function Screen({ title, subtitle, scroll = true, onBack, headerRight, compact = false, edges = ['top'], children }: ScreenProps) {
-  const contentStyle = [styles.content, compact && styles.compactContent];
+export function Screen({ title, subtitle, scroll = true, onBack, headerRight, compact = false, fillContent = false, edges = ['top'], children }: ScreenProps) {
+  const contentStyle = [styles.content, compact && styles.compactContent, fillContent && styles.grow];
   const header = (
     <View style={[styles.header, compact && styles.compactHeader]}>
       <View style={styles.titleRow}>
@@ -56,6 +57,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.xl, paddingBottom: spacing.section, gap: spacing.lg },
   compactContent: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.md },
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   header: { gap: spacing.xs, marginBottom: spacing.sm },
   compactHeader: { marginBottom: 0 },
   titleRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },

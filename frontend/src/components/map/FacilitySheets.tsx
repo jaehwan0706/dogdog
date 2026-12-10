@@ -1,7 +1,8 @@
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { facilityService } from '../../api/facility/facilityService';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useFacilityFavorite } from '../../hooks/useFacilityFavorite';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { FacilityDetail } from '../../types/facility';
 import { AppButton } from '../AppButton';
@@ -22,6 +23,7 @@ export function FacilityDetailSheet({ facilityId, onClose }: { facilityId: numbe
 function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClose: () => void }) {
   const detail = useAsyncData(() => facilityService.getDetail(facilityId), [facilityId]);
   const facility = detail.data;
+  const favorite = useFacilityFavorite(facilityId);
 
   if (!facility) {
     return (
@@ -47,6 +49,17 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
           <Text style={styles.name}>{facility.name}</Text>
           <Text style={styles.caption}>{facility.categoryLabel}{facility.description && facility.description !== facility.categoryLabel ? ` · ${facility.description}` : ''}</Text>
         </View>
+        <Pressable
+          accessibilityLabel={favorite.favorite ? '즐겨찾기 해제' : '즐겨찾기에 추가'}
+          accessibilityRole="button"
+          accessibilityState={{ selected: favorite.favorite === true, disabled: favorite.favorite === null }}
+          disabled={favorite.favorite === null || favorite.saving}
+          hitSlop={8}
+          onPress={favorite.toggle}
+          style={({ pressed }) => [styles.favorite, pressed && styles.favoritePressed]}
+        >
+          <Ionicons name={favorite.favorite ? 'star' : 'star-outline'} size={24} color={favorite.favorite ? colors.orange : colors.inkSoft} />
+        </Pressable>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
@@ -108,6 +121,8 @@ const styles = StyleSheet.create({
   badge: { alignItems: 'center', backgroundColor: colors.white, borderRadius: 99, borderWidth: 3, height: 44, justifyContent: 'center', width: 44 },
   badgeEmoji: { fontSize: 20 },
   headerCopy: { flex: 1 },
+  favorite: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
+  favoritePressed: { opacity: 0.6 },
   name: { color: colors.ink, ...typography.heading },
   caption: { color: colors.inkSoft, marginTop: 2, ...typography.caption },
   scroll: { maxHeight: 360 },

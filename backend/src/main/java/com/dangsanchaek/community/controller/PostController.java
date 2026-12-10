@@ -3,6 +3,8 @@ package com.dangsanchaek.community.controller;
 import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.common.security.LoginUser;
 import com.dangsanchaek.community.domain.PostCategory;
+import com.dangsanchaek.community.domain.PostRegionScope;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.dto.PostDtos.CommentCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.CommentResponse;
@@ -12,6 +14,7 @@ import com.dangsanchaek.community.dto.PostDtos.ParticipantResponse;
 import com.dangsanchaek.community.dto.PostDtos.ParticipationResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.PostDetailResponse;
+import com.dangsanchaek.community.dto.PostDtos.PostImageResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostSummaryResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostUpdateRequest;
 import com.dangsanchaek.community.dto.PostDtos.RecruitStatusRequest;
@@ -25,6 +28,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,7 +37,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -48,15 +54,27 @@ public class PostController {
 
     // ---------------- 게시글 ----------------
 
-    /** 목록: GET /posts?category=WALK_MATE&recruitStatus=OPEN&keyword=한강&page=0&size=20 (비로그인 허용) */
+    /**
+     * 목록: GET /posts?scope=CITY&category=FREE&topic=QUESTION&recruitStatus=OPEN&keyword=한강&page=0&size=20.
+     * 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만. 동네가 없으면 REGION_REQUIRED
+     */
     @GetMapping("/posts")
     public PageResponse<PostSummaryResponse> list(@LoginUser(required = false) Long userId,
+                                                  @RequestParam(required = false) PostRegionScope scope,
                                                   @RequestParam(required = false) PostCategory category,
+                                                  @RequestParam(required = false) PostTopic topic,
                                                   @RequestParam(required = false) RecruitStatus recruitStatus,
                                                   @RequestParam(required = false) String keyword,
                                                   @RequestParam(defaultValue = "0") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
-        return postService.search(userId, category, recruitStatus, keyword, pageable(page, size));
+        return postService.search(userId, scope, category, topic, recruitStatus, keyword, pageable(page, size));
+    }
+
+    /** 사진 1장 업로드 (multipart/form-data: image). 받은 key 를 글쓰기·수정의 imageKeys 에 넣는다 */
+    @PostMapping(value = "/posts/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<PostImageResponse> uploadImage(@LoginUser Long userId,
+                                                         @RequestPart("image") MultipartFile image) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(postService.uploadImage(userId, image));
     }
 
     @PostMapping("/posts")
@@ -104,8 +122,8 @@ public class PostController {
     // ---------------- 친구모집 / 품앗이 참여 ----------------
 
     @GetMapping("/posts/{postId}/participants")
-    public List<ParticipantResponse> participants(@PathVariable Long postId) {
-        return recruitService.getParticipants(postId);
+    public List<ParticipantResponse> participants(@LoginUser(required = false) Long userId, @PathVariable Long postId) {
+        return recruitService.getParticipants(userId, postId);
     }
 
     @PostMapping("/posts/{postId}/participants")

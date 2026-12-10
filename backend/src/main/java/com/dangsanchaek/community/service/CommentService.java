@@ -1,5 +1,6 @@
 package com.dangsanchaek.community.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
@@ -29,12 +30,16 @@ public class CommentService {
     private final PostRepository postRepository;
     private final UserReader userReader;
     private final UserBlockRepository userBlockRepository;
+    private final PostAccessPolicy accessPolicy;
+    private final ContentFilter contentFilter;
 
     @Transactional
     public CommentResponse create(Long userId, Long postId, CommentCreateRequest request) {
         User author = userReader.getActiveUser(userId);
+        contentFilter.check(request.content());
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        accessPolicy.check(userId, post);
         Comment parent = null;
         if (request.parentId() != null) {
             parent = commentRepository.findById(request.parentId())
@@ -53,9 +58,9 @@ public class CommentService {
      */
     @Transactional(readOnly = true)
     public List<CommentResponse> getComments(Long viewerId, Long postId) {
-        if (!postRepository.existsById(postId)) {
-            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
-        }
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        accessPolicy.check(viewerId, post);
         Set<Long> blocked = viewerId == null ? Set.of() : userBlockRepository.findBlockedIds(viewerId);
         List<Comment> all = commentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
                 .filter(c -> !blocked.contains(c.getAuthor().getId()))
@@ -80,6 +85,7 @@ public class CommentService {
     @Transactional
     public CommentResponse update(Long userId, Long commentId, String content) {
         Comment comment = getOwnComment(userId, commentId);
+        contentFilter.check(content);
         comment.changeContent(content.strip());
         commentRepository.flush();
         return CommentResponse.of(comment, List.of());

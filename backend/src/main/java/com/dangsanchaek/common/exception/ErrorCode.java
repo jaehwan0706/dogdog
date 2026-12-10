@@ -44,6 +44,11 @@ public enum ErrorCode {
     // 위치정보
     LOCATION_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "위치정보 이용에 동의해야 이용할 수 있습니다."),
 
+    // 동네
+    REGION_REQUIRED(HttpStatus.BAD_REQUEST, "커뮤니티에서 동네를 먼저 설정해 주세요. 설정 버튼이 없으면 앱을 최신 버전으로 업데이트해 주세요."),
+    REGION_NOT_FOUND(HttpStatus.BAD_REQUEST, "이 위치의 동네를 찾지 못했어요. 국내에서만 동네를 설정할 수 있어요."),
+    REGION_LOOKUP_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "동네 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."),
+
     // 반려견
     DOG_NOT_FOUND(HttpStatus.NOT_FOUND, "반려견 정보를 찾을 수 없습니다."),
     DOG_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "반려견은 최대 10마리까지 등록할 수 있습니다."),
@@ -63,9 +68,12 @@ public enum ErrorCode {
 
     // 친화시설
     FACILITY_NOT_FOUND(HttpStatus.NOT_FOUND, "시설 정보를 찾을 수 없습니다."),
+    FAVORITE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "즐겨찾기는 200곳까지 할 수 있어요."),
 
     // 커뮤니티
+    CONTENT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "사용할 수 없는 표현이 들어 있어요. 내용을 바꿔 주세요."),
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
+    INVALID_POST_IMAGE(HttpStatus.BAD_REQUEST, "첨부한 사진을 찾을 수 없어요. 사진을 다시 올려 주세요."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     RECRUIT_FIELDS_REQUIRED(HttpStatus.BAD_REQUEST, "모집 게시글은 일시(meetAt, 현재 이후)와 모집 인원(maxParticipants)이 필요합니다."),
     NOT_RECRUIT_POST(HttpStatus.BAD_REQUEST, "모집(친구모집/품앗이) 게시글이 아닙니다."),

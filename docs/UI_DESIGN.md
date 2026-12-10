@@ -20,12 +20,16 @@
 
 앱의 공통 색상은 `frontend/src/theme/colors.ts`에서 관리한다.
 
-- Ivory: `#F8F6F2`
-- Ivory Soft: `#F0ECE6`
-- Orange: `#945840`
+- Ivory: `#F8F4EE`
+- Ivory Soft: `#F3EEE7`
+- Surface: `#FFFDFC`
+- Orange: `#A2583F`
+- Orange Soft: `#F7EDE6`
 - Ink: `#2E2925`
-- Ink Soft: `#655D56`
-- Line: `#E8E1DA`
+- Ink Soft: `#62594F`
+- Line: `#E5DCD1`
+- Info: `#456B79`
+- Success: `#476F5A`
 - 기본 모서리: 12–20px
 - 화면 좌우 기본 여백: 20–24px
 

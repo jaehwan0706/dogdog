@@ -9,8 +9,12 @@ import { MapScreen } from '../screens/map/MapScreen';
 import { WalkScreen } from '../screens/walk/WalkScreen';
 import { WalkResultScreen } from '../screens/walk/WalkResultScreen';
 import { WalkHistoryScreen } from '../screens/walk/WalkHistoryScreen';
+import { FavoriteFacilitiesScreen } from '../screens/map/FavoriteFacilitiesScreen';
+import { PhotoPinListScreen } from '../screens/map/PhotoPinListScreen';
 import { WalkTimeScreen } from '../screens/course/WalkTimeScreen';
 import { CourseScreen } from '../screens/course/CourseScreen';
+import { CourseMapScreen } from '../screens/course/CourseMapScreen';
+import type { CourseType } from '../types/course';
 import { CommunityNavigator, type CommunityStackParamList } from './CommunityNavigator';
 import { ShopNavigator } from './ShopNavigator';
 import { ProfileNavigator, type ProfileStackParamList } from './ProfileNavigator';
@@ -18,7 +22,8 @@ import { colors, radius, typography } from '../theme';
 
 export type RootTabParamList = {
   홈: undefined;
-  지도: { walkId?: number } | undefined;
+  // walkId: 지도에 띄울 지난 산책, pinId: 지도에서 열 사진 핀 (사진 핀 목록의 '지도에서 보기')
+  지도: { walkId?: number; pinId?: number } | undefined;
   커뮤니티: NavigatorScreenParams<CommunityStackParamList> | undefined;
   마켓: undefined;
   설정: NavigatorScreenParams<ProfileStackParamList> | undefined;
@@ -39,10 +44,13 @@ export type RootStackParamList = {
   // guide: 코스 추천에서 고른 코스 (지도에 안내선으로 표시). 없으면 안내선 없이 기록만
   Walk: { guide?: WalkGuide } | undefined;
   WalkResult: { walkId: number };
-  WalkHistory: { pickForMap: true } | undefined;
+  WalkHistory: { pickForMap?: true; dogId?: number } | undefined;
+  PhotoPins: undefined;
+  FavoriteFacilities: undefined;
   WalkTime: undefined;
   // minutes: 목표 산책 시간 (추천 시간대의 권장 시간). 없으면 평소 산책 시간
   Course: { minutes?: number } | undefined;
+  CourseMap: { guide: WalkGuide; destination: { latitude: number; longitude: number }; type: CourseType; address: string | null; estimated: boolean };
 };
 
 export type RootScreenProps<Name extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, Name>;
@@ -107,8 +115,11 @@ export function RootNavigator() {
         <Stack.Screen name="Walk" component={WalkScreen} options={{ gestureEnabled: false }} />
         <Stack.Screen name="WalkResult" component={WalkResultScreen} />
         <Stack.Screen name="WalkHistory" component={WalkHistoryScreen} />
+        <Stack.Screen name="PhotoPins" component={PhotoPinListScreen} />
+        <Stack.Screen name="FavoriteFacilities" component={FavoriteFacilitiesScreen} />
         <Stack.Screen name="WalkTime" component={WalkTimeScreen} />
         <Stack.Screen name="Course" component={CourseScreen} />
+        <Stack.Screen name="CourseMap" component={CourseMapScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

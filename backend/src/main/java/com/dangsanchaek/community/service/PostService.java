@@ -1,5 +1,6 @@
 package com.dangsanchaek.community.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
@@ -7,23 +8,34 @@ import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
+import com.dangsanchaek.community.domain.PostRegionScope;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.dto.PostDtos.PostCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.PostDetailResponse;
+import com.dangsanchaek.community.dto.PostDtos.PostImageResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostSummaryResponse;
 import com.dangsanchaek.community.dto.PostDtos.PostUpdateRequest;
 import com.dangsanchaek.community.repository.PostLikeRepository;
 import com.dangsanchaek.community.repository.PostParticipantRepository;
 import com.dangsanchaek.community.repository.PostRepository;
+import com.dangsanchaek.infra.service.FileStorage;
+import com.dangsanchaek.region.domain.Region;
+import com.dangsanchaek.region.service.UserRegionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -33,10 +45,33 @@ public class PostService {
     private final PostLikeRepository postLikeRepository;
     private final PostParticipantRepository participantRepository;
     private final UserReader userReader;
+    private final UserRegionService userRegionService;
+    private final FileStorage fileStorage;
+    private final PostAccessPolicy accessPolicy;
+    private final ContentFilter contentFilter;
+
+    static final String IMAGE_DIRECTORY = "post-images";
+    private static final Pattern IMAGE_KEY = Pattern.compile(IMAGE_DIRECTORY + "/[0-9a-f-]{36}\\.(jpg|png|webp|heic)");
+
+    /**
+     * 게시글 사진 업로드. 글을 등록(수정)할 때 받은 key 를 imageKeys 로 보낸다.
+     * 글에 붙지 않은 사진은 남지만 key 를 아는 사람이 올린 사람뿐이라 다른 글에 쓰일 수 없다.
+     */
+    public PostImageResponse uploadImage(Long userId, MultipartFile image) {
+        userReader.getActiveUser(userId);
+        String key = fileStorage.saveImage(IMAGE_DIRECTORY, image);
+        return new PostImageResponse(key, fileStorage.signedUrl(key));
+    }
 
     @Transactional
     public PostDetailResponse create(Long userId, PostCreateRequest request) {
         User author = userReader.getActiveUser(userId);
+        contentFilter.check(request.title(), request.content(), request.placeName());
+        // 글은 작성자의 동네로 올라간다. 동네를 설정하지 않았으면 글을 쓸 수 없다
+        Region region = userRegionService.findRegion(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
+        List<String> imageKeys = request.imageKeys() == null ? List.of() : request.imageKeys();
+        validateNewImageKeys(imageKeys, null, Set.of());
         if (request.category().isRecruit()) {
             validateRecruitFields(request.meetAt(), request.maxParticipants());
         }
@@ -45,10 +80,12 @@ public class PostService {
         }
         Post post = postRepository.save(Post.builder()
                 .author(author)
+                .region(region)
                 .category(request.category())
+                .topic(request.topic())
                 .title(request.title().strip())
                 .content(request.content())
-                .imageUrls(request.imageUrls())
+                .imageKeys(imageKeys)
                 .meetAt(request.meetAt())
                 .placeName(request.placeName())
                 .latitude(request.latitude())
@@ -56,17 +93,22 @@ public class PostService {
                 .maxParticipants(request.maxParticipants())
                 .build());
         postRepository.flush();
-        return PostDetailResponse.of(post, false, true, false);
+        return PostDetailResponse.of(post, false, true, false, this::imageUrl);
     }
 
     /**
-     * 목록 조회. 모든 조건은 선택. 로그인 상태면 likedByMe 를 채운다.
+     * 목록 조회: 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만.
+     * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
      */
     @Transactional(readOnly = true)
-    public PageResponse<PostSummaryResponse> search(Long viewerId, PostCategory category, RecruitStatus recruitStatus,
-                                                    String keyword, Pageable pageable) {
+    public PageResponse<PostSummaryResponse> search(Long viewerId, PostRegionScope scope, PostCategory category,
+                                                    PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
+        Region region = userRegionService.findRegion(viewerId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
+        String regionCode = scope == PostRegionScope.DONG ? region.getCode() : null;
+        String cityCode = scope == PostRegionScope.DONG ? null : region.getCityCode();
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, category, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 
@@ -81,21 +123,29 @@ public class PostService {
                 // 관리자가 숨긴 글은 작성자 본인만 볼 수 있다
                 .filter(p -> !p.isHidden() || p.isWrittenBy(viewerId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        if (viewerId == null) {
-            return PostDetailResponse.of(post, false, false, false);
-        }
+        // 다른 시의 글은 볼 수 없다 (작성자 본인·관리자 제외)
+        accessPolicy.check(viewerId, post);
         return PostDetailResponse.of(post,
                 postLikeRepository.existsByPostIdAndUserId(postId, viewerId),
                 post.isWrittenBy(viewerId),
-                post.isRecruit() && participantRepository.existsByPostIdAndUserId(postId, viewerId));
+                post.isRecruit() && participantRepository.existsByPostIdAndUserId(postId, viewerId),
+                this::imageUrl);
     }
 
     @Transactional
     public PostDetailResponse update(Long userId, Long postId, PostUpdateRequest request) {
         Post post = getOwnPost(userId, postId);
+        contentFilter.check(request.title(), request.content(), request.placeName());
+        post.changeTopic(request.topic());
         if (request.title() != null) post.changeTitle(request.title().strip());
         if (request.content() != null) post.changeContent(request.content());
-        if (request.imageUrls() != null) post.replaceImages(request.imageUrls());
+        if (request.imageKeys() != null) {
+            Set<String> current = Set.copyOf(post.getImageKeys());
+            validateNewImageKeys(request.imageKeys(), postId, current);
+            List<String> removed = current.stream().filter(key -> !request.imageKeys().contains(key)).toList();
+            post.replaceImages(request.imageKeys());
+            afterCommit(() -> deleteImageFiles(removed));
+        }
 
         if (post.isRecruit()) {
             if (request.meetAt() != null) {
@@ -111,13 +161,17 @@ public class PostService {
             }
         }
         postRepository.flush();
-        return PostDetailResponse.of(post, postLikeRepository.existsByPostIdAndUserId(postId, userId), true, false);
+        return PostDetailResponse.of(post, postLikeRepository.existsByPostIdAndUserId(postId, userId), true, false,
+                this::imageUrl);
     }
 
     @Transactional
     public void delete(Long userId, Long postId) {
-        // 댓글/좋아요/참여 내역은 DB FK(ON DELETE CASCADE)로 함께 삭제된다.
-        postRepository.delete(getOwnPost(userId, postId));
+        // 댓글/좋아요/참여 내역/사진 목록은 DB FK(ON DELETE CASCADE)로 함께 삭제된다. 사진 파일은 커밋 뒤에 지운다
+        Post post = getOwnPost(userId, postId);
+        List<String> imageKeys = List.copyOf(post.getImageKeys());
+        postRepository.delete(post);
+        afterCommit(() -> deleteImageFiles(imageKeys));
     }
 
     Post getOwnPost(Long userId, Long postId) {
@@ -136,7 +190,44 @@ public class PostService {
             liked = postLikeRepository.findLikedPostIds(viewerId, ids);
         }
         Set<Long> likedIds = liked;
-        return PageResponse.of(page, post -> PostSummaryResponse.of(post, likedIds.contains(post.getId())));
+        return PageResponse.of(page, post -> PostSummaryResponse.of(post, likedIds.contains(post.getId()), this::imageUrl));
+    }
+
+    /** 저장소 key 는 서명 URL 로, 예전에 URL 로 저장된 값은 그대로 */
+    private String imageUrl(String stored) {
+        return IMAGE_KEY.matcher(stored).matches() ? fileStorage.signedUrl(stored) : stored;
+    }
+
+    /**
+     * 새로 붙이는 사진은 이 서버에 올린 게시글 사진 key 여야 하고, 다른 글에 이미 붙은 사진이면 안 된다.
+     * (서명 URL 에 key 가 보이므로, 막지 않으면 남의 사진을 붙였다가 글을 지워 사진 파일까지 지울 수 있다)
+     */
+    private void validateNewImageKeys(List<String> keys, Long postId, Set<String> current) {
+        Set<String> added = new HashSet<>();
+        for (String key : keys) {
+            if (current.contains(key)) continue;
+            if (!IMAGE_KEY.matcher(key).matches() || !added.add(key)) {
+                throw new BusinessException(ErrorCode.INVALID_POST_IMAGE);
+            }
+        }
+        if (keys.size() != Set.copyOf(keys).size()) throw new BusinessException(ErrorCode.INVALID_POST_IMAGE);
+        if (!added.isEmpty() && postRepository.existsImageKeyInOtherPost(added, postId)) {
+            throw new BusinessException(ErrorCode.INVALID_POST_IMAGE);
+        }
+    }
+
+    private void deleteImageFiles(List<String> keys) {
+        keys.stream().filter(key -> IMAGE_KEY.matcher(key).matches()).forEach(fileStorage::delete);
+    }
+
+    // 파일 삭제는 되돌릴 수 없으므로 DB 트랜잭션 결과가 확정된 뒤에 실행한다
+    private static void afterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 
     private static void validateRecruitFields(LocalDateTime meetAt, Integer maxParticipants) {

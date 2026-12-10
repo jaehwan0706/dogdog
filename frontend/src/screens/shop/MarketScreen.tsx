@@ -53,6 +53,7 @@ export function MarketScreen() {
     <Screen
       title="추천 용품"
       compact
+      fillContent
       headerRight={(
         <Pressable accessibilityLabel="상품 새로고침" accessibilityRole="button" accessibilityState={{ disabled: products.loading }} disabled={products.loading} onPress={products.reload} style={({ pressed }) => [styles.refresh, pressed && styles.pressed]}>
           {products.loading ? <ActivityIndicator color={colors.inkSoft} size="small" /> : <Ionicons name="refresh-outline" size={22} color={colors.inkSoft} />}
@@ -88,7 +89,7 @@ export function MarketScreen() {
         </View>
       </View>
 
-      <View style={styles.catalog}>
+      <View style={[styles.catalog, (!items.length || products.loading || products.error) && styles.grow]}>
         <View style={styles.partnerNotice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.inkSoft} />
           <Text style={styles.noticeText}>이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</Text>
@@ -102,12 +103,12 @@ export function MarketScreen() {
           {(category || keyword) ? <Pressable accessibilityRole="button" hitSlop={4} onPress={() => { selectCategory(undefined); clearSearch(); }} style={styles.reset}><Text style={styles.resetText}>전체보기</Text></Pressable> : null}
         </View>
 
-        {items.length > 0 && !products.error
+        {items.length > 0 && !products.error && !products.loading
           ? <MarketProductGrid products={items} />
-          : <LoadState loading={products.loading} error={products.error} empty emptyText={keyword ? '검색 결과가 없어요.' : '준비 중인 상품이에요.'} onRetry={products.reload} />}
+          : <LoadState fill loading={products.loading} error={products.error} empty emptyText={keyword ? '검색 결과가 없어요' : '준비 중인 상품이에요'} description={keyword ? '다른 검색어 또는 카테고리를 선택해 주세요.' : '새로운 추천 용품을 준비하고 있어요.'} icon="bag-handle-outline" onRetry={products.reload} />}
       </View>
 
-      {products.data && products.data.totalPages > 1 ? (
+      {products.data && !products.loading && !products.error && products.data.totalPages > 1 ? (
         <View style={styles.pagination}>
           <Pressable
             accessibilityLabel="이전 상품 페이지"
@@ -162,9 +163,10 @@ const styles = StyleSheet.create({
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3, rowGap: spacing.xs },
   categoryCell: { paddingHorizontal: 3, width: '20%' },
   category: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: 2, paddingVertical: spacing.xs },
-  categoryActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  categoryActive: { backgroundColor: colors.orange, borderColor: colors.orange },
   categoryText: { ...typography.label, color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
-  categoryTextActive: { color: colors.orange, fontWeight: '700' },
+  categoryTextActive: { color: colors.white, fontWeight: '700' },
+  grow: { flex: 1 },
   catalog: { gap: spacing.sm },
   partnerNotice: { alignItems: 'flex-start', backgroundColor: colors.ivorySoft, borderRadius: radius.sm, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 6 },
   noticeText: { ...typography.label, color: colors.ink, flex: 1 },

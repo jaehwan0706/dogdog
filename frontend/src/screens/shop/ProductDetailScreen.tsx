@@ -14,7 +14,7 @@ import { categoryLabel, formatWon } from '../../utils/shop';
 
 export function ProductDetailScreen({ navigation, route }: ShopScreenProps<'ProductDetail'>) {
   const { productId } = route.params;
-  const { data: product, loading, error, reload } = useAsyncData(() => shopService.getProduct(productId), [productId]);
+  const { data: product, loading, error, notFound, reload } = useAsyncData(() => shopService.getProduct(productId), [productId]);
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
 
@@ -31,9 +31,9 @@ export function ProductDetailScreen({ navigation, route }: ShopScreenProps<'Prod
   };
 
   return (
-    <Screen title="상품 상세" onBack={() => navigation.goBack()}>
-      <LoadState loading={loading} error={error} onRetry={reload} />
-      {product ? (
+    <Screen title="상품 상세" onBack={() => navigation.goBack()} fillContent>
+      <LoadState fill={!product || notFound} loading={loading} error={error} notFound={notFound} onBack={navigation.goBack} onRetry={reload} />
+      {product && !notFound ? (
         <>
           <ProductThumb imageUrl={product.imageUrl} category={product.category} size={260} />
           <View style={styles.info}>

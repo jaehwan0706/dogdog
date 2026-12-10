@@ -5,7 +5,9 @@ import com.dangsanchaek.community.domain.Comment;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostParticipant;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
+import com.dangsanchaek.region.dto.RegionDtos.PostRegionResponse;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -16,6 +18,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public final class PostDtos {
 
@@ -29,9 +32,12 @@ public final class PostDtos {
      */
     public record PostCreateRequest(
             @NotNull(message = "카테고리를 선택해 주세요. (FREE, WALK_MATE, CARE_SHARE)") PostCategory category,
+            /** 자유게시판 말머리 (DAILY, QUESTION, INFO, BRAG). 생략하면 DAILY, 다른 카테고리는 무시 */
+            PostTopic topic,
             @NotBlank(message = "제목을 입력해 주세요.") @Size(max = 100, message = "제목은 100자 이하여야 합니다.") String title,
             @NotBlank(message = "내용을 입력해 주세요.") @Size(max = 5000, message = "내용은 5000자 이하여야 합니다.") String content,
-            @Size(max = 10, message = "이미지는 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageUrls,
+            /** POST /posts/images 로 올리고 받은 key (순서대로 보여준다) */
+            @Size(max = 10, message = "사진은 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageKeys,
             LocalDateTime meetAt,
             @Size(max = 100) String placeName,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
@@ -48,9 +54,12 @@ public final class PostDtos {
 
     /** 부분 수정: null 인 필드는 변경하지 않는다. 카테고리는 변경 불가. */
     public record PostUpdateRequest(
+            /** 자유게시판 글의 말머리 변경 */
+            PostTopic topic,
             @Size(min = 1, max = 100) String title,
             @Size(min = 1, max = 5000) String content,
-            @Size(max = 10) List<@NotBlank @Size(max = 500) String> imageUrls,
+            /** 보내면 사진 목록 전체를 이 순서로 바꾼다 (기존 사진은 상세의 imageKeys 를 그대로 보내면 유지) */
+            @Size(max = 10, message = "사진은 최대 10장까지 첨부할 수 있습니다.") List<@NotBlank @Size(max = 500) String> imageKeys,
             LocalDateTime meetAt,
             @Size(max = 100) String placeName,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
@@ -90,9 +99,15 @@ public final class PostDtos {
         }
     }
 
+    /** 사진 업로드 결과. key 는 글쓰기·수정 요청의 imageKeys 에, url 은 미리보기에 쓴다 */
+    public record PostImageResponse(String key, String url) {
+    }
+
     public record PostSummaryResponse(
             Long id,
             PostCategory category,
+            PostTopic topic,
+            PostRegionResponse region,
             String title,
             String contentPreview,
             String thumbnailUrl,
@@ -104,11 +119,12 @@ public final class PostDtos {
             RecruitInfo recruit,
             LocalDateTime createdAt
     ) {
-        public static PostSummaryResponse of(Post post, boolean likedByMe) {
+        public static PostSummaryResponse of(Post post, boolean likedByMe, UnaryOperator<String> imageUrl) {
             String content = post.getContent();
             String preview = content.length() > 100 ? content.substring(0, 100) + "…" : content;
-            String thumbnail = post.getImageUrls().isEmpty() ? null : post.getImageUrls().getFirst();
-            return new PostSummaryResponse(post.getId(), post.getCategory(), post.getTitle(), preview, thumbnail,
+            String thumbnail = post.getImageKeys().isEmpty() ? null : imageUrl.apply(post.getImageKeys().getFirst());
+            return new PostSummaryResponse(post.getId(), post.getCategory(), post.getTopic(), PostRegionResponse.from(post.getRegion()),
+                    post.getTitle(), preview, thumbnail,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(), post.getCommentCount(), likedByMe,
                     post.isHidden(), RecruitInfo.from(post), post.getCreatedAt());
         }
@@ -117,9 +133,14 @@ public final class PostDtos {
     public record PostDetailResponse(
             Long id,
             PostCategory category,
+            PostTopic topic,
+            PostRegionResponse region,
             String title,
             String content,
+            /** 서명 URL (일정 시간만 유효) */
             List<String> imageUrls,
+            /** 수정할 때 그대로 돌려보내는 사진 key (imageUrls 와 같은 순서) */
+            List<String> imageKeys,
             AuthorResponse author,
             int likeCount,
             int commentCount,
@@ -131,9 +152,12 @@ public final class PostDtos {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating) {
-            return new PostDetailResponse(post.getId(), post.getCategory(), post.getTitle(), post.getContent(),
-                    List.copyOf(post.getImageUrls()), AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
+        public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating,
+                                            UnaryOperator<String> imageUrl) {
+            List<String> keys = List.copyOf(post.getImageKeys());
+            return new PostDetailResponse(post.getId(), post.getCategory(), post.getTopic(), PostRegionResponse.from(post.getRegion()),
+                    post.getTitle(), post.getContent(), keys.stream().map(imageUrl).toList(), keys,
+                    AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
                     post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), RecruitInfo.from(post),
                     post.getCreatedAt(), post.getUpdatedAt());
         }

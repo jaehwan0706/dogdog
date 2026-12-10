@@ -6,7 +6,7 @@ import { communityService } from '../../api/community/communityService';
 import { moderationService } from '../../api/moderation/moderationService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
-import { AuthorRow, RecruitBadge, categoryLabel } from '../../components/community/PostCard';
+import { AuthorRow, RecruitBadge, postKindLabel } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { CARE_SHARE_LIABILITY_TEXT } from '../../constants/legal';
 import { LoadState } from '../../components/shop/ShopParts';
@@ -106,10 +106,10 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
     }, [post.reload]),
   );
 
-  const data = post.data;
+  const data = post.notFound ? null : post.data;
 
   return (
-    <Screen title="게시글" onBack={navigation.goBack} headerRight={data?.mine ? (
+    <Screen title="게시글" onBack={navigation.goBack} fillContent headerRight={data?.mine ? (
       <View style={styles.headerActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="게시글 수정" hitSlop={8} onPress={() => navigation.navigate('PostWrite', { postId })}>
           <MaterialCommunityIcons name="pencil-outline" size={22} color={colors.inkSoft} />
@@ -128,7 +128,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
         </Pressable>
       </View>
     ) : undefined}>
-      {!data ? <LoadState loading={post.loading} error={post.error} onRetry={post.reload} /> : (
+      {!data ? <LoadState fill loading={post.loading} error={post.error} notFound={post.notFound} empty={!post.loading && !post.error} onBack={navigation.goBack} onRetry={post.reload} /> : (
         <>
           {data.hidden ? (
             <View style={styles.hiddenBanner}>
@@ -137,10 +137,10 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             </View>
           ) : null}
           <AppCard>
-            <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${categoryLabel[data.category]}`} />
+            <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${postKindLabel(data)}`} />
             <Text style={styles.title}>{data.title}</Text>
             <Text style={styles.body}>{data.content}</Text>
-            {data.imageUrls.map((url) => <Image key={url} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}
+            {data.imageUrls.map((url, index) => <Image key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>
