@@ -12,21 +12,19 @@ import com.dangsanchaek.region.dto.RegionDtos.MyRegionResponse;
 import com.dangsanchaek.region.dto.RegionDtos.RegionSetRequest;
 import com.dangsanchaek.region.repository.UserRegionRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-/** 회원의 동네(행정동) 설정. 동네는 현재 위치로만 설정할 수 있다 (동네 인증). */
-@Slf4j
+/** 회원의 동네(행정동) 설정. 현재 위치로 인증하거나 목록에서 직접 고른다. */
 @Service
 @RequiredArgsConstructor
 public class UserRegionService {
 
     private final UserRegionRepository userRegionRepository;
-    private final RegionResolver regionResolver;
+    private final RegionService regionService;
     private final UserReader userReader;
     private final LocationConsentService locationConsentService;
 
@@ -43,24 +41,31 @@ public class UserRegionService {
         return userRegionRepository.findById(userId).map(UserRegion::getRegion);
     }
 
+    /**
+     * 동네 설정. 좌표를 보내면 현재 위치로 인증(위치정보 동의 필요), code 를 보내면 목록에서 직접 고른 동네.
+     * 좌표는 행정동을 찾는 데만 쓰고 저장하지 않는다.
+     */
     @Transactional
     public MyRegionResponse set(Long userId, RegionSetRequest request) {
         userReader.getActiveUser(userId);
-        locationConsentService.requireNotWithdrawn(userId);
         Region region;
-        try {
-            region = regionResolver.resolve(request.latitude(), request.longitude())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.REGION_NOT_FOUND));
-        } catch (RegionResolver.RegionLookupException e) {
-            log.warn("동네 조회 실패: {}", e.getMessage());
-            throw new BusinessException(ErrorCode.REGION_LOOKUP_FAILED);
+        boolean verified;
+        if (request.code() != null) {
+            region = regionService.findByCode(request.code());
+            verified = false;
+        } else if (request.latitude() != null && request.longitude() != null) {
+            locationConsentService.requireNotWithdrawn(userId);
+            region = regionService.resolveRegion(request.latitude(), request.longitude());
+            verified = true;
+        } else {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         UserRegion userRegion = userRegionRepository.findById(userId)
                 .map(existing -> {
-                    existing.change(region);
+                    existing.change(region, verified);
                     return existing;
                 })
-                .orElseGet(() -> userRegionRepository.save(new UserRegion(userId, region)));
+                .orElseGet(() -> userRegionRepository.save(new UserRegion(userId, region, verified)));
         userRegionRepository.flush();
         return MyRegionResponse.from(userRegion);
     }
@@ -70,9 +75,11 @@ public class UserRegionService {
         userRegionRepository.deleteById(event.userId());
     }
 
-    /** 위치정보 동의 철회: 위치로 인증한 동네도 지운다 (다시 동의하고 설정해야 동네 글을 볼 수 있다) */
+    /** 위치정보 동의 철회: 위치로 인증한 동네는 지운다. 직접 고른 동네는 위치정보가 아니라 남긴다 */
     @EventListener
     public void onLocationConsentWithdrawn(LocationConsentWithdrawnEvent event) {
-        userRegionRepository.deleteById(event.userId());
+        userRegionRepository.findById(event.userId())
+                .filter(UserRegion::isVerified)
+                .ifPresent(userRegionRepository::delete);
     }
 }
