@@ -1,16 +1,23 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { PostCategory, PostSummary, RecruitInfo } from '../../types/community';
+import type { PostCategory, PostSummary, PostTopic, RecruitInfo } from '../../types/community';
 import { formatMeetAt, timeAgo } from '../../utils/format';
 
 export const categoryLabel: Record<PostCategory, string> = { FREE: '자유', WALK_MATE: '산책메이트', CARE_SHARE: '케어 품앗이' };
+// 자유게시판 말머리
+export const topics: PostTopic[] = ['DAILY', 'QUESTION', 'INFO', 'BRAG'];
+export const topicLabel: Record<PostTopic, string> = { DAILY: '일상', QUESTION: '질문', INFO: '정보', BRAG: '자랑' };
+
+// 카드·상세에 보이는 분류 이름 (자유게시판은 '자유 · 질문'처럼 말머리까지)
+export const postKindLabel = (post: { category: PostCategory; topic?: PostTopic | null }) =>
+  post.topic ? `${categoryLabel[post.category]} · ${topicLabel[post.topic]}` : categoryLabel[post.category];
 
 export function PostCard({ post, onPress }: { post: PostSummary; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
       <View style={styles.copy}>
-        <Text style={styles.category}>{categoryLabel[post.category]}</Text>
+        <Text style={styles.category}>{postKindLabel(post)}</Text>
         <Text style={styles.title}>{post.title}</Text>
         {post.hidden ? <Text style={styles.hidden}>운영 정책에 따라 숨겨진 글</Text> : null}
       </View>

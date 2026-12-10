@@ -13,6 +13,10 @@ export type FacilityService = {
   // center: 보통 지도 가운데. 가까운 순으로 최대 30개
   search: (keyword: string, center: { latitude: number; longitude: number }, categories?: FacilityCategory[]) => Promise<FacilitySummary[]>;
   getDetail: (id: number) => Promise<FacilityDetail>;
+  // 내 즐겨찾기 (최근에 추가한 것부터). 추가·해제는 여러 번 해도 결과가 같다
+  getFavorites: () => Promise<FacilitySummary[]>;
+  addFavorite: (id: number) => Promise<void>;
+  removeFavorite: (id: number) => Promise<void>;
 };
 
 const joinCategories = (categories?: FacilityCategory[]) => (categories?.length ? categories.join(',') : undefined);
@@ -27,6 +31,9 @@ const httpFacilityService: FacilityService = {
       query: { q: keyword, lat: center.latitude, lng: center.longitude, categories: joinCategories(categories) },
     }),
   getDetail: (id) => apiRequest<FacilityDetail>(`/facilities/${id}`),
+  getFavorites: () => apiRequest<FacilitySummary[]>('/users/me/favorite-facilities'),
+  addFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'PUT' }),
+  removeFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'DELETE' }),
 };
 
 // 서버 없이 실행할 때: 서울시청 주변 예시 시설
@@ -54,6 +61,9 @@ const toSummary = ({ id, name, category, categoryLabel, latitude, longitude, add
 const inCategories = (facility: FacilityDetail, categories?: FacilityCategory[]) =>
   !categories?.length || categories.includes(facility.category);
 
+// 서버 없이 실행할 때의 즐겨찾기 (최근 것이 앞)
+let mockFavoriteIds: number[] = [];
+
 const mockFacilityService: FacilityService = {
   getInBounds: async (bounds, categories) => ({
     facilities: mockFacilities
@@ -72,6 +82,16 @@ const mockFacilityService: FacilityService = {
     const found = mockFacilities.find((f) => f.id === id);
     if (!found) throw new ApiError(404, 'FACILITY_NOT_FOUND', '시설 정보를 찾을 수 없습니다.');
     return found;
+  },
+  getFavorites: async () => mockFavoriteIds
+    .map((id) => mockFacilities.find((f) => f.id === id))
+    .filter((f): f is FacilityDetail => f !== undefined)
+    .map(toSummary),
+  addFavorite: async (id) => {
+    if (!mockFavoriteIds.includes(id)) mockFavoriteIds = [id, ...mockFavoriteIds];
+  },
+  removeFavorite: async (id) => {
+    mockFavoriteIds = mockFavoriteIds.filter((item) => item !== id);
   },
 };
 

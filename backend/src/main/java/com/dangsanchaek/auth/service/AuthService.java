@@ -1,5 +1,6 @@
 package com.dangsanchaek.auth.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.AuthProvider;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.domain.UserRole;
@@ -35,6 +36,7 @@ public class AuthService {
     private final AppleAuthClient appleAuthClient;
     private final EmailVerificationService emailVerificationService;
     private final EmailVerificationProperties emailVerification;
+    private final ContentFilter contentFilter;
 
     @Transactional
     public TokenResponse signup(SignupRequest request) {
@@ -49,6 +51,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         boolean nicknameSetupRequired = request.nickname() == null;
+        contentFilter.check(request.nickname());
         String nickname = nicknameSetupRequired ? nicknameGenerator.generate(null) : request.nickname().strip();
         if (!nicknameSetupRequired && userRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.NICKNAME_ALREADY_EXISTS);

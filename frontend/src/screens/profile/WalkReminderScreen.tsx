@@ -4,10 +4,12 @@ import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
+import { syncBirthdayReminder } from '../../hooks/useBirthdayReminderSync';
 import { syncWalkReminder } from '../../hooks/useWalkReminderSync';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { authStore } from '../../store/authStore';
-import { useMainDog } from '../../store/dogStore';
+import { birthdayReminder } from '../../store/birthdayReminder';
+import { useDogs, useMainDog } from '../../store/dogStore';
 import { walkReminder } from '../../store/walkReminder';
 import type { ReminderSettings } from '../../store/walkReminderSettings';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -15,16 +17,36 @@ import { notify } from '../../utils/dialog';
 
 const MINUTE_STEP = 10;
 
-// 매일 산책 알림 켜기/끄기와 시간
+// 알림 설정: 매일 산책 알림(켜기/끄기와 시간), 반려견 생일 알림
 export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkReminder'>) {
   const dogName = useMainDog()?.name;
+  const { dogs } = useDogs();
   const userId = authStore.getSession()!.user.id;
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
+  const [birthdayEnabled, setBirthdayEnabled] = useState<boolean | null>(null);
   const [blocked, setBlocked] = useState(false);
 
   useEffect(() => {
     walkReminder.load(userId).then(setSettings);
+    birthdayReminder.isEnabled(userId).then(setBirthdayEnabled);
   }, [userId]);
+
+  const toggleBirthday = async (enabled: boolean) => {
+    if (enabled && (await birthdayReminder.requestPermission()) !== 'granted') {
+      setBlocked(true);
+      return;
+    }
+    setBlocked(false);
+    setBirthdayEnabled(enabled);
+    try {
+      await birthdayReminder.setEnabled(userId, enabled);
+      syncBirthdayReminder();
+    } catch {
+      setBirthdayEnabled(!enabled);
+      notify('알림 설정을 저장하지 못했어요');
+    }
+  };
+  const birthdayDogs = (dogs ?? []).filter((dog) => dog.birthDate);
 
   const change = async (next: ReminderSettings) => {
     const previous = settings;
@@ -55,7 +77,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   };
 
   return (
-    <Screen title="산책 알림" onBack={navigation.goBack}>
+    <Screen title="알림 설정" onBack={navigation.goBack}>
       {settings ? (
         <AppCard>
           <View style={styles.row}>
@@ -73,6 +95,21 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           ) : null}
         </AppCard>
       ) : null}
+      {birthdayEnabled !== null ? (
+        <AppCard>
+          <View style={styles.row}>
+            <View style={styles.copy}>
+              <Text style={styles.label}>반려견 생일 알림</Text>
+              <Text style={styles.body}>
+                {birthdayDogs.length > 0
+                  ? `생일 아침 9시에 알려 드려요. (${birthdayDogs.map((dog) => dog.name).join(', ')})`
+                  : '반려견 정보에 생일을 입력하면 생일 아침 9시에 알려 드려요.'}
+              </Text>
+            </View>
+            <Switch accessibilityLabel="반려견 생일 알림" value={birthdayEnabled} onValueChange={toggleBirthday} trackColor={{ true: colors.orange, false: colors.line }} />
+          </View>
+        </AppCard>
+      ) : null}
       {blocked ? (
         <AppCard>
           <View style={styles.blocked}>
@@ -81,7 +118,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           </View>
         </AppCard>
       ) : null}
-      <Text style={styles.body}>30일 동안 앱을 열지 않으면 알림이 멈추고, 다시 열면 이어져요.</Text>
+      <Text style={styles.body}>산책 알림은 30일 동안 앱을 열지 않으면 멈추고, 다시 열면 이어져요.</Text>
     </Screen>
   );
 }

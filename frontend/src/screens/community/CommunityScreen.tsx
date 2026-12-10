@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
 import { AppButton } from '../../components/AppButton';
-import { PostCard, categoryLabel } from '../../components/community/PostCard';
+import { PostCard, categoryLabel, topicLabel, topics } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { FilterChips } from '../../components/FilterChips';
 import { LoadState } from '../../components/LoadState';
@@ -12,7 +12,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useMyRegion } from '../../hooks/useMyRegion';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { PostCategory } from '../../types/community';
+import type { PostCategory, PostTopic } from '../../types/community';
 import { confirmAction } from '../../utils/dialog';
 
 const filters: (PostCategory | undefined)[] = [undefined, 'FREE', 'WALK_MATE', 'CARE_SHARE'];
@@ -21,12 +21,18 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const myRegion = useMyRegion();
   const region = myRegion.region;
   const [category, setCategory] = useState<PostCategory | undefined>();
+  // 자유게시판을 골랐을 때만 말머리로 한 번 더 고를 수 있다
+  const [topic, setTopic] = useState<PostTopic | undefined>();
+  const selectCategory = (value: PostCategory | undefined) => {
+    setCategory(value);
+    setTopic(undefined);
+  };
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   // 동네를 설정해야 목록을 불러온다 (서버는 내 동네가 속한 시의 글만 준다. 천안시 동남구·서북구는 천안시로 함께)
   const posts = useAsyncData(
-    () => (region ? communityService.getPosts({ scope: 'CITY', category, keyword }) : Promise.resolve(null)),
-    [region?.city, category, keyword],
+    () => (region ? communityService.getPosts({ scope: 'CITY', category, topic, keyword }) : Promise.resolve(null)),
+    [region?.city, category, topic, keyword],
   );
 
   const changeRegion = () => confirmAction({
@@ -111,7 +117,16 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           value={keywordInput}
         />
       </View>
-      <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={setCategory} />
+      <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={selectCategory} />
+      {category === 'FREE' ? (
+        <View style={styles.filters}>
+          {[undefined, ...topics].map((value) => (
+            <Pressable key={value ?? 'ALL'} accessibilityLabel={`말머리 ${value ? topicLabel[value] : '전체'}`} accessibilityRole="button" accessibilityState={{ selected: topic === value }} onPress={() => setTopic(value)} style={[styles.topic, topic === value && styles.topicActive]}>
+              <Text style={[styles.topicText, topic === value && styles.topicTextActive]}>{value ? topicLabel[value] : '전체'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
@@ -138,6 +153,11 @@ const styles = StyleSheet.create({
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
   searchInput: { ...typography.body, color: colors.ink, flex: 1, minHeight: 44, paddingVertical: spacing.sm },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  topic: { alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.pill, justifyContent: 'center', minHeight: 34, paddingHorizontal: spacing.md },
+  topicActive: { backgroundColor: colors.orange },
+  topicText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
+  topicTextActive: { color: colors.white },
   feed: { gap: spacing.sm },
   write: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   writeText: { ...typography.label, color: colors.white, fontSize: 13, lineHeight: 18 },

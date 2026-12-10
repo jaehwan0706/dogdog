@@ -1,5 +1,6 @@
 package com.dangsanchaek.auth.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.domain.UserWithdrawnEvent;
 import com.dangsanchaek.auth.dto.AuthDtos.ChangePasswordRequest;
@@ -32,6 +33,7 @@ public class UserService {
     private final AppleAuthClient appleAuthClient;
     private final KakaoUnlinkClient kakaoUnlinkClient;
     private final GoogleRevokeClient googleRevokeClient;
+    private final ContentFilter contentFilter;
 
     @Transactional(readOnly = true)
     public UserResponse getMe(Long userId) {
@@ -43,6 +45,7 @@ public class UserService {
         User user = userReader.getActiveUser(userId);
         if (request.nickname() != null) {
             String nickname = request.nickname().strip();
+            contentFilter.check(nickname);
             if (!nickname.equals(user.getNickname()) && userRepository.existsByNickname(nickname)) {
                 throw new BusinessException(ErrorCode.NICKNAME_ALREADY_EXISTS);
             }

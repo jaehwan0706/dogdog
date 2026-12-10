@@ -55,6 +55,12 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private PostCategory category;
 
+    /** 자유게시판 말머리. FREE 가 아니면 null */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 20)
+    private PostTopic topic;
+
     @Column(nullable = false, length = 100)
     private String title;
 
@@ -107,11 +113,12 @@ public class Post extends BaseTimeEntity {
     private boolean hidden;
 
     @Builder
-    private Post(User author, Region region, PostCategory category, String title, String content,
+    private Post(User author, Region region, PostCategory category, PostTopic topic, String title, String content,
                  List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
         this.author = author;
         this.region = region == null ? null : region.copy();
         this.category = category;
+        this.topic = category == PostCategory.FREE ? (topic == null ? PostTopic.DAILY : topic) : null;
         this.title = title;
         this.content = content;
         if (imageKeys != null) this.imageKeys.addAll(imageKeys);
@@ -138,6 +145,11 @@ public class Post extends BaseTimeEntity {
     }
 
     public void changeHidden(boolean hidden) { this.hidden = hidden; }
+
+    /** 자유게시판 글만 말머리를 바꿀 수 있다 (다른 카테고리는 무시) */
+    public void changeTopic(PostTopic topic) {
+        if (category == PostCategory.FREE && topic != null) this.topic = topic;
+    }
 
     public void changeTitle(String title) { this.title = title; }
 

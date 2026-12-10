@@ -9,6 +9,7 @@ import { MapScreen } from '../screens/map/MapScreen';
 import { WalkScreen } from '../screens/walk/WalkScreen';
 import { WalkResultScreen } from '../screens/walk/WalkResultScreen';
 import { WalkHistoryScreen } from '../screens/walk/WalkHistoryScreen';
+import { FavoriteFacilitiesScreen } from '../screens/map/FavoriteFacilitiesScreen';
 import { PhotoPinListScreen } from '../screens/map/PhotoPinListScreen';
 import { WalkTimeScreen } from '../screens/course/WalkTimeScreen';
 import { CourseScreen } from '../screens/course/CourseScreen';
@@ -45,6 +46,7 @@ export type RootStackParamList = {
   WalkResult: { walkId: number };
   WalkHistory: { pickForMap?: true; dogId?: number } | undefined;
   PhotoPins: undefined;
+  FavoriteFacilities: undefined;
   WalkTime: undefined;
   // minutes: 목표 산책 시간 (추천 시간대의 권장 시간). 없으면 평소 산책 시간
   Course: { minutes?: number } | undefined;
@@ -114,6 +116,7 @@ export function RootNavigator() {
         <Stack.Screen name="WalkResult" component={WalkResultScreen} />
         <Stack.Screen name="WalkHistory" component={WalkHistoryScreen} />
         <Stack.Screen name="PhotoPins" component={PhotoPinListScreen} />
+        <Stack.Screen name="FavoriteFacilities" component={FavoriteFacilitiesScreen} />
         <Stack.Screen name="WalkTime" component={WalkTimeScreen} />
         <Stack.Screen name="Course" component={CourseScreen} />
         <Stack.Screen name="CourseMap" component={CourseMapScreen} />

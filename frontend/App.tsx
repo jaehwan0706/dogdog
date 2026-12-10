@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authService } from './src/api/auth/authService';
 import { LoadState } from './src/components/LoadState';
 import { LocationConsentHost } from './src/components/location/LocationConsentHost';
+import { useBirthdayReminderSync } from './src/hooks/useBirthdayReminderSync';
 import { useWalkReminderSync } from './src/hooks/useWalkReminderSync';
 import { legalDocFromWebPath } from './src/legal';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -61,6 +62,7 @@ function MainApp() {
 function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean }) {
   const { dogs, error } = useDogs();
   useWalkReminderSync();
+  useBirthdayReminderSync();
 
   useEffect(() => {
     dogStore.load();
