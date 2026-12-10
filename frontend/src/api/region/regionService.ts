@@ -20,6 +20,11 @@ const httpRegionService: RegionService = {
 // 서버 없이 실행할 때: 좌표와 상관없이 예시 동네
 let mockRegion: MyRegion = { region: null, updatedAt: null };
 
+// 위치 동의 철회 시 운영 API와 동일하게 예시 동네도 지운다.
+export function clearMockRegion() {
+  mockRegion = { region: null, updatedAt: null };
+}
+
 const mockRegionService: RegionService = {
   getMyRegion: async () => mockRegion,
   async setMyRegion() {

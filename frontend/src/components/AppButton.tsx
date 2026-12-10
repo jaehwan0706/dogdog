@@ -6,7 +6,7 @@ import { colors, radius, spacing, typography } from '../theme';
 type AppButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'outline';
   disabled?: boolean;
   icon?: ComponentProps<typeof Ionicons>['name'];
 };
@@ -23,11 +23,11 @@ export function AppButton({ label, onPress, variant = 'primary', disabled = fals
         styles.base,
         styles[variant],
         pressed && styles.pressed,
-        disabled && styles.disabled,
+        disabled && (variant === 'outline' ? styles.outlineDisabled : styles.disabled),
       ]}
     >
-      {icon ? <Ionicons name={icon} size={19} color={variant === 'primary' ? colors.white : colors.ink} /> : null}
-      <Text style={[styles.label, variant === 'primary' ? styles.primaryLabel : styles.secondaryLabel]}>
+      {icon ? <Ionicons name={icon} size={19} color={variant === 'primary' ? colors.white : variant === 'outline' ? colors.orangeDeep : colors.ink} /> : null}
+      <Text style={[styles.label, variant === 'primary' ? styles.primaryLabel : variant === 'outline' ? styles.outlineLabel : styles.secondaryLabel]}>
         {label}
       </Text>
     </Pressable>
@@ -47,9 +47,12 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.orange },
   secondary: { backgroundColor: colors.ivorySoft },
   ghost: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  outline: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.orange },
   label: { ...typography.body, flexShrink: 1, fontWeight: '700', textAlign: 'center' },
   primaryLabel: { color: colors.white },
   secondaryLabel: { color: colors.ink },
+  outlineLabel: { color: colors.orangeDeep },
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.45 },
+  outlineDisabled: { opacity: 0.7, borderColor: colors.inkFaint },
 });

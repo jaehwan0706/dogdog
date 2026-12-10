@@ -21,13 +21,16 @@ import { formatDistance } from '../../utils/geo';
 // 맞춤 산책 코스: 주변 공원(공공데이터)과 내가 걸었던 길 중 목표 시간에 맞는 코스. 고르면 지도에 표시
 export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
   const minutes = route.params?.minutes;
-  const location = useApproxLocation(true);
+  // 추천 목록은 홈과 같은 대략적 위치로 조회한다. 정밀 GPS가 안 잡혀도
+  // 추천 자체는 실행하고, 지도 위 내 위치만 실시간 GPS로 표시한다.
+  const location = useApproxLocation();
   const isFocused = useIsFocused();
   const liveLocation = useCurrentLocation(isFocused && location.status === 'granted');
   const position = location.location;
+  const [expanded, setExpanded] = useState(false);
   const recommendation = useAsyncData(
-    () => (position ? courseService.recommend(position, minutes) : Promise.resolve(null)),
-    [position?.latitude, position?.longitude, minutes],
+    () => (position ? courseService.recommend(position, minutes, expanded) : Promise.resolve(null)),
+    [position?.latitude, position?.longitude, minutes, expanded],
   );
   const data = recommendation.data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           목표 {data.targetMinutes}분 · 약 {formatDistance(data.targetMeters)}
           {minutes ? ' (날씨를 반영한 권장 시간)' : ' (평소 산책 시간)'}
         </Text>
+        {expanded ? <Text style={styles.rangeHint}>넓은 범위에서 찾고 있어요. 조금 먼 코스는 거리와 이동 시간을 확인해 주세요.</Text> : null}
         <FilterChips<CourseType> options={[{ value: undefined, label: '전체' }, { value: 'PARK', label: '공원' }, { value: 'MY_ROUTE', label: '내가 걸었던 길' }]} value={category} onChange={value => { setCategory(value); setSelectedId(null); }} />
         <View style={styles.mapCard}>
           <NaverWebMap
@@ -84,7 +88,11 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           />
         </View>
         {courses.length === 0 ? (
-          <LoadState empty emptyText={category === 'MY_ROUTE' ? '추천할 산책 기록이 없어요' : '근처에서 추천 코스를 찾지 못했어요'} description={category === 'MY_ROUTE' ? '다른 카테고리나 지도에서 주변 시설을 둘러보세요.' : '걸어서 갈 만한 거리(1.5km) 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.'} icon="map-outline" />
+          <View style={styles.emptyCourses}>
+            <LoadState empty emptyText={category === 'MY_ROUTE' ? '추천할 산책 기록이 없어요' : '근처에서 추천 코스를 찾지 못했어요'} description={category === 'MY_ROUTE' ? '다른 카테고리나 지도에서 주변 시설을 둘러보세요.' : expanded ? '넓힌 범위(3km)에서도 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.' : '가까운 공원이 없어요. 검색 범위를 조금 넓혀볼 수 있어요.'} icon="map-outline" />
+            {category !== 'MY_ROUTE' && !expanded ? <AppButton label="검색 범위 넓혀 보기" icon="search-outline" variant="outline" onPress={() => { setSelectedId(null); setExpanded(true); }} /> : null}
+            {category !== 'MY_ROUTE' && expanded ? <AppButton label="다시 검색하기" variant="outline" onPress={recommendation.reload} /> : null}
+          </View>
         ) : courses.map((course, index) => (
           <View key={course.id} style={styles.courseItem}>
             <CourseCard course={course} rank={allCourses?.findIndex(item => item.id === course.id) ?? index} selected={course.id === selected?.id} onPress={() => setSelectedId(course.id)} />
@@ -159,6 +167,8 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.ink },
   actionSpacing: { marginTop: spacing.md },
   target: { ...typography.label, color: colors.inkSoft, backgroundColor: colors.ivorySoft, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  rangeHint: { ...typography.label, color: colors.inkSoft, fontWeight: '400' },
+  emptyCourses: { gap: spacing.sm },
   mapCard: { borderRadius: radius.xl, height: 236, overflow: 'hidden', borderColor: colors.line, borderWidth: 1 },
   map: { flex: 1 },
   card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.lg },

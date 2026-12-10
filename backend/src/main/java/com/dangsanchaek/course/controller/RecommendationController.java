@@ -27,12 +27,13 @@ public class RecommendationController {
         return recommendationService.recommendTimes(userId, lat, lng, dogId);
     }
 
-    /** 주변 공원·내가 걸었던 길 중 목표 시간(minutes, 없으면 평소 산책 시간)에 맞는 코스 */
+    /** 주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스. expanded=true이면 가까운 공원이 없을 때 범위를 넓힌다. */
     @GetMapping("/recommendations/courses")
     public CourseRecommendationResponse courses(@LoginUser Long userId,
                                                 @RequestParam double lat,
                                                 @RequestParam double lng,
-                                                @RequestParam(required = false) Integer minutes) {
-        return courseRecommendationService.recommend(userId, lat, lng, minutes);
+                                                @RequestParam(required = false) Integer minutes,
+                                                @RequestParam(defaultValue = "false") boolean expanded) {
+        return courseRecommendationService.recommend(userId, lat, lng, minutes, expanded);
     }
 }

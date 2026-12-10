@@ -4,39 +4,60 @@ import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
+import com.dangsanchaek.moderation.domain.UserBlock;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.domain.Specification;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
-public interface PostRepository extends JpaRepository<Post, Long> {
+public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificationExecutor<Post> {
 
     /**
      * 목록: 관리자 숨김 글과 viewer 가 차단한 사용자의 글은 제외 (viewerId 가 null 이면 비로그인).
      * regionCode / cityCode 가 있으면 그 동네(행정동) / 시 글만. 동네가 없는 예전 글은 이때 빠진다.
      */
+    // 선택하지 않은 필터는 쿼리에 넣지 않는다. PostgreSQL에서 타입이 없는 NULL
+    // 파라미터의 IS NULL 비교로 목록 조회가 실패하는 문제를 피한다.
+    default Page<Post> search(Long viewerId, String regionCode, String cityCode, PostCategory category,
+                             PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
+        return findAll((root, query, cb) -> {
+            List<Predicate> filters = new ArrayList<>();
+            filters.add(cb.isFalse(root.get("hidden")));
+            if (viewerId != null) {
+                var blocked = query.subquery(Long.class);
+                var block = blocked.from(UserBlock.class);
+                blocked.select(block.get("blockedId")).where(cb.equal(block.get("blockerId"), viewerId));
+                filters.add(cb.not(root.get("author").get("id").in(blocked)));
+            }
+            if (regionCode != null) filters.add(cb.equal(root.get("region").get("code"), regionCode));
+            if (cityCode != null) filters.add(cb.equal(root.get("region").get("cityCode"), cityCode));
+            if (category != null) filters.add(cb.equal(root.get("category"), category));
+            if (topic != null) filters.add(cb.equal(root.get("topic"), topic));
+            if (recruitStatus != null) filters.add(cb.equal(root.get("recruitStatus"), recruitStatus));
+            if (keyword != null) {
+                String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
+                filters.add(cb.or(cb.like(cb.lower(root.get("title")), pattern),
+                        cb.like(cb.lower(root.get("content")), pattern)));
+            }
+            return cb.and(filters.toArray(Predicate[]::new));
+        }, pageable);
+    }
+
+    @Override
     @EntityGraph(attributePaths = "author")
-    @Query("""
-            select p from Post p
-            where p.hidden = false
-              and (:viewerId is null or p.author.id not in
-                   (select b.blockedId from UserBlock b where b.blockerId = :viewerId))
-              and (:regionCode is null or p.region.code = :regionCode)
-              and (:cityCode is null or p.region.cityCode = :cityCode)
-              and (:category is null or p.category = :category)
-              and (:topic is null or p.topic = :topic)
-              and (:recruitStatus is null or p.recruitStatus = :recruitStatus)
-              and (:keyword is null or lower(p.title) like lower(concat('%', cast(:keyword as String), '%'))
-                                    or lower(p.content) like lower(concat('%', cast(:keyword as String), '%')))
-            """)
-    Page<Post> search(Long viewerId, String regionCode, String cityCode, PostCategory category, PostTopic topic,
-                      RecruitStatus recruitStatus, String keyword, Pageable pageable);
+    Page<Post> findAll(Specification<Post> spec, Pageable pageable);
 
     /** 이 사진 key 들 중 postId 가 아닌 다른 글에 이미 붙어 있는 것이 있는지 (다른 사람 사진을 가져다 쓰지 못하게) */
     @Query("""

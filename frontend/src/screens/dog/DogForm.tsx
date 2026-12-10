@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dogService } from '../../api/dog/dogService';
 import { AppButton } from '../../components/AppButton';
@@ -16,8 +16,16 @@ import type { PhotoCrop, ProfilePhotoSource } from '../../utils/profilePhotoCrop
 
 const profilePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
 
-// 반려견 등록(온보딩·추가)과 수정에서 같이 쓰는 입력 폼. 저장에 성공하면 dogStore 에 반영하고 onSaved 호출
-export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel: string; onSaved: (dog: Dog) => void }) {
+type DogFormProps = {
+  dog?: Dog;
+  submitLabel: string;
+  onSaved: (dog: Dog) => void;
+  additionalSubmit?: { label: string; onSaved: (dog: Dog) => void };
+  skip?: { label: string; onPress: () => void };
+};
+
+// 반려견 등록(온보딩·추가)과 수정에서 같이 쓰는 입력 폼. 저장에 성공하면 dogStore 에 반영하고 선택한 다음 동작을 호출한다.
+export function DogForm({ dog, submitLabel, onSaved, additionalSubmit, skip }: DogFormProps) {
   const [name, setName] = useState(dog?.name ?? '');
   const [breed, setBreed] = useState(dog?.breed ?? '');
   const [gender, setGender] = useState<DogGender | undefined>(dog?.gender ?? undefined);
@@ -31,6 +39,7 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [selectingPhoto, setSelectingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const busy = saving || selectingPhoto || Boolean(editingPhoto);
   const hasSavedPhoto = Boolean(dog?.profileImageUrl);
@@ -56,8 +65,8 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
     }
   };
 
-  const save = async () => {
-    if (busy) return;
+  const save = async (afterSave: (dog: Dog) => void) => {
+    if (busy || savingRef.current || !name.trim()) return;
     if (birthDate && !isValidDate(birthDate)) {
       setError('생일을 다시 확인해 주세요. 숫자 8자리로 입력하면 돼요. (예: 20230501)');
       return;
@@ -68,15 +77,17 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
       return;
     }
     const input: DogInput = { name: name.trim(), breed: breed.trim() || undefined, gender, birthDate: birthDate || undefined, weightKg, neutered };
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
       const saved = dog ? await dogService.updateDog(dog.id, input, photo, useDefaultPhoto) : await dogService.createDog(input, photo);
       dogStore.upsert(saved);
-      onSaved(saved);
+      afterSave(saved);
     } catch (e) {
       setError(e instanceof Error ? e.message : '저장하지 못했어요.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -133,7 +144,13 @@ export function DogForm({ dog, submitLabel, onSaved }: { dog?: Dog; submitLabel:
         </View>
       </Field>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <AppButton disabled={!name.trim() || busy} label={saving ? '저장 중…' : submitLabel} onPress={save} />
+      <View style={styles.submitActions}>
+        <AppButton disabled={!name.trim() || busy} label={saving ? '저장 중…' : submitLabel} onPress={() => save(onSaved)} />
+        {additionalSubmit ? (
+          <AppButton disabled={!name.trim() || busy} icon="add-outline" variant="outline" label={additionalSubmit.label} onPress={() => save(additionalSubmit.onSaved)} />
+        ) : null}
+        {skip ? <AppButton disabled={busy} label={skip.label} variant="ghost" onPress={skip.onPress} /> : null}
+      </View>
       {editingPhoto ? (
         <ProfilePhotoEditor
           source={editingPhoto.source}
@@ -165,6 +182,7 @@ function Choice({ label, active, onPress }: { label: string; active: boolean; on
 
 const styles = StyleSheet.create({
   form: { gap: spacing.lg },
+  submitActions: { gap: spacing.sm },
   photoRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.lg },
   photoActions: { alignItems: 'flex-start', flex: 1 },
   photoButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md },

@@ -78,6 +78,9 @@ public class CourseRecommendationService {
      * (직선 1.5km 라도 강·큰길을 돌아가면 걷는 길은 2.5km 넘게 나온다). 경로를 못 받은 공원은 직선 × 우회 계수로 추정
      */
     static final double MAX_ONE_WAY_WALK_METERS = 2000;
+    /** 가까운 공원이 없고 사용자가 범위를 넓힌 경우에만 이전 3km 탐색 범위를 허용한다. */
+    static final double EXPANDED_RADIUS_METERS = 3000;
+    static final double EXPANDED_MAX_ONE_WAY_WALK_METERS = 4000;
     static final int RECENT_WALKS = 30;
     static final int PATH_MAX_POINTS = 150;
     /** 실제 걷는 길로 거리를 다시 재는 공원 수 (TMAP 호출 수) */
@@ -98,7 +101,7 @@ public class CourseRecommendationService {
     }
 
     /** minutes: 목표 산책 시간 (앱은 추천 시간대의 권장 시간을 넘긴다). 없으면 평소 산책 시간 */
-    public CourseRecommendationResponse recommend(Long userId, double latitude, double longitude, Integer minutes) {
+    public CourseRecommendationResponse recommend(Long userId, double latitude, double longitude, Integer minutes, boolean expanded) {
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
                 || (minutes != null && (minutes < 5 || minutes > 180))) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -118,7 +121,7 @@ public class CourseRecommendationService {
                 .stream().collect(Collectors.groupingBy(WalkPoint::getWalkId));
 
         List<Scored> scored = new ArrayList<>();
-        scored.addAll(parkCourses(latitude, longitude, targetMeters, pace, habit, routes));
+        scored.addAll(parkCourses(latitude, longitude, targetMeters, pace, habit, routes, expanded));
         scored.addAll(myRouteCourses(latitude, longitude, targetMeters, pace, recent, routes));
         List<CourseResponse> courses = scored.stream()
                 .sorted(Comparator.comparingDouble(Scored::score).reversed())
@@ -134,17 +137,19 @@ public class CourseRecommendationService {
      * 반경 FALLBACK_RADIUS_METERS 까지 넓혀 가까운 공원을 '목표보다 먼 코스'로 표시해 준다.
      */
     private List<Scored> parkCourses(double lat, double lng, double targetMeters, double pace, WalkHabit habit,
-                                     Map<Long, List<WalkPoint>> routes) {
+                                     Map<Long, List<WalkPoint>> routes, boolean expanded) {
         // 왕복이므로 편도 직선거리는 목표의 절반을 우회 계수로 나눈 정도까지
         double reach = targetMeters / 2 / DETOUR_FACTOR;
-        List<Scored> picked = scanParks(lat, lng, Math.clamp(reach * 1.3, MIN_RADIUS_METERS, MAX_RADIUS_METERS), targetMeters, pace, habit, routes, false);
-        return picked.isEmpty()
-                ? scanParks(lat, lng, FALLBACK_RADIUS_METERS, targetMeters, pace, habit, routes, true)
-                : picked;
+        List<Scored> picked = scanParks(lat, lng, Math.clamp(reach * 1.3, MIN_RADIUS_METERS, MAX_RADIUS_METERS), targetMeters, pace, habit, routes, false, false);
+        if (!picked.isEmpty()) return picked;
+        picked = scanParks(lat, lng, FALLBACK_RADIUS_METERS, targetMeters, pace, habit, routes, true, false);
+        if (!picked.isEmpty() || !expanded) return picked;
+        return scanParks(lat, lng, EXPANDED_RADIUS_METERS, targetMeters, pace, habit, routes, true, true);
     }
 
     private List<Scored> scanParks(double lat, double lng, double radius, double targetMeters, double pace,
-                                   WalkHabit habit, Map<Long, List<WalkPoint>> routes, boolean beyondTarget) {
+                                   WalkHabit habit, Map<Long, List<WalkPoint>> routes, boolean beyondTarget, boolean expanded) {
+        double maxOneWayMeters = expanded ? EXPANDED_MAX_ONE_WAY_WALK_METERS : MAX_ONE_WAY_WALK_METERS;
         double lngScale = Math.pow(Math.cos(Math.toRadians(lat)), 2);
         double dLat = radius / METERS_PER_DEGREE;
         double dLng = radius / (METERS_PER_DEGREE * Math.cos(Math.toRadians(lat)));
@@ -168,11 +173,11 @@ public class CourseRecommendationService {
             double inside = Math.min(1500, parkRadius * 2);
             double oneWay = Math.max(0, straight - parkRadius) * DETOUR_FACTOR;
             // 검색 범위는 네모라 모서리 쪽은 반경보다 멀다 → 원 안만
-            if (straight > radius || oneWay > MAX_ONE_WAY_WALK_METERS) continue;
+            if (straight > radius || oneWay > maxOneWayMeters) continue;
             double total = 2 * oneWay + inside;
             if (!beyondTarget && total > targetMeters * 1.8) continue;
             candidates.add(new Candidate(park, straight, parkRadius, scorePark(park, straight, parkRadius, total, null,
-                    targetMeters, pace, habit, routes, facilities, beyondTarget && total > targetMeters * 1.8)));
+                    targetMeters, pace, habit, routes, facilities, beyondTarget && total > targetMeters * 1.8, expanded)));
         }
         candidates.sort(Comparator.comparingDouble((Candidate c) -> c.estimated().score()).reversed());
 
@@ -189,10 +194,10 @@ public class CourseRecommendationService {
                 continue;
             }
             // 실제 걷는 길이 너무 길면(강·큰길 우회) 뺀다
-            if (route.get().distanceMeters() > MAX_ONE_WAY_WALK_METERS) continue;
+            if (route.get().distanceMeters() > maxOneWayMeters) continue;
             double total = 2.0 * route.get().distanceMeters();
             ranked.add(scorePark(c.park(), c.straight(), c.parkRadius(), total, route.get(), targetMeters, pace, habit,
-                    routes, facilities, beyondTarget && total > targetMeters * 1.8));
+                    routes, facilities, beyondTarget && total > targetMeters * 1.8, expanded));
         }
 
         List<Scored> picked = new ArrayList<>();
@@ -234,7 +239,7 @@ public class CourseRecommendationService {
      */
     private Scored scorePark(Park park, double straight, double parkRadius, double total, WalkingRoute route,
                              double targetMeters, double pace, WalkHabit habit, Map<Long, List<WalkPoint>> routes,
-                             List<Facility> facilities, boolean tooFar) {
+                             List<Facility> facilities, boolean tooFar, boolean expanded) {
         List<Factor> factors = new ArrayList<>();
         factors.add(distanceFactor(total, targetMeters));
 
@@ -285,6 +290,9 @@ public class CourseRecommendationService {
         if (tooFar) {
             // 주의 문구는 맨 앞에, 이유는 3개까지
             reasons.addFirst("목표(" + formatMeters(targetMeters) + ")보다 먼 코스예요. 가까운 공원이 없어요");
+            if (reasons.size() > 3) reasons.removeLast();
+        } else if (expanded) {
+            reasons.addFirst("가까운 공원이 없어 넓힌 범위에서 추천해요");
             if (reasons.size() > 3) reasons.removeLast();
         }
         CourseResponse course = new CourseResponse("park-" + park.getId(), CourseType.PARK, park.getName(),

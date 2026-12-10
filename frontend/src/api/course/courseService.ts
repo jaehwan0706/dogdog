@@ -5,12 +5,12 @@ import { distanceMeters } from '../../utils/geo';
 
 export type CourseService = {
   // minutes: 목표 산책 시간 (보통 추천 시간대의 권장 시간). 생략하면 서버가 평소 산책 시간으로
-  recommend: (position: { latitude: number; longitude: number }, minutes?: number) => Promise<CourseRecommendation>;
+  recommend: (position: { latitude: number; longitude: number }, minutes?: number, expanded?: boolean) => Promise<CourseRecommendation>;
 };
 
 const httpCourseService: CourseService = {
-  recommend: ({ latitude, longitude }, minutes) =>
-    apiRequest<CourseRecommendation>('/recommendations/courses', { query: { lat: latitude, lng: longitude, minutes } }),
+  recommend: ({ latitude, longitude }, minutes, expanded) =>
+    apiRequest<CourseRecommendation>('/recommendations/courses', { query: { lat: latitude, lng: longitude, minutes, expanded: expanded ? 'true' : undefined } }),
 };
 
 // 서버 없이 실행할 때: 내 위치 주변 예시 공원 두 곳

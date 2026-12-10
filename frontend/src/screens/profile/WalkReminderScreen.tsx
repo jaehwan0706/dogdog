@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { isMockAuth } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
@@ -25,6 +26,10 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [birthdayEnabled, setBirthdayEnabled] = useState<boolean | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // 서버 없이 실행하는 웹 미리보기에서만 기존 시간 설정 UI를 체험할 수 있다.
+  const preview = Platform.OS === 'web' && isMockAuth;
+  const canConfigureWalk = walkReminder.supported || preview;
+  const canConfigureBirthday = birthdayReminder.supported || preview;
 
   useEffect(() => {
     walkReminder.load(userId).then(setSettings);
@@ -32,7 +37,8 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   }, [userId]);
 
   const toggleBirthday = async (enabled: boolean) => {
-    if (enabled && (await birthdayReminder.requestPermission()) !== 'granted') {
+    if (!canConfigureBirthday) return;
+    if (enabled && !preview && (await birthdayReminder.requestPermission()) !== 'granted') {
       setBlocked(true);
       return;
     }
@@ -61,8 +67,8 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   };
 
   const toggle = async (enabled: boolean) => {
-    if (!settings) return;
-    if (enabled && (await walkReminder.requestPermission()) !== 'granted') {
+    if (!settings || !canConfigureWalk) return;
+    if (enabled && !preview && (await walkReminder.requestPermission()) !== 'granted') {
       setBlocked(true);
       return;
     }
@@ -77,7 +83,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   };
 
   return (
-    <Screen title="알림 설정" onBack={navigation.goBack}>
+    <Screen title="산책 알림 설정" onBack={navigation.goBack}>
       {settings ? (
         <AppCard>
           <View style={styles.row}>
@@ -85,7 +91,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
               <Text style={styles.label}>매일 산책 알림</Text>
               <Text style={styles.body}>오늘 산책 기록이 있으면 알리지 않아요.</Text>
             </View>
-            <Switch accessibilityLabel="매일 산책 알림" value={settings.enabled} onValueChange={toggle} trackColor={{ true: colors.orange, false: colors.line }} />
+            <Switch accessibilityLabel="매일 산책 알림" disabled={!canConfigureWalk} value={settings.enabled} onValueChange={toggle} trackColor={{ true: colors.orange, false: colors.line }} />
           </View>
           {settings.enabled ? (
             <View style={styles.time}>
@@ -106,7 +112,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
                   : '반려견 정보에 생일을 입력하면 생일 아침 9시에 알려 드려요.'}
               </Text>
             </View>
-            <Switch accessibilityLabel="반려견 생일 알림" value={birthdayEnabled} onValueChange={toggleBirthday} trackColor={{ true: colors.orange, false: colors.line }} />
+            <Switch accessibilityLabel="반려견 생일 알림" disabled={!canConfigureBirthday} value={birthdayEnabled} onValueChange={toggleBirthday} trackColor={{ true: colors.orange, false: colors.line }} />
           </View>
         </AppCard>
       ) : null}
@@ -118,7 +124,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           </View>
         </AppCard>
       ) : null}
-      <Text style={styles.body}>산책 알림은 30일 동안 앱을 열지 않으면 멈추고, 다시 열면 이어져요.</Text>
+      <Text style={styles.body}>{walkReminder.supported ? '산책 알림은 30일 동안 앱을 열지 않으면 멈추고, 다시 열면 이어져요.' : preview ? '웹 미리보기에서는 산책 시간·생일 알림 설정을 체험할 수 있어요. 실제 예약 알림은 휴대폰 앱에서만 받아요.' : '웹에서는 예약 알림을 지원하지 않아요. 휴대폰 앱에서 산책 시간과 생일 알림을 설정해 주세요.'}</Text>
     </Screen>
   );
 }
