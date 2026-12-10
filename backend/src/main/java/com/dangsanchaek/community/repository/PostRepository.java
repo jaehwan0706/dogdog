@@ -2,6 +2,7 @@ package com.dangsanchaek.community.repository;
 
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -29,11 +30,12 @@ public interface PostRepository extends JpaRepository<Post, Long> {
               and (:regionCode is null or p.region.code = :regionCode)
               and (:cityCode is null or p.region.cityCode = :cityCode)
               and (:category is null or p.category = :category)
+              and (:topic is null or p.topic = :topic)
               and (:recruitStatus is null or p.recruitStatus = :recruitStatus)
               and (:keyword is null or lower(p.title) like lower(concat('%', cast(:keyword as String), '%'))
                                     or lower(p.content) like lower(concat('%', cast(:keyword as String), '%')))
             """)
-    Page<Post> search(Long viewerId, String regionCode, String cityCode, PostCategory category,
+    Page<Post> search(Long viewerId, String regionCode, String cityCode, PostCategory category, PostTopic topic,
                       RecruitStatus recruitStatus, String keyword, Pageable pageable);
 
     /** 이 사진 key 들 중 postId 가 아닌 다른 글에 이미 붙어 있는 것이 있는지 (다른 사람 사진을 가져다 쓰지 못하게) */

@@ -5,6 +5,7 @@ import com.dangsanchaek.community.domain.Comment;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostParticipant;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.region.dto.RegionDtos.PostRegionResponse;
 import jakarta.validation.constraints.DecimalMax;
@@ -31,6 +32,8 @@ public final class PostDtos {
      */
     public record PostCreateRequest(
             @NotNull(message = "카테고리를 선택해 주세요. (FREE, WALK_MATE, CARE_SHARE)") PostCategory category,
+            /** 자유게시판 말머리 (DAILY, QUESTION, INFO, BRAG). 생략하면 DAILY, 다른 카테고리는 무시 */
+            PostTopic topic,
             @NotBlank(message = "제목을 입력해 주세요.") @Size(max = 100, message = "제목은 100자 이하여야 합니다.") String title,
             @NotBlank(message = "내용을 입력해 주세요.") @Size(max = 5000, message = "내용은 5000자 이하여야 합니다.") String content,
             /** POST /posts/images 로 올리고 받은 key (순서대로 보여준다) */
@@ -51,6 +54,8 @@ public final class PostDtos {
 
     /** 부분 수정: null 인 필드는 변경하지 않는다. 카테고리는 변경 불가. */
     public record PostUpdateRequest(
+            /** 자유게시판 글의 말머리 변경 */
+            PostTopic topic,
             @Size(min = 1, max = 100) String title,
             @Size(min = 1, max = 5000) String content,
             /** 보내면 사진 목록 전체를 이 순서로 바꾼다 (기존 사진은 상세의 imageKeys 를 그대로 보내면 유지) */
@@ -101,6 +106,7 @@ public final class PostDtos {
     public record PostSummaryResponse(
             Long id,
             PostCategory category,
+            PostTopic topic,
             PostRegionResponse region,
             String title,
             String contentPreview,
@@ -117,7 +123,7 @@ public final class PostDtos {
             String content = post.getContent();
             String preview = content.length() > 100 ? content.substring(0, 100) + "…" : content;
             String thumbnail = post.getImageKeys().isEmpty() ? null : imageUrl.apply(post.getImageKeys().getFirst());
-            return new PostSummaryResponse(post.getId(), post.getCategory(), PostRegionResponse.from(post.getRegion()),
+            return new PostSummaryResponse(post.getId(), post.getCategory(), post.getTopic(), PostRegionResponse.from(post.getRegion()),
                     post.getTitle(), preview, thumbnail,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(), post.getCommentCount(), likedByMe,
                     post.isHidden(), RecruitInfo.from(post), post.getCreatedAt());
@@ -127,6 +133,7 @@ public final class PostDtos {
     public record PostDetailResponse(
             Long id,
             PostCategory category,
+            PostTopic topic,
             PostRegionResponse region,
             String title,
             String content,
@@ -148,7 +155,7 @@ public final class PostDtos {
         public static PostDetailResponse of(Post post, boolean likedByMe, boolean mine, boolean participating,
                                             UnaryOperator<String> imageUrl) {
             List<String> keys = List.copyOf(post.getImageKeys());
-            return new PostDetailResponse(post.getId(), post.getCategory(), PostRegionResponse.from(post.getRegion()),
+            return new PostDetailResponse(post.getId(), post.getCategory(), post.getTopic(), PostRegionResponse.from(post.getRegion()),
                     post.getTitle(), post.getContent(), keys.stream().map(imageUrl).toList(), keys,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
                     post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), RecruitInfo.from(post),

@@ -6,7 +6,7 @@ import { communityService } from '../../api/community/communityService';
 import { moderationService } from '../../api/moderation/moderationService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
-import { AuthorRow, RecruitBadge, categoryLabel } from '../../components/community/PostCard';
+import { AuthorRow, RecruitBadge, postKindLabel } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { CARE_SHARE_LIABILITY_TEXT } from '../../constants/legal';
 import { LoadState } from '../../components/shop/ShopParts';
@@ -137,7 +137,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             </View>
           ) : null}
           <AppCard>
-            <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${categoryLabel[data.category]}`} />
+            <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${postKindLabel(data)}`} />
             <Text style={styles.title}>{data.title}</Text>
             <Text style={styles.body}>{data.content}</Text>
             {data.imageUrls.map((url, index) => <Image key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}

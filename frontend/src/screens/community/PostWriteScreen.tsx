@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
 import { AppButton } from '../../components/AppButton';
-import { categoryLabel } from '../../components/community/PostCard';
+import { categoryLabel, topicLabel, topics } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { CARE_SHARE_LIABILITY_TEXT } from '../../constants/legal';
 import { LoadState } from '../../components/shop/ShopParts';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { PostCategory } from '../../types/community';
+import type { PostCategory, PostTopic } from '../../types/community';
 import type { PickedPhoto } from '../../types/photoPin';
 import { formatDateTimeInput, isValidDate } from '../../utils/format';
 import { pickPhoto, pickPhotos } from '../../utils/pickPhoto';
@@ -28,6 +28,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   const [loading, setLoading] = useState(isEdit);
   const [originalMeetAt, setOriginalMeetAt] = useState('');
   const [category, setCategory] = useState<PostCategory>('FREE');
+  const [topic, setTopic] = useState<PostTopic>('DAILY');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [meetAt, setMeetAt] = useState('');
@@ -46,6 +47,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       .then((post) => {
         const meet = post.recruit ? post.recruit.meetAt.slice(0, 16).replace('T', ' ') : '';
         setCategory(post.category);
+        if (post.topic) setTopic(post.topic);
         setTitle(post.title);
         setContent(post.content);
         setMeetAt(meet);
@@ -107,6 +109,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       const meetAtValue = `${meetAt.replace(' ', 'T')}:00`;
       if (postId !== undefined) {
         await communityService.updatePost(postId, {
+          ...(category === 'FREE' && { topic }),
           title: title.trim(),
           content: content.trim(),
           imageKeys,
@@ -118,6 +121,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       }
       const post = await communityService.createPost({
         category,
+        ...(category === 'FREE' && { topic }),
         title: title.trim(),
         content: content.trim(),
         imageKeys,
@@ -143,6 +147,15 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
           </Pressable>
         ))}
       </View>
+      {category === 'FREE' ? (
+        <View style={styles.topics}>
+          {topics.map((value) => (
+            <Pressable key={value} accessibilityLabel={`말머리 ${topicLabel[value]}`} accessibilityRole="button" accessibilityState={{ selected: topic === value }} onPress={() => setTopic(value)} style={[styles.topic, topic === value && styles.topicActive]}>
+              <Text style={[styles.topicText, topic === value && styles.topicTextActive]}>{topicLabel[value]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <TextInput maxLength={100} onChangeText={setTitle} placeholder="제목" placeholderTextColor={colors.inkFaint} style={styles.input} value={title} />
       <TextInput maxLength={5000} multiline onChangeText={setContent} placeholder={isRecruit ? '어디서, 어떻게 함께할지 알려주세요.' : '산책 이야기를 나눠보세요.'} placeholderTextColor={colors.inkFaint} style={[styles.input, styles.content]} textAlignVertical="top" value={content} />
       <View style={styles.photoSection}>
@@ -201,6 +214,11 @@ const styles = StyleSheet.create({
   categoryActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
   categoryText: { color: colors.inkSoft, ...typography.label },
   categoryTextActive: { color: colors.orange },
+  topics: { flexDirection: 'row', gap: spacing.xs },
+  topic: { alignItems: 'center', backgroundColor: colors.white, borderRadius: 99, flex: 1, minHeight: 36, justifyContent: 'center' },
+  topicActive: { backgroundColor: colors.orange },
+  topicText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
+  topicTextActive: { color: colors.white },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg, ...typography.body },
   content: { minHeight: 180, paddingTop: spacing.md },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
