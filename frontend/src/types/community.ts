@@ -18,7 +18,8 @@ export type RegionOption = { code: string; name: string };
 export type RegionOptions = { level: RegionLevel; items: RegionOption[] };
 
 // 목록 범위: 내 시 전체(CITY, 앱 기본) / 내 행정동만(DONG, 서버만 지원)
-export type RegionScope = 'CITY' | 'DONG';
+// ALL: 지역 상관없이 전체 글 (관리자만)
+export type RegionScope = 'CITY' | 'DONG' | 'ALL';
 
 export type Author = { id: number; nickname: string; profileImageUrl: string | null };
 
