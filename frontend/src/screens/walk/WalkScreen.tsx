@@ -350,13 +350,20 @@ function Overlay({ children }: { children: React.ReactNode }) {
   );
 }
 
+const FRIEND_COUNTS = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+
 function WalkDogSelection({ dogs, selectedIds, onChange, onCancel, onConfirm }: { dogs: Dog[]; selectedIds: number[]; onChange: (ids: number[]) => void; onCancel: () => void; onConfirm: () => void }) {
   const allSelected = dogs.length > 0 && dogs.every(dog => selectedIds.includes(dog.id));
+  const selectedNames = dogs.filter(dog => selectedIds.includes(dog.id)).map(dog => dog.name);
+  const selectionLabel = selectedNames.length ? `함께할 친구: ${selectedNames.join(' · ')}` : '함께할 친구를 골라주세요';
+  const startLabel = selectedIds.length
+    ? FRIEND_COUNTS[selectedIds.length] ? `${FRIEND_COUNTS[selectedIds.length]} 친구와 산책 시작하기` : '선택한 친구들과 산책 시작하기'
+    : '함께할 친구를 선택해 주세요';
   return (
     <View style={styles.selectionScreen} accessibilityViewIsModal>
-      <Screen title="함께 산책할 반려견" subtitle="같이 걸을 아이를 한 마리 이상 선택해 주세요." onBack={onCancel} scroll={false} edges={['top', 'bottom', 'left', 'right']}>
+      <Screen title="함께 산책할 반려견" subtitle="오늘 함께 걸을 친구를 선택해 주세요." onBack={onCancel} scroll={false} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.selectionHeader}>
-          <Text style={styles.selectionCount}>{selectedIds.length}마리 선택</Text>
+          <Text numberOfLines={1} accessibilityLabel={selectionLabel} style={styles.selectionSummary}>{selectionLabel}</Text>
           <Pressable accessibilityRole="button" onPress={() => onChange(allSelected ? [] : dogs.map(dog => dog.id))} style={styles.selectAll}>
             <Text style={styles.selectAllText}>{allSelected ? '전체 해제' : '전체 선택'}</Text>
           </Pressable>
@@ -376,7 +383,7 @@ function WalkDogSelection({ dogs, selectedIds, onChange, onCancel, onConfirm }: 
             );
           })}
         </ScrollView>
-        <AppButton label={selectedIds.length ? `${selectedIds.length}마리와 산책 시작하기` : '반려견을 선택해 주세요'} icon="footsteps-outline" disabled={selectedIds.length === 0} onPress={onConfirm} />
+        <AppButton label={startLabel} icon="footsteps-outline" disabled={selectedIds.length === 0} onPress={onConfirm} />
         <AppButton label="취소" variant="ghost" onPress={onCancel} />
       </Screen>
     </View>
@@ -471,8 +478,8 @@ function CountdownFrame({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.ivory },
   selectionScreen: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, backgroundColor: colors.ivory },
-  selectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  selectionCount: { ...typography.label, color: colors.inkSoft },
+  selectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  selectionSummary: { ...typography.label, color: colors.inkSoft, flex: 1, minWidth: 0 },
   selectAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   selectAllText: { ...typography.label, color: colors.orange },
   selectionList: { flex: 1 },

@@ -3,6 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
+import { ApiError } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
 import { PostCard, categoryLabel, topicLabel, topics } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
@@ -31,8 +32,17 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const [keyword, setKeyword] = useState('');
   // 동네를 설정해야 목록을 불러온다 (서버는 내 동네가 속한 시의 글만 준다. 천안시 동남구·서북구는 천안시로 함께)
   const posts = useAsyncData(
-    () => (region ? communityService.getPosts({ scope: 'CITY', category, topic, keyword }) : Promise.resolve(null)),
-    [region?.city, category, topic, keyword],
+    async () => {
+      if (!region) return null;
+      try {
+        return await communityService.getPosts({ scope: 'CITY', category, topic, keyword });
+      } catch (e) {
+        // 다른 화면/기기에서 동네가 지워졌으면 오류 대신 재설정 화면으로 복귀한다.
+        if (e instanceof ApiError && e.code === 'REGION_REQUIRED') void myRegion.reload();
+        throw e;
+      }
+    },
+    [region?.code, category, topic, keyword],
   );
 
   const changeRegion = () => confirmAction({
@@ -43,6 +53,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   });
 
   const write = () => {
+    if (myRegion.loading || myRegion.setting) return;
     if (region) {
       navigation.navigate('PostWrite');
       return;
@@ -59,11 +70,13 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
 
   // 상세·글쓰기에서 돌아오면 좋아요·댓글 수가 바뀌었을 수 있어 다시 불러옴 (첫 진입은 useAsyncData 가 처리)
   const focusedOnce = useRef(false);
+  const reloadPostsRef = useRef(posts.reload);
+  reloadPostsRef.current = posts.reload;
   useFocusEffect(
     useCallback(() => {
-      if (focusedOnce.current) posts.reload();
+      if (focusedOnce.current) void reloadPostsRef.current();
       focusedOnce.current = true;
-    }, [posts.reload]),
+    }, []),
   );
 
   const items = posts.data?.content ?? [];
@@ -74,7 +87,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       compact
       fillContent
       headerRight={(
-        <Pressable accessibilityLabel="글쓰기" accessibilityRole="button" onPress={write} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
+        <Pressable accessibilityLabel="글쓰기" accessibilityRole="button" disabled={myRegion.loading || myRegion.setting} onPress={write} style={({ pressed }) => [styles.write, (pressed || myRegion.loading || myRegion.setting) && styles.pressed]}>
           <Ionicons name="create-outline" size={17} color={colors.white} />
           <Text style={styles.writeText}>글쓰기</Text>
         </Pressable>

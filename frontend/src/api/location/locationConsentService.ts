@@ -1,5 +1,6 @@
 import { apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
+import { clearMockRegion } from '../region/regionService';
 
 // 위치정보 이용 동의 (계정별, 서버 저장)
 export type LocationConsent = { agreed: boolean; termsVersion: string | null; decidedAt: string | null };
@@ -15,7 +16,9 @@ export const locationConsentService = {
     return apiRequest<LocationConsent>(PATH, { method: 'POST', body: { termsVersion } });
   },
   async withdraw(): Promise<void> {
-    if (isMockAuth) mockConsent = NONE;
-    else await apiRequest<void>(PATH, { method: 'DELETE' });
+    if (isMockAuth) {
+      mockConsent = NONE;
+      clearMockRegion();
+    } else await apiRequest<void>(PATH, { method: 'DELETE' });
   },
 };

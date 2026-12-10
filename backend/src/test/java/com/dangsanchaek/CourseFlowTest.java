@@ -101,6 +101,23 @@ class CourseFlowTest {
     }
 
     @Test
+    void 가까운_공원이_없을때_사용자가_요청하면_기존_넓은_범위에서도_추천한다() throws Exception {
+        String user = signup();
+        mvc.perform(get("/recommendations/courses?lat=37.53&lng=127.0&minutes=10&expanded=true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses", hasSize(1)))
+                .andExpect(jsonPath("$.courses[0].title").value("강변수변공원"))
+                .andExpect(jsonPath("$.courses[0].reasons[0]").value("목표(500m)보다 먼 코스예요. 가까운 공원이 없어요"));
+        // 넓은 범위를 요청하더라도 가까운 코스가 있으면 기존 가까운 범위의 추천을 유지한다.
+        mvc.perform(get("/recommendations/courses?" + HERE + "&minutes=30&expanded=true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses[0].title").value("강변수변공원"))
+                .andExpect(jsonPath("$.courses", hasSize(2)));
+    }
+
+    @Test
     void 전에_걸었던_길도_추천() throws Exception {
         String user = signup();
         // 지금 위치에서 북쪽으로 약 700m 갔다가 돌아온 산책 (약 1.4km)

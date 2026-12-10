@@ -17,6 +17,7 @@ import { DogOnboardingScreen } from './src/screens/dog/DogOnboardingScreen';
 import { useAuthSession } from './src/store/authStore';
 import { dogStore, useDogs } from './src/store/dogStore';
 import { colors } from './src/theme';
+import type { Dog } from './src/types/dog';
 
 // 웹에서 소셜 로그인 팝업이 /auth/callback 으로 돌아오면 결과를 원래 창에 넘기고 팝업을 닫는다 (앱에서는 아무 일도 안 함)
 WebBrowser.maybeCompleteAuthSession();
@@ -76,7 +77,21 @@ function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean
       </View>
     );
   }
-  if (dogs.length === 0) return <DogOnboardingScreen continuesToNickname={nicknameSetupRequired} />;
+  return <SignedInFlow dogs={dogs} nicknameSetupRequired={nicknameSetupRequired} />;
+}
+
+function SignedInFlow({ dogs, nicknameSetupRequired }: { dogs: Dog[]; nicknameSetupRequired: boolean }) {
+  // 목록을 처음 불러온 뒤 온보딩 진입 여부를 결정한다. 첫 반려견을 저장해도
+  // 사용자가 등록을 마치기 전에는 닉네임/홈 화면으로 자동 이동하지 않는다.
+  const [dogOnboardingActive, setDogOnboardingActive] = useState(() => dogs.length === 0 || nicknameSetupRequired);
+
+  useEffect(() => {
+    if (dogs.length === 0) setDogOnboardingActive(true);
+  }, [dogs.length]);
+
+  if (dogOnboardingActive || dogs.length === 0) {
+    return <DogOnboardingScreen dogs={dogs} continuesToNickname={nicknameSetupRequired} onComplete={() => setDogOnboardingActive(false)} />;
+  }
   if (nicknameSetupRequired) return <NicknameSetupScreen />;
   return (
     <>

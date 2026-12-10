@@ -14,11 +14,6 @@ import { dogSummary } from '../../utils/format';
 
 const providerLabel = { LOCAL: '이메일', KAKAO: '카카오', GOOGLE: 'Google', NAVER: '네이버', APPLE: 'Apple' } as const;
 
-const sections = [
-  { key: 'account', label: '내 프로필' },
-  { key: 'dogs', label: '반려견' },
-] as const;
-
 type ProfileProps = ProfileScreenProps<'ProfileHome'> & {
   me: Pick<ReturnType<typeof useAsyncData<User>>, 'data' | 'loading' | 'error' | 'reload'>;
 };
@@ -29,24 +24,7 @@ export function ProfileScreen({ navigation, route, me }: ProfileProps) {
   const section = route.params?.section ?? 'account';
 
   return (
-    <Screen title="프로필" onBack={navigation.goBack}>
-      <View accessibilityRole="tablist" style={styles.switcher}>
-        {sections.map(({ key, label }) => {
-          const selected = section === key;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => navigation.setParams({ section: key })}
-              style={[styles.segment, selected && styles.segmentSelected]}
-            >
-              <Text style={[styles.segmentLabel, selected && styles.segmentLabelSelected]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
+    <Screen title={section === 'account' ? '내 프로필' : '반려견 프로필'} onBack={navigation.goBack}>
       {section === 'account' ? (
         me.data ? (
           <Pressable accessibilityLabel="닉네임 변경" accessibilityRole="button" onPress={() => navigation.navigate('NicknameEdit')} style={({ pressed }) => pressed && styles.pressed}>
@@ -96,11 +74,6 @@ export function ProfileScreen({ navigation, route, me }: ProfileProps) {
 }
 
 const styles = StyleSheet.create({
-  switcher: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, flexDirection: 'row', gap: spacing.xs, padding: spacing.xs },
-  segment: { alignItems: 'center', borderRadius: radius.sm, flex: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  segmentSelected: { backgroundColor: colors.white },
-  segmentLabel: { ...typography.body, color: colors.inkSoft, fontWeight: '600', textAlign: 'center' },
-  segmentLabelSelected: { color: colors.orange, fontWeight: '700' },
   profileRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   avatar: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 52, justifyContent: 'center', overflow: 'hidden', width: 52 },
   copy: { flex: 1, gap: 2 },

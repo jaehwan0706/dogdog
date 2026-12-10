@@ -20,6 +20,7 @@ export function useApproxLocation(precise = false) {
 
   const locate = useCallback(async () => {
     if (!locationConsentStore.isAgreed()) {
+      setLocation(null);
       setStatus('denied');
       return;
     }
@@ -42,7 +43,9 @@ export function useApproxLocation(precise = false) {
       setStatus('granted');
     } catch (error) {
       console.warn('[useApproxLocation] 위치를 받을 수 없습니다.', error);
-      setStatus('error');
+      setLocation(null);
+      const denied = Platform.OS === 'web' && typeof error === 'object' && error !== null && 'code' in error && error.code === 1;
+      setStatus(denied ? 'denied' : 'error');
     }
   }, [precise]);
 
@@ -57,16 +60,30 @@ export function useApproxLocation(precise = false) {
       return;
     }
     Location.getForegroundPermissionsAsync()
-      .then((permission) => (permission.granted ? locate() : setStatus('denied')))
-      .catch(() => setStatus('denied'));
+      .then((permission) => {
+        if (permission.granted) return locate();
+        setLocation(null);
+        setStatus('denied');
+      })
+      .catch(() => {
+        setLocation(null);
+        setStatus('denied');
+      });
   }, [consentStatus, locate]);
 
   const request = useCallback(async () => {
     if (!(await locationConsentStore.require())) return;
+    // 웹에서는 실제 위치 조회가 권한 팝업도 처리한다. Permissions API가
+    // 없는 브라우저나 Expo 웹 권한 응답이 실패해도 위치 조회를 할 수 있다.
+    if (Platform.OS === 'web') {
+      await locate();
+      return;
+    }
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.granted) {
       await locate();
     } else {
+      setLocation(null);
       setStatus('denied');
     }
   }, [locate]);

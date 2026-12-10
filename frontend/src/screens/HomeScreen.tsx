@@ -39,9 +39,15 @@ export function HomeScreen() {
   const mainDog = useSelectedDog();
   const { dogs } = useDogs();
   const multipleDogs = (dogs?.length ?? 0) > 1;
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const mascotSize = width < 360 ? 72 : 80;
   const profilePhotoSize = width < 360 ? 76 : 88;
+  // 두 마리의 문구 길이와 로딩 상태가 달라도 아래 섹션의 시작 위치는 그대로 유지한다.
+  // 글꼴 확대 설정에서는 줄 높이에 맞춰 공간도 함께 커진다.
+  const introMinHeight = Math.max(mascotSize + 6, Math.ceil((typography.label.lineHeight + 31 * 2) * fontScale + 2));
+  const weatherDetailLines = width / fontScale < 360 ? 2 : 1;
+  const weatherMinHeight = Math.ceil((typography.body.lineHeight * 2 + 18 * weatherDetailLines) * fontScale + 2);
+  const courseRowMinHeight = Math.ceil((23 * 2 + 18 + typography.label.lineHeight) * fontScale + spacing.md * 2 + spacing.xs * 4);
   const weightKg = mainDog?.weightKg;
 
   // 연속 산책 일수까지 보려고 이번 주보다 넉넉히 최근 60일을 받는다
@@ -128,17 +134,17 @@ export function HomeScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <BrandWordmark showIcon={false} />
+            <BrandWordmark icon="paw" />
             <Text accessibilityLabel={`${year}년 ${month}월 ${dayOfMonth}일 ${weekday}`} style={styles.date}>
               {year}.{month}.{dayOfMonth} {weekday}
             </Text>
           </View>
 
           <View style={styles.welcome}>
-            <View style={styles.intro}>
+            <View style={[styles.intro, { minHeight: introMinHeight }]}>
               <View style={styles.introCopy}>
                 <Text style={styles.greetingEyebrow}>우리 아이의 하루</Text>
-                <Text accessibilityRole="header" accessibilityLabel={greeting.title} style={styles.greetingTitle}>{width < 360 || (width < 400 && greeting.mood === 'happy') ? greeting.compactTitle : greeting.title}</Text>
+                <Text accessibilityRole="header" accessibilityLabel={greeting.title} numberOfLines={2} style={styles.greetingTitle}>{width < 360 || (width < 400 && greeting.mood === 'happy') ? greeting.compactTitle : greeting.title}</Text>
                 {!mainDog ? <Text style={styles.detailText}>우리 아이와 함께 걷는 우리 동네</Text> : null}
               </View>
               {mainDog ? (
@@ -155,7 +161,7 @@ export function HomeScreen() {
                     <Pressable key={dog.id} accessibilityRole="tab" accessibilityLabel={`${dog.name} 선택`} accessibilityState={{ selected }} onPress={() => dogStore.select(dog.id)} style={({ pressed }) => [styles.dogTab, selected && styles.dogTabSelected, pressed && styles.pressed]}>
                       <DogAvatar dog={dog} size={25} iconSize={14} />
                       <Text numberOfLines={1} style={[styles.dogTabLabel, selected && styles.dogTabLabelSelected]}>{dog.name}</Text>
-                      {selected ? <Ionicons name="checkmark" size={14} color={colors.white} /> : null}
+                      <Ionicons name="checkmark" size={14} color={selected ? colors.white : 'transparent'} accessible={false} />
                     </Pressable>
                   );
                 })}
@@ -189,13 +195,13 @@ export function HomeScreen() {
           </View>
 
           <View style={styles.walkSection}>
-            <Pressable accessibilityRole="button" onPress={openWalkTime} style={({ pressed }) => [styles.weather, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${weather.title}. ${weather.body}`} onPress={openWalkTime} style={({ pressed }) => [styles.weather, position && { minHeight: weatherMinHeight }, pressed && styles.pressed]}>
               <View style={styles.weatherIcon}>
                 <Ionicons name={walkTimes ? conditionIcon(walkTimes.current.sky, walkTimes.current.precipitation) : 'partly-sunny-outline'} size={28} color={colors.inkSoft} />
               </View>
               <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>{weather.title}</Text>
-                <Text style={styles.detailText}>{weather.body}</Text>
+                <Text numberOfLines={2} style={styles.rowTitle}>{weather.title}</Text>
+                <Text numberOfLines={weatherDetailLines} style={styles.detailText}>{weather.body}</Text>
               </View>
               <Ionicons name="chevron-forward-outline" size={16} color={colors.inkFaint} />
             </Pressable>
@@ -213,7 +219,7 @@ export function HomeScreen() {
                 <View style={styles.statDivider} />
                 <Stat icon="time-outline" value={formatDuration(stats.today.durationSeconds)} label="산책 시간" />
                 <View style={styles.statDivider} />
-                <Stat icon="flame-outline" value={todayKcal === null ? '–' : `${todayKcal} kcal`} label="소모 칼로리" hint={todayKcal === null ? '체중 필요' : undefined} />
+                <Stat icon="flame-outline" value={todayKcal === null ? '체중 필요' : `${todayKcal} kcal`} label="소모 칼로리" unavailable={todayKcal === null} />
               </View>
             ) : null}
             {walks.error || !walks.data ? <View style={styles.stateCard}><LoadState loading={!walks.error && walks.loading} error={walks.error} empty={!walks.loading && !walks.error && !walks.data} onRetry={reload} loadingText="산책 기록을 불러오는 중이에요" /></View> : null}
@@ -240,10 +246,10 @@ export function HomeScreen() {
                   <Text style={styles.courseTagText}>{topCourse ? (topCourse.type === 'MY_ROUTE' ? '익숙한 길' : '맞춤 추천') : '우리 동네'}</Text>
                 </View>
               </View>
-              <View style={styles.courseRow}>
+              <View style={[styles.courseRow, position && { minHeight: courseRowMinHeight }]}>
                 <View style={styles.rowCopy}>
-                  <Text style={styles.courseTitle}>{courseTitle}</Text>
-                  <Text style={styles.detailText}>{courseDetail}</Text>
+                  <Text numberOfLines={2} style={styles.courseTitle}>{courseTitle}</Text>
+                  <Text numberOfLines={1} style={styles.detailText}>{courseDetail}</Text>
                   {topCourse ? (
                     <View style={styles.courseMetrics}>
                       <CourseMetric icon="footsteps-outline" label={formatDistance(topCourse.distanceMeters)} />
@@ -314,17 +320,19 @@ function CourseMetric({ icon, label }: { icon: ComponentProps<typeof Ionicons>['
   return (
     <View style={styles.courseMetric}>
       <Ionicons name={icon} size={17} color={colors.inkSoft} />
-      <Text style={styles.courseMetricText}>{label}</Text>
+      <Text numberOfLines={1} style={styles.courseMetricText}>{label}</Text>
     </View>
   );
 }
 
-function Stat({ icon, value, label, hint }: { icon: ComponentProps<typeof Ionicons>['name']; value: string; label: string; hint?: string }) {
+function Stat({ icon, value, label, unavailable = false }: { icon: ComponentProps<typeof Ionicons>['name']; value: string; label: string; unavailable?: boolean }) {
+  const { fontScale } = useWindowDimensions();
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
+      <View style={[styles.statValueSlot, { minHeight: Math.ceil(24 * fontScale) }]}>
+        <Text accessibilityLabel={value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.statValue, value.length > 6 && styles.statValueCompact, unavailable && styles.statUnavailable]}>{value}</Text>
+      </View>
       <View style={styles.statLabelRow}><Ionicons name={icon} size={16} color={colors.inkSoft} /><Text style={styles.statLabel}>{label}</Text></View>
-      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -346,7 +354,7 @@ const styles = StyleSheet.create({
   dogTabs: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   dogTab: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.white, borderColor: colors.orangeLine, borderWidth: 1, minHeight: 40 },
   dogTabSelected: { backgroundColor: colors.orange, borderColor: colors.orange },
-  dogTabLabel: { ...typography.label, color: colors.inkSoft, maxWidth: 100 },
+  dogTabLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '700', maxWidth: 100 },
   dogTabLabelSelected: { color: colors.white, fontWeight: '700' },
   dogRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, backgroundColor: colors.white, borderColor: colors.orangeLine, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   dogDetails: { flex: 1, minWidth: 0, gap: spacing.xs },
@@ -361,7 +369,7 @@ const styles = StyleSheet.create({
   walkSection: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.xl, borderWidth: 1, gap: spacing.md, padding: spacing.md },
   weather: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 48 },
   weatherIcon: { alignItems: 'center', height: 44, justifyContent: 'center', width: 36 },
-  rowCopy: { flex: 1, gap: 2 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { ...typography.body, color: colors.ink, fontWeight: '700' },
   detailText: { ...typography.label, color: colors.inkSoft, fontSize: 13, fontWeight: '400', lineHeight: 18 },
   section: { gap: spacing.sm },
@@ -376,16 +384,18 @@ const styles = StyleSheet.create({
   courseTag: { position: 'absolute', top: spacing.md, left: spacing.md, flexDirection: 'row', gap: spacing.xs, alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.sm },
   courseTagText: { ...typography.label, color: colors.success, fontWeight: '700' },
   courseArrow: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.orangeSoft, width: 36, height: 36 },
-  courseMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  courseMetric: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, borderRadius: radius.sm, backgroundColor: colors.ivorySoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  courseMetricText: { ...typography.label, color: colors.ink },
-  stats: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
-  statDivider: { width: 1, height: 42, alignSelf: 'center', backgroundColor: colors.line },
+  courseMetrics: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  courseMetric: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, minWidth: 0, gap: spacing.xs, borderRadius: radius.sm, backgroundColor: colors.ivorySoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  courseMetricText: { ...typography.label, color: colors.ink, flexShrink: 1 },
+  stats: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
+  statDivider: { width: 1, height: 36, alignSelf: 'center', backgroundColor: colors.line },
   stat: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.xs },
-  statValue: { ...typography.heading, color: colors.ink, fontVariant: ['tabular-nums'], fontSize: 20, lineHeight: 26, textAlign: 'center' },
+  statValueSlot: { alignSelf: 'stretch', justifyContent: 'center' },
+  statValue: { ...typography.heading, color: colors.ink, fontVariant: ['tabular-nums'], fontSize: 20, lineHeight: 24, textAlign: 'center' },
+  statValueCompact: { fontSize: 16 },
+  statUnavailable: { fontSize: 13, fontWeight: '600', color: colors.inkFaint },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   statLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '400', textAlign: 'center' },
-  statHint: { ...typography.caption, color: colors.inkFaint, textAlign: 'center' },
   stateCard: { borderRadius: radius.lg, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1 },
   weekCard: { backgroundColor: colors.ivorySoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, gap: spacing.md, padding: spacing.lg },
   weekSummary: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
