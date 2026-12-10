@@ -15,15 +15,28 @@
 
 ### 실행
 
-필요한 도구: `curl`, `psql`, `ogr2ogr`(GDAL, 없으면 Docker 로 GDAL 이미지를 쓴다). macOS·Linux·WSL 에서 실행한다.
+필요한 도구: `curl`(Git Bash 에 들어 있음)과 **`psql`·`ogr2ogr` 또는 Docker**.
+`psql`·`ogr2ogr` 가 PC 에 없으면 스크립트가 Docker 컨테이너 안의 것을 대신 쓴다. 그래서 Docker Desktop 만 켜져 있으면 따로 설치할 것이 없다.
+
+| 단계 | 하는 일 | PC 에 도구가 없을 때 쓰는 Docker 이미지 |
+|---|---|---|
+| 1. 내려받기 | GitHub 에서 GeoJSON(약 35MB)을 임시 폴더로 받는다 | 없음 (curl) |
+| 2. 좌표계 변환 | `ogr2ogr` 로 EPSG:4326 변환 + 한 줄에 동 하나(GeoJSONSeq) | `ghcr.io/osgeo/gdal:ubuntu-small-3.10.0` (GDAL) |
+| 3. 적재 | `psql` 로 임시 테이블에 넣고 검사한 뒤 `admin_dong` 을 한 번에 교체 | `postgres:16-alpine` (psql 만 사용, DB 서버는 띄우지 않음) |
+
+- 컨테이너는 한 번 실행하고 바로 지워진다(`--rm`). 이미지는 처음 한 번만 내려받는다.
+- 접속 주소(`DATABASE_URL`)는 컨테이너에 환경변수로 넘겨 명령줄·기록에 남지 않는다.
+- Docker 로 로컬 DB 에 넣을 때는 주소의 `localhost` 를 `host.docker.internal` 로 바꾼다 (컨테이너 안의 localhost 는 컨테이너 자신).
 
 ```bash
-# 로컬 (backend/docker-compose.yml 의 postgis, 서버를 한 번 띄워 Flyway 를 적용한 뒤)
-DATABASE_URL='postgresql://postgres:postgres@localhost:5432/dangsanchaek' DB_SCHEMA=public ./scripts/import_admin_dong.sh
-
-# 운영 Supabase: Project Settings → Database → Connection string 의 Session pooler(5432) 또는 Direct 주소
-export DATABASE_URL='postgresql://...'   # 비밀번호가 명령 기록에 남지 않게 export 로
+# 운영 Supabase (Git Bash 에서, Docker Desktop 을 켠 상태)
+# 주소: Supabase → Connect → Session pooler (포트 5432). [YOUR-PASSWORD] 를 DB 비밀번호로 바꾼다
+export DATABASE_URL='postgresql://...'
 DB_SCHEMA=dangsanchaek ./scripts/import_admin_dong.sh
+unset DATABASE_URL
+
+# 로컬 (backend/docker-compose.yml 의 postgis, 서버를 한 번 띄워 Flyway 를 적용한 뒤)
+DATABASE_URL='postgresql://postgres:postgres@host.docker.internal:5432/dangsanchaek' DB_SCHEMA=public ./scripts/import_admin_dong.sh
 ```
 
 - 다시 실행해도 안전하다: 한 트랜잭션에서 기존 행을 지우고 새로 넣는다. 도중에 실패하면 기존 데이터가 그대로 남는다.
