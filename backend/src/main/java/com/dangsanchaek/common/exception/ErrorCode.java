@@ -46,8 +46,9 @@ public enum ErrorCode {
 
     // 동네
     REGION_REQUIRED(HttpStatus.BAD_REQUEST, "커뮤니티에서 동네를 먼저 설정해 주세요. 설정 버튼이 없으면 앱을 최신 버전으로 업데이트해 주세요."),
-    REGION_NOT_FOUND(HttpStatus.BAD_REQUEST, "이 위치의 동네를 찾지 못했어요. 국내에서만 동네를 설정할 수 있어요."),
-    REGION_LOOKUP_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "동네 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."),
+    REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "이 위치의 동네를 찾지 못했어요. 동네를 직접 선택해 주세요."),
+    REGION_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "국내 위치만 동네로 설정할 수 있어요."),
+    REGION_CODE_INVALID(HttpStatus.BAD_REQUEST, "선택한 동네를 찾지 못했어요. 다시 선택해 주세요."),
 
     // 반려견
     DOG_NOT_FOUND(HttpStatus.NOT_FOUND, "반려견 정보를 찾을 수 없습니다."),

@@ -12,6 +12,11 @@ export type Region = { code: string; sido: string; sigungu: string; city: string
 // 게시글에 붙는 동네: 작성자가 특정되지 않도록 시 단위만 내려온다
 export type PostRegion = { city: string };
 
+// 동네 직접 선택 목록 (GET /regions). code: 시/도 2자리, 시/군/구 5자리, 행정동 10자리
+export type RegionLevel = 'SIDO' | 'SIGUNGU' | 'DONG';
+export type RegionOption = { code: string; name: string };
+export type RegionOptions = { level: RegionLevel; items: RegionOption[] };
+
 // 목록 범위: 내 시 전체(CITY, 앱 기본) / 내 행정동만(DONG, 서버만 지원)
 export type RegionScope = 'CITY' | 'DONG';
 

@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import java.util.List;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 동네 커뮤니티: 현재 위치로 동네 설정 → 내 시(일반구는 시 전체) / 동네 글만 보기·쓰기, 다른 시 글 접근 제한.
- * 테스트는 카카오 키가 없어 예시 동네(SampleRegionResolver)를 쓴다.
+ * H2 에는 PostGIS 가 없어 예시 동네(SampleRegionDirectory)를 쓴다. PostGIS 판별은 RegionPostgisTest.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -182,6 +183,61 @@ class CommunityRegionFlowTest {
         call(get("/users/me/region"), user, null).andExpect(jsonPath("$.region").doesNotExist());
         call(put("/users/me/region"), user, SEONGSU).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("LOCATION_CONSENT_REQUIRED"));
+    }
+
+    @Test
+    void 동네를_목록에서_직접_고를수있다() throws Exception {
+        String user = signup();
+        call(get("/regions"), user, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.level").value("SIDO"))
+                .andExpect(jsonPath("$.items[*].name", hasItem("충청남도")));
+        call(get("/regions").param("sido", "충청남도"), user, null)
+                .andExpect(jsonPath("$.level").value("SIGUNGU"))
+                .andExpect(jsonPath("$.items[*].name", hasItem("천안시 서북구")));
+        call(get("/regions").param("sido", "충청남도").param("sigungu", "천안시 서북구"), user, null)
+                .andExpect(jsonPath("$.level").value("DONG"))
+                .andExpect(jsonPath("$.items[0].code").value("9913300001"))
+                .andExpect(jsonPath("$.items[0].name").value("성정동"));
+        call(get("/regions").param("sigungu", "성동구"), user, null).andExpect(status().isBadRequest());
+
+        // 직접 고른 동네는 위치정보 동의 없이도 설정되고, verified=false
+        call(put("/users/me/region"), user, "{\"code\":\"9913300001\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.region.city").value("천안시"))
+                .andExpect(jsonPath("$.verified").value(false));
+        call(put("/users/me/region"), user, "{\"code\":\"1234567890\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REGION_CODE_INVALID"));
+        call(put("/users/me/region"), user, "{\"code\":\"12\"}").andExpect(status().isBadRequest());
+        call(put("/users/me/region"), user, "{}").andExpect(status().isBadRequest());
+
+        // 현재 위치로 다시 설정하면 verified=true
+        call(put("/users/me/region"), user, SEONGSU).andExpect(jsonPath("$.verified").value(true));
+    }
+
+    @Test
+    void 좌표로_동네를_찾고_한국_밖이면_400() throws Exception {
+        String user = signup();
+        call(get("/regions/resolve").param("lat", "36.82").param("lng", "127.138"), user, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("9913300001"))
+                .andExpect(jsonPath("$.dong").value("성정동"))
+                .andExpect(jsonPath("$.fullName").value("충청남도 천안시 서북구 성정동"));
+        call(get("/regions/resolve").param("lat", "35.68").param("lng", "139.69"), user, null)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REGION_OUT_OF_RANGE"));
+        call(put("/users/me/region"), user, "{\"latitude\":35.68,\"longitude\":139.69}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REGION_OUT_OF_RANGE"));
+        call(get("/regions/resolve").param("lat", "abc").param("lng", "127"), user, null).andExpect(status().isBadRequest());
+        call(get("/regions/resolve").param("lat", "36.82"), user, null).andExpect(status().isBadRequest());
+        call(get("/regions/resolve").param("lat", "36.82").param("lng", "127.138"), null, null)
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 직접_고른_동네는_위치정보_동의를_철회해도_남는다() throws Exception {
+        String user = signup();
+        call(post("/users/me/location-consent"), user, "{\"termsVersion\":\"1.0\"}").andExpect(status().isOk());
+        call(put("/users/me/region"), user, "{\"code\":\"9900100001\"}").andExpect(status().isOk());
+        call(delete("/users/me/location-consent"), user, null).andExpect(status().isNoContent());
+        call(get("/users/me/region"), user, null).andExpect(jsonPath("$.region.dong").value("성수동"));
     }
 
     // ======================== helpers ========================

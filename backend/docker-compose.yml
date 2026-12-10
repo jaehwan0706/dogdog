@@ -1,8 +1,9 @@
-# 로컬 개발용 PostgreSQL (운영은 Supabase). backend 폴더에서: docker compose up -d
+# 로컬 개발용 PostgreSQL + PostGIS (운영은 Supabase). backend 폴더에서: docker compose up -d
+# 동네 경계 데이터는 ../scripts/import_admin_dong.sh 로 넣는다 (scripts/README.md)
 # application-local.yml.example 의 접속 정보와 같다.
 services:
   postgres:
-    image: postgres:16
+    image: postgis/postgis:16-3.4
     container_name: dangsanchaek-postgres
     environment:
       POSTGRES_DB: dangsanchaek
