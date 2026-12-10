@@ -7,7 +7,6 @@ import { userService } from '../../api/user/userService';
 import { Screen } from '../../components/Screen';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
-import { walkReminder } from '../../store/walkReminder';
 import { useAuthSession } from '../../store/authStore';
 import { useDogs } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -45,7 +44,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
           <SettingsRow icon="images-outline" title="사진 핀" separated onPress={() => rootNavigation.navigate('PhotoPins')} />
           <SettingsRow icon="star-outline" title="즐겨찾는 장소" separated onPress={() => rootNavigation.navigate('FavoriteFacilities')} />
           <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
-          {walkReminder.supported ? <SettingsRow icon="notifications-outline" title="알림 설정" separated onPress={() => navigation.navigate('WalkReminder')} /> : null}
+          <SettingsRow icon="notifications-outline" title="산책 알림" description="산책 시간 예약 · 반려견 생일 알림" separated onPress={() => navigation.navigate('WalkReminder')} />
         </View>
       </View>
 
