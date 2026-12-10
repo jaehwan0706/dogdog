@@ -11,6 +11,7 @@ import { FilterChips } from '../../components/FilterChips';
 import { LoadState } from '../../components/LoadState';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useMyRegion } from '../../hooks/useMyRegion';
+import { useAuthSession } from '../../store/authStore';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PostCategory, PostTopic } from '../../types/community';
@@ -21,6 +22,10 @@ const filters: (PostCategory | undefined)[] = [undefined, 'FREE', 'WALK_MATE', '
 export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityHome'>) {
   const myRegion = useMyRegion();
   const region = myRegion.region;
+  // 관리자는 지역 상관없이 전체 글을 볼 수 있다 (기본: 전체 지역). 일반 회원은 내 동네가 속한 시만
+  const isAdmin = useAuthSession()?.user.role === 'ADMIN';
+  const [allRegions, setAllRegions] = useState(true);
+  const showAll = isAdmin && allRegions;
   const [category, setCategory] = useState<PostCategory | undefined>();
   // 자유게시판을 골랐을 때만 말머리로 한 번 더 고를 수 있다
   const [topic, setTopic] = useState<PostTopic | undefined>();
@@ -33,6 +38,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   // 동네를 설정해야 목록을 불러온다 (서버는 내 동네가 속한 시의 글만 준다. 천안시 동남구·서북구는 천안시로 함께)
   const posts = useAsyncData(
     async () => {
+      if (showAll) return communityService.getPosts({ scope: 'ALL', category, topic, keyword });
       if (!region) return null;
       try {
         return await communityService.getPosts({ scope: 'CITY', category, topic, keyword });
@@ -42,7 +48,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         throw e;
       }
     },
-    [region?.code, category, topic, keyword],
+    [showAll, region?.code, category, topic, keyword],
   );
 
   // 현재 위치로 다시 설정하거나 직접 고르는 화면
@@ -96,9 +102,19 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         </Pressable>
       )}
     >
+      {isAdmin ? (
+        <View style={styles.adminScope}>
+          <Text style={styles.adminLabel}>관리자</Text>
+          {([true, false] as const).map((all) => (
+            <Pressable key={String(all)} accessibilityLabel={all ? '전체 지역 글 보기' : '내 동네 글 보기'} accessibilityRole="button" accessibilityState={{ selected: allRegions === all }} onPress={() => setAllRegions(all)} style={[styles.topic, allRegions === all && styles.topicActive]}>
+              <Text style={[styles.topicText, allRegions === all && styles.topicTextActive]}>{all ? '전체 지역' : '내 동네'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {myRegion.loading || myRegion.loadError ? (
         <LoadState loading={myRegion.loading} error={myRegion.loadError} onRetry={myRegion.reload} />
-      ) : !region ? (
+      ) : !region && !showAll ? (
         <View style={styles.regionSetup}>
           <View style={styles.emptyIcon}>
             <Ionicons name="location-outline" size={24} color={colors.orange} />
@@ -112,6 +128,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       ) : (
       <>
       {/* 목록은 시 단위(동은 사용자가 적을 때 작성자가 특정될 수 있어 표시하지 않음). 누르면 동네 설정 화면 */}
+      {region && !showAll ? (
       <Pressable accessibilityLabel={`내 동네 ${region.city}${myRegion.verified ? '' : ' (직접 선택)'}, 눌러서 동네 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
         <Ionicons name="location" size={17} color={colors.orange} />
         <Text style={styles.regionText} numberOfLines={1}>{myRegion.setting ? '동네 확인 중…' : region.city}</Text>
@@ -121,6 +138,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           <MaterialCommunityIcons name="crosshairs-gps" size={15} color={colors.orange} />
         </View>
       </Pressable>
+      ) : null}
       {myRegion.settingError ? <Text style={styles.error}>{myRegion.settingError}</Text> : null}
       <View style={styles.search}>
         <Ionicons name="search-outline" size={19} color={colors.inkSoft} />
@@ -148,12 +166,12 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
-            {items.map((post) => <PostCard key={post.id} post={post} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
+            {items.map((post) => <PostCard key={post.id} post={post} showRegion={showAll} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
         )
         : posts.loading || posts.error
           ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
-          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
+          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : showAll || !region ? '아직 어느 지역에도 글이 없어요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
       </>
       )}
     </Screen>
@@ -167,6 +185,8 @@ const styles = StyleSheet.create({
   emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
   regionName: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 4, maxWidth: '100%', minHeight: 40 },
   regionText: { ...typography.heading, color: colors.ink, flexShrink: 1 },
+  adminScope: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  adminLabel: { ...typography.caption, backgroundColor: colors.ink, borderRadius: radius.sm, color: colors.white, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   unverified: { ...typography.caption, backgroundColor: colors.ivorySoft, borderRadius: radius.sm, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   regionAction: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 26, justifyContent: 'center', marginLeft: 2, width: 26 },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },

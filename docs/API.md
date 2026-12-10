@@ -32,7 +32,7 @@
 - `GET/PUT /users/me/region` (내 동네. PUT `{latitude, longitude}` → 행정동으로 바꿔 저장(`verified: true`, 위치정보 동의 필요, 좌표는 저장 안 함) 또는 `{code}` → 목록에서 고른 행정동(`verified: false`). 동네를 못 찾으면 404 `REGION_NOT_FOUND`, 국외 좌표는 400 `REGION_OUT_OF_RANGE`, 없는 코드는 400 `REGION_CODE_INVALID`)
 - `GET /regions/resolve?lat&lng` (좌표 → 행정동 `{code, sido, sigungu, dong, fullName}`, 저장 안 함. 오류는 위와 같음)
 - `GET /regions?sido&sigungu` (동네 직접 선택 목록 `{level, items: [{code, name}]}`: 인자 없음 → 시/도, `sido` → 시/군/구, `sido`+`sigungu` → 행정동)
-- `GET /posts?scope=CITY|DONG&category?&topic?` (내 동네가 속한 시(기본) 또는 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
+- `GET /posts?scope=CITY|DONG|ALL&category?&topic?` (내 동네가 속한 시(기본) 또는 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `ALL` 은 관리자만: 지역 상관없이 전체 글(동네 없어도 됨, 관리자가 아니면 403 `FORBIDDEN`). 앱은 관리자에게 '전체 지역 / 내 동네' 전환을 보여 준다. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
 - `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체). 자유게시판 글은 `topic` 을 보내고(생략하면 DAILY) 수정 때 바꿀 수 있다. 글·댓글·닉네임에 금칙어(`backend/src/main/resources/moderation/banned-words.txt`, 허용 표현은 `allowed-words.txt`, 운영 중 추가는 환경변수 `CONTENT_FILTER_EXTRA_BANNED_WORDS`)가 있으면 400 `CONTENT_NOT_ALLOWED`
 - `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
 - `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)

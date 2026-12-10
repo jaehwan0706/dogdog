@@ -13,7 +13,8 @@ export const topicLabel: Record<PostTopic, string> = { DAILY: '일상', QUESTION
 export const postKindLabel = (post: { category: PostCategory; topic?: PostTopic | null }) =>
   post.topic ? `${categoryLabel[post.category]} · ${topicLabel[post.topic]}` : categoryLabel[post.category];
 
-export function PostCard({ post, onPress }: { post: PostSummary; onPress: () => void }) {
+// showRegion: 관리자 전체 지역 목록에서 글마다 어느 시 글인지 보여 준다
+export function PostCard({ post, onPress, showRegion = false }: { post: PostSummary; onPress: () => void; showRegion?: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
       <View style={styles.copy}>
@@ -25,7 +26,7 @@ export function PostCard({ post, onPress }: { post: PostSummary; onPress: () => 
       <Text style={styles.body} numberOfLines={3}>{post.contentPreview}</Text>
       {post.thumbnailUrl ? <Image source={{ uri: post.thumbnailUrl }} style={styles.image} resizeMode="cover" /> : null}
       <View style={styles.footer}>
-        <Text style={styles.byline}>{post.author.nickname} · {timeAgo(post.createdAt)}</Text>
+        <Text style={styles.byline}>{showRegion ? `${post.region?.city ?? '지역 없음'} · ` : ''}{post.author.nickname} · {timeAgo(post.createdAt)}</Text>
         <View style={styles.reactions}>
           <Reaction icon={post.likedByMe ? 'heart' : 'heart-outline'} value={post.likeCount} active={post.likedByMe} />
           <Reaction icon="chatbubble-outline" value={post.commentCount} />

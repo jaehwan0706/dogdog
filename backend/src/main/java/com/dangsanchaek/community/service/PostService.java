@@ -99,14 +99,21 @@ public class PostService {
     /**
      * 목록 조회: 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만.
      * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
+     * ALL 은 관리자만: 지역 조건 없이 전체 글 (관리자가 아니면 FORBIDDEN).
      */
     @Transactional(readOnly = true)
     public PageResponse<PostSummaryResponse> search(Long viewerId, PostRegionScope scope, PostCategory category,
                                                     PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
-        Region region = userRegionService.findRegion(viewerId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
-        String regionCode = scope == PostRegionScope.DONG ? region.getCode() : null;
-        String cityCode = scope == PostRegionScope.DONG ? null : region.getCityCode();
+        String regionCode = null;
+        String cityCode = null;
+        if (scope == PostRegionScope.ALL) {
+            if (!accessPolicy.isAdmin(viewerId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+        } else {
+            Region region = userRegionService.findRegion(viewerId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
+            if (scope == PostRegionScope.DONG) regionCode = region.getCode();
+            else cityCode = region.getCityCode();
+        }
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
         Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);

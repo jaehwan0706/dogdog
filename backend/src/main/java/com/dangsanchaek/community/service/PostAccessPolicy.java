@@ -38,6 +38,12 @@ public class PostAccessPolicy {
                     .orElse(false);
             if (sameCity) return true;
         }
+        return isAdmin(viewerId);
+    }
+
+    /** 활성 관리자. 다른 지역 글 상세·전체 지역 목록을 볼 수 있다 */
+    public boolean isAdmin(Long viewerId) {
+        if (viewerId == null) return false;
         return userRepository.findById(viewerId).filter(User::isActive).map(User::isAdmin).orElse(false);
     }
 }
