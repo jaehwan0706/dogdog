@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { authService } from '../../api/auth/authService';
 import { userService } from '../../api/user/userService';
 import { Screen } from '../../components/Screen';
+import { APP_VERSION, CONTACT_EMAIL } from '../../constants/app';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { useAuthSession } from '../../store/authStore';
@@ -17,61 +19,92 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
   const session = useAuthSession();
   const { dogs } = useDogs();
 
+  // 탈퇴 전에 지워지는 것과 남는 것을 알려 주고 확인받는다 (자세한 내용은 '계정 삭제 안내')
   const withdraw = () =>
     confirmAction({
       title: '정말 탈퇴할까요?',
-      message: '반려견·산책 기록·사진 핀이 모두 삭제되고 되돌릴 수 없어요. 작성한 글과 댓글은 "탈퇴회원" 이름으로 남아요.',
+      message: [
+        '탈퇴하면 바로 삭제되고 되돌릴 수 없어요.',
+        '· 계정 정보, 반려견 정보와 사진',
+        '· 산책 기록, 사진 핀, 즐겨찾는 장소',
+        '',
+        '작성한 글과 댓글은 "탈퇴회원" 이름으로 남아요. 지우고 싶다면 탈퇴 전에 직접 삭제해 주세요.',
+      ].join('\n'),
       confirmText: '탈퇴하기',
       destructive: true,
       onConfirm: () => userService.withdraw().catch((e: Error) => notify('탈퇴하지 못했어요', e.message)),
     });
 
+  const contact = () =>
+    Linking.openURL(`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`[댕산책] 문의 (앱 ${APP_VERSION})`)}`)
+      .catch(() => notify('메일 앱을 열지 못했어요', `${CONTACT_EMAIL} 로 문의해 주세요.`));
+
   return (
     <Screen title="설정">
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>프로필 관리</Text>
-        <View style={styles.group}>
-          <SettingsRow icon="person-outline" title="내 프로필" badge="보호자" description={session?.user.nickname ? `${session.user.nickname} · 내 정보 관리` : '내 정보 관리'} featured onPress={() => navigation.navigate('ProfileHome', { section: 'account' })} />
-          <SettingsRow icon="paw-outline" title="반려견 프로필" description={dogs?.length ? `${dogs.map(d => d.name).join(', ')} · 프로필 관리` : '반려견 추가 및 정보 관리'} featured separated onPress={() => navigation.navigate('ProfileHome', { section: 'dogs' })} />
-        </View>
+      <View style={styles.group}>
+        <SettingsRow icon="person-outline" title="내 프로필" badge="보호자" description={session?.user.nickname ? `${session.user.nickname} · 내 정보 관리` : '내 정보 관리'} featured onPress={() => navigation.navigate('ProfileHome', { section: 'account' })} />
+        <SettingsRow icon="paw-outline" title="반려견 프로필" description={dogs?.length ? `${dogs.map(d => d.name).join(', ')} · 프로필 관리` : '반려견 추가 및 정보 관리'} featured separated onPress={() => navigation.navigate('ProfileHome', { section: 'dogs' })} />
       </View>
 
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>활동 및 기록</Text>
-        <View style={styles.group}>
-          <SettingsRow icon="heart-outline" title="건강 관리" description="반려견 건강 캘린더 및 기록" onPress={() => navigation.navigate('DogHealth')} />
-          <SettingsRow icon="calendar-clear-outline" title="산책 기록" separated onPress={() => rootNavigation.navigate('WalkHistory')} />
-          <SettingsRow icon="images-outline" title="사진 핀" separated onPress={() => rootNavigation.navigate('PhotoPins')} />
-          <SettingsRow icon="star-outline" title="즐겨찾는 장소" separated onPress={() => rootNavigation.navigate('FavoriteFacilities')} />
-          <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
-          <SettingsRow icon="notifications-outline" title="산책 알림" description="산책 시간 예약 · 반려견 생일 알림" separated onPress={() => navigation.navigate('WalkReminder')} />
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>계정</Text>
-        <View style={styles.group}>
-          <SettingsRow icon="ban-outline" title="차단한 사용자" onPress={() => navigation.navigate('BlockedUsers')} />
-          <SettingsRow icon="location-outline" title="위치정보 이용 동의" separated onPress={() => navigation.navigate('LocationSettings')} />
-          <SettingsRow icon="log-out-outline" title="로그아웃" separated onPress={() => authService.logout()} />
-          <SettingsRow icon="trash-outline" title="회원 탈퇴" separated destructive onPress={withdraw} />
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>정보</Text>
-        <View style={styles.group}>
-          <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} />
-          <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'account-deletion' })} />
-        </View>
-      </View>
-
+      {/* 관리자에게만 보인다. 운영할 때 바로 찾도록 프로필 바로 아래에 둔다 */}
       {showAdmin ? (
-        <View style={styles.group}>
-          <SettingsRow icon="shield-checkmark-outline" title="관리자" onPress={() => navigation.navigate('AdminHome')} />
-        </View>
+        <Pressable
+          accessibilityHint="신고·사용자·상품·주문 관리"
+          accessibilityLabel="운영 관리"
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('AdminHome')}
+          style={({ pressed }) => [styles.admin, pressed && styles.adminPressed]}
+        >
+          <Ionicons name="shield-checkmark" size={22} color={colors.white} />
+          <View style={styles.copy}>
+            <Text style={styles.adminTitle}>운영 관리</Text>
+            <Text style={styles.adminDescription}>신고 · 사용자 · 상품 · 주문 관리</Text>
+          </View>
+          <Ionicons name="chevron-forward-outline" size={16} color={colors.white} />
+        </Pressable>
       ) : null}
+
+      <Section title="반려견">
+        <SettingsRow icon="heart-outline" title="건강 관리" description="반려견 건강 캘린더 및 기록" onPress={() => navigation.navigate('DogHealth')} />
+      </Section>
+
+      <Section title="내 활동">
+        <SettingsRow icon="calendar-clear-outline" title="산책 기록" onPress={() => rootNavigation.navigate('WalkHistory')} />
+        <SettingsRow icon="images-outline" title="사진 핀" separated onPress={() => rootNavigation.navigate('PhotoPins')} />
+        <SettingsRow icon="star-outline" title="즐겨찾는 장소" separated onPress={() => rootNavigation.navigate('FavoriteFacilities')} />
+        <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
+      </Section>
+
+      <Section title="설정">
+        <SettingsRow icon="notifications-outline" title="알림 설정" description="산책 시간 · 반려견 생일 알림" onPress={() => navigation.navigate('WalkReminder')} />
+        <SettingsRow icon="location-outline" title="위치정보 이용 동의" separated onPress={() => navigation.navigate('LocationSettings')} />
+        <SettingsRow icon="ban-outline" title="차단한 사용자" separated onPress={() => navigation.navigate('BlockedUsers')} />
+      </Section>
+
+      <Section title="정보">
+        <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} />
+        <SettingsRow icon="map-outline" title="위치기반서비스 이용약관" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'location-terms' })} />
+        <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'account-deletion' })} />
+        <SettingsRow icon="mail-outline" title="문의하기" description={CONTACT_EMAIL} separated onPress={contact} />
+      </Section>
+
+      <View style={styles.group}>
+        <SettingsRow icon="log-out-outline" title="로그아웃" onPress={() => authService.logout()} />
+      </View>
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={withdraw} style={({ pressed }) => [styles.withdraw, pressed && styles.withdrawPressed]}>
+        <Text style={styles.withdrawText}>회원 탈퇴</Text>
+      </Pressable>
+      <Text style={styles.version}>댕산책 버전 {APP_VERSION}</Text>
     </Screen>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.group}>{children}</View>
+    </View>
   );
 }
 
@@ -119,4 +152,12 @@ const styles = StyleSheet.create({
   title: { ...typography.body, color: colors.ink, fontWeight: '600' },
   description: { ...typography.label, color: colors.inkSoft, fontWeight: '400' },
   danger: { color: colors.danger },
+  admin: { alignItems: 'center', backgroundColor: colors.ink, borderRadius: radius.lg, flexDirection: 'row', gap: spacing.md, minHeight: 60, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  adminPressed: { opacity: 0.85 },
+  adminTitle: { ...typography.body, color: colors.white, fontWeight: '700' },
+  adminDescription: { ...typography.caption, color: colors.white, opacity: 0.8 },
+  withdraw: { alignSelf: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  withdrawPressed: { opacity: 0.6 },
+  withdrawText: { ...typography.label, color: colors.danger, fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  version: { ...typography.caption, color: colors.inkFaint, textAlign: 'center' },
 });

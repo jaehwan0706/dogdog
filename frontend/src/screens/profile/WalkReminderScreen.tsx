@@ -83,7 +83,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   };
 
   return (
-    <Screen title="산책 알림 설정" onBack={navigation.goBack}>
+    <Screen title="알림 설정" onBack={navigation.goBack}>
       {settings ? (
         <AppCard>
           <View style={styles.row}>
