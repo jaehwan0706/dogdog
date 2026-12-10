@@ -1,5 +1,6 @@
 -- psql 로 실행한다 (import_admin_dong.sh 가 부른다). 변수: schema, min_count. 표준 입력으로 GeoJSONSeq 를 받는다
 \set ON_ERROR_STOP on
+\o /dev/null
 SELECT set_config('search_path', :'schema' || ', extensions, public', false);
 
 CREATE TEMP TABLE admin_dong_import (feature jsonb NOT NULL);
@@ -8,6 +9,7 @@ CREATE TEMP TABLE admin_dong_import (feature jsonb NOT NULL);
 
 -- 파일이 잘렸거나 다른 파일이면 기존 데이터를 지우지 않고 멈춘다
 SELECT set_config('admin_dong.min_count', :'min_count', false);
+\o
 DO $$
 DECLARE
     n INT := (SELECT count(*) FROM admin_dong_import);
