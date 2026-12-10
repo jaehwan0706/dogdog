@@ -68,8 +68,10 @@ public enum ErrorCode {
 
     // 친화시설
     FACILITY_NOT_FOUND(HttpStatus.NOT_FOUND, "시설 정보를 찾을 수 없습니다."),
+    FAVORITE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "즐겨찾기는 200곳까지 할 수 있어요."),
 
     // 커뮤니티
+    CONTENT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "사용할 수 없는 표현이 들어 있어요. 내용을 바꿔 주세요."),
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
     INVALID_POST_IMAGE(HttpStatus.BAD_REQUEST, "첨부한 사진을 찾을 수 없어요. 사진을 다시 올려 주세요."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),

@@ -1,5 +1,6 @@
 package com.dangsanchaek.community.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
@@ -30,10 +31,12 @@ public class CommentService {
     private final UserReader userReader;
     private final UserBlockRepository userBlockRepository;
     private final PostAccessPolicy accessPolicy;
+    private final ContentFilter contentFilter;
 
     @Transactional
     public CommentResponse create(Long userId, Long postId, CommentCreateRequest request) {
         User author = userReader.getActiveUser(userId);
+        contentFilter.check(request.content());
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         accessPolicy.check(userId, post);
@@ -82,6 +85,7 @@ public class CommentService {
     @Transactional
     public CommentResponse update(Long userId, Long commentId, String content) {
         Comment comment = getOwnComment(userId, commentId);
+        contentFilter.check(content);
         comment.changeContent(content.strip());
         commentRepository.flush();
         return CommentResponse.of(comment, List.of());

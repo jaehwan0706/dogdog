@@ -1,5 +1,6 @@
 package com.dangsanchaek.community.service;
 
+import com.dangsanchaek.moderation.service.ContentFilter;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
@@ -8,6 +9,7 @@ import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostRegionScope;
+import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.dto.PostDtos.PostCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.PostDetailResponse;
@@ -46,6 +48,7 @@ public class PostService {
     private final UserRegionService userRegionService;
     private final FileStorage fileStorage;
     private final PostAccessPolicy accessPolicy;
+    private final ContentFilter contentFilter;
 
     static final String IMAGE_DIRECTORY = "post-images";
     private static final Pattern IMAGE_KEY = Pattern.compile(IMAGE_DIRECTORY + "/[0-9a-f-]{36}\\.(jpg|png|webp|heic)");
@@ -63,6 +66,7 @@ public class PostService {
     @Transactional
     public PostDetailResponse create(Long userId, PostCreateRequest request) {
         User author = userReader.getActiveUser(userId);
+        contentFilter.check(request.title(), request.content(), request.placeName());
         // 글은 작성자의 동네로 올라간다. 동네를 설정하지 않았으면 글을 쓸 수 없다
         Region region = userRegionService.findRegion(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
@@ -78,6 +82,7 @@ public class PostService {
                 .author(author)
                 .region(region)
                 .category(request.category())
+                .topic(request.topic())
                 .title(request.title().strip())
                 .content(request.content())
                 .imageKeys(imageKeys)
@@ -97,13 +102,13 @@ public class PostService {
      */
     @Transactional(readOnly = true)
     public PageResponse<PostSummaryResponse> search(Long viewerId, PostRegionScope scope, PostCategory category,
-                                                    RecruitStatus recruitStatus, String keyword, Pageable pageable) {
+                                                    PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
         Region region = userRegionService.findRegion(viewerId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
         String regionCode = scope == PostRegionScope.DONG ? region.getCode() : null;
         String cityCode = scope == PostRegionScope.DONG ? null : region.getCityCode();
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 
@@ -130,6 +135,8 @@ public class PostService {
     @Transactional
     public PostDetailResponse update(Long userId, Long postId, PostUpdateRequest request) {
         Post post = getOwnPost(userId, postId);
+        contentFilter.check(request.title(), request.content(), request.placeName());
+        post.changeTopic(request.topic());
         if (request.title() != null) post.changeTitle(request.title().strip());
         if (request.content() != null) post.changeContent(request.content());
         if (request.imageKeys() != null) {

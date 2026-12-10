@@ -2,6 +2,8 @@
 
 export type PostCategory = 'FREE' | 'WALK_MATE' | 'CARE_SHARE';
 export type RecruitStatus = 'OPEN' | 'CLOSED';
+// 자유게시판(FREE) 말머리. 다른 카테고리 글은 null
+export type PostTopic = 'DAILY' | 'QUESTION' | 'INFO' | 'BRAG';
 
 // 행정동 단위 동네 (백엔드 RegionDtos.RegionResponse)
 // city: 커뮤니티 목록 단위. 일반구가 있는 시는 시 전체(천안시 동남구 → 천안시), 그 밖에는 시군구(아산시, 성동구)
@@ -28,6 +30,7 @@ export type RecruitInfo = {
 export type PostSummary = {
   id: number;
   category: PostCategory;
+  topic: PostTopic | null;
   region: PostRegion | null; // 동네 기능 이전의 글은 null
   title: string;
   contentPreview: string;
@@ -44,6 +47,7 @@ export type PostSummary = {
 export type PostDetail = {
   id: number;
   category: PostCategory;
+  topic: PostTopic | null;
   region: PostRegion | null;
   title: string;
   content: string;
@@ -63,6 +67,7 @@ export type PostDetail = {
 
 export type PostCreateInput = {
   category: PostCategory;
+  topic?: PostTopic; // FREE 만. 생략하면 DAILY
   title: string;
   content: string;
   imageKeys?: string[]; // uploadImage 로 받은 key (최대 10장, 순서대로 보여줌)
