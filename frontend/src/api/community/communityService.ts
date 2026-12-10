@@ -7,7 +7,8 @@ import type { PageResponse } from '../../types/shop';
 import type { PickedPhoto } from '../../types/photoPin';
 import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostTopic, PostDetail, PostSummary, PostUpdateInput, RegionScope, UploadedPostImage } from '../../types/community';
 
-// scope 를 주면 내 시(CITY) / 내 동네(DONG) 글만. 동네를 설정하지 않았으면 서버가 REGION_REQUIRED 오류를 준다
+// scope 를 주면 내 시(CITY) / 내 동네(DONG) 글만. 동네를 설정하지 않았으면 서버가 REGION_REQUIRED 오류를 준다.
+// ALL 은 관리자만 (지역 상관없이 전체, 관리자가 아니면 403)
 export type PostQuery = { scope?: RegionScope; category?: PostCategory; topic?: PostTopic; keyword?: string; page?: number };
 
 export type CommunityService = {
@@ -101,7 +102,7 @@ async function mockRegionOrThrow() {
 
 const mockCommunityService: CommunityService = {
   async getPosts({ scope, category, topic, keyword } = {}) {
-    const region = scope ? await mockRegionOrThrow() : null;
+    const region = scope && scope !== 'ALL' ? await mockRegionOrThrow() : null;
     // 서버 없이 실행할 때는 시 단위로만 거른다 (글에는 시만 있음)
     const inRegion = (post: MockPost) => !region || post.region?.city === region.city;
     return page(mockPosts.filter((post) => inRegion(post) && (!category || post.category === category) && (!topic || post.topic === topic) && (!keyword || `${post.title}${post.content}`.includes(keyword))).map(toSummary));

@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -43,6 +44,9 @@ class CommunityRegionFlowTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void 동네를_설정해야_동네글을_보고_쓸수있다() throws Exception {
@@ -240,6 +244,32 @@ class CommunityRegionFlowTest {
         call(get("/users/me/region"), user, null).andExpect(jsonPath("$.region.dong").value("성수동"));
     }
 
+    @Test
+    void 관리자는_전체_지역_글을_본다() throws Exception {
+        String sinan = signup();
+        String seongsu = signup();
+        call(put("/users/me/region"), sinan, SINAN).andExpect(status().isOk());
+        call(put("/users/me/region"), seongsu, SEONGSU).andExpect(status().isOk());
+        int cheonanPost = createPost(sinan, "천안 글");
+        int seongdongPost = createPost(seongsu, "성동 글");
+
+        // 관리자는 동네를 설정하지 않아도 scope=ALL 로 모든 시 글을 본다
+        String admin = signupAdmin();
+        call(get("/posts").param("scope", "ALL").param("size", "100"), admin, null).andExpect(status().isOk())
+                .andExpect(jsonPath(withId(cheonanPost), hasSize(1)))
+                .andExpect(jsonPath(withId(seongdongPost), hasSize(1)))
+                .andExpect(jsonPath(withId(cheonanPost) + ".region.city").value(hasItem("천안시")));
+        call(get("/posts").param("scope", "ALL").param("keyword", "천안 글").param("size", "100"), admin, null)
+                .andExpect(jsonPath(withId(seongdongPost), hasSize(0)));
+        // 다른 범위는 일반 회원과 같다 (동네가 없으면 REGION_REQUIRED)
+        call(get("/posts"), admin, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REGION_REQUIRED"));
+
+        // 일반 회원은 ALL 을 쓸 수 없다
+        call(get("/posts").param("scope", "ALL"), sinan, null).andExpect(status().isForbidden());
+        call(get("/posts").param("size", "100"), sinan, null).andExpect(jsonPath(withId(seongdongPost), hasSize(0)));
+    }
+
     // ======================== helpers ========================
 
     private static String withId(int postId) {
@@ -257,6 +287,16 @@ class CommunityRegionFlowTest {
         if (token != null) req.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         return mvc.perform(req);
+    }
+
+    /** 가입 후 DB 에서 관리자로 바꾼다 (운영에서 SQL 로 지정하는 것과 같다) */
+    private String signupAdmin() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String res = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email":"a%s@test.dev","password":"walk1234","nickname":"a%s"}""".formatted(suffix, suffix)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE email = ?", "a" + suffix + "@test.dev");
+        return JsonPath.read(res, "$.accessToken");
     }
 
     private String signup() throws Exception {
