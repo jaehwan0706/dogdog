@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { colors } from '../../theme';
 import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview';
 import {
   CLIENT_ID,
@@ -33,10 +34,10 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
 
   // 지도 준비가 끝난 뒤 내 위치·따라가기 상태가 바뀌면 지도에 전달
   useEffect(() => {
-    if (!isReady || !myLocation) {
+    if (!isReady) {
       return;
     }
-    const message = { type: 'location', ...myLocation, follow };
+    const message = myLocation ? { type: 'location', ...myLocation, follow } : { type: 'location', latitude: null, longitude: null };
     webViewRef.current?.injectJavaScript(
       `window.__fromApp && window.__fromApp(${JSON.stringify(message)}); true;`,
     );
@@ -150,6 +151,7 @@ export function NaverWebMap({ initialCamera, myLocation, follow, onUserGesture, 
         overScrollMode="never"
         setSupportMultipleWindows={false}
       />
+      {!isReady && !error && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ivorySoft }]}><ActivityIndicator color={colors.orange} /></View>}
       {error && (errorFallback ?? <MapErrorView style={StyleSheet.absoluteFill} message={ERROR_MESSAGES[error]} />)}
     </View>
   );

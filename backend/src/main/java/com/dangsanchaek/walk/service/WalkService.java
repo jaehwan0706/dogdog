@@ -44,15 +44,29 @@ public class WalkService {
     /** 이미 진행 중인 산책이 있으면 새로 시작하지 않는다. 앱은 GET /walks/current 로 이어서 하거나 종료한다. */
     @Transactional
     public WalkResponse start(Long userId, Long dogId) {
+        return startWalk(userId, dogId == null ? List.of() : List.of(dogId));
+    }
+
+    @Transactional
+    public WalkResponse startGroup(Long userId, List<Long> dogIds) {
+        if (dogIds == null || dogIds.size() < 2 || dogIds.size() > 10 ||
+                dogIds.stream().anyMatch(id -> id == null || id <= 0) ||
+                dogIds.stream().distinct().count() != dogIds.size()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return startWalk(userId, dogIds);
+    }
+
+    private WalkResponse startWalk(Long userId, List<Long> dogIds) {
         User owner = userReader.getActiveUser(userId);
         locationConsentService.requireNotWithdrawn(userId);
         if (walkRepository.findFirstByOwnerIdAndStatusOrderByIdDesc(userId, WalkStatus.IN_PROGRESS).isPresent()) {
             throw new BusinessException(ErrorCode.WALK_ALREADY_IN_PROGRESS);
         }
-        Dog dog = dogId == null ? null : dogRepository.findById(dogId)
+        List<Dog> dogs = dogIds.stream().map(dogId -> dogRepository.findById(dogId)
                 .filter(d -> d.isOwnedBy(userId))
-                .orElseThrow(() -> new BusinessException(ErrorCode.DOG_NOT_FOUND));
-        return WalkResponse.from(walkRepository.save(Walk.start(owner, dog, LocalDateTime.now())));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOG_NOT_FOUND))).toList();
+        return WalkResponse.from(walkRepository.save(Walk.startGroup(owner, dogs, LocalDateTime.now())));
     }
 
     @Transactional(readOnly = true)

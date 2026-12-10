@@ -108,6 +108,43 @@ class WalkFlowTest {
     }
 
     @Test
+    void 여러_반려견이_한_산책을_함께_기록하고_기존_데이터를_유지한다() throws Exception {
+        String user = signup();
+        int first = createDog(user, "보리");
+        int second = createDog(user, "초코");
+        int otherDog = createDog(signup(), "다른강아지");
+
+        json(post("/walks/start-group"), user, "{\"dogIds\":[%d,%d]}".formatted(first, otherDog))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("DOG_NOT_FOUND"));
+        json(post("/walks/start-group"), user, "{\"dogIds\":[%d,%d]}".formatted(first, first))
+                .andExpect(status().isBadRequest());
+        call(get("/walks/current"), user).andExpect(status().isNoContent());
+
+        int walkId = JsonPath.read(json(post("/walks/start-group"), user, "{\"dogIds\":[%d,%d]}".formatted(first, second))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dogId").value(first))
+                .andExpect(jsonPath("$.dogs", hasSize(2)))
+                .andExpect(jsonPath("$.dogs[0].name").value("보리"))
+                .andExpect(jsonPath("$.dogs[1].name").value("초코"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        call(get("/walks/current"), user).andExpect(status().isOk())
+                .andExpect(jsonPath("$.dogs", hasSize(2)));
+        json(patch("/walks/" + walkId + "/end"), user, points(point(0, 37.5), point(1, 37.501)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.dogs", hasSize(2)))
+                .andExpect(jsonPath("$.distanceMeters", allOf(greaterThan(100), lessThan(120))));
+        call(get("/users/me/walks"), user).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].dogs", hasSize(2)));
+
+        // 대표 반려견을 삭제하더라도 남은 반려견과 경로/기록은 유지된다.
+        call(delete("/dogs/" + first), user).andExpect(status().isNoContent());
+        call(get("/walks/" + walkId), user).andExpect(status().isOk())
+                .andExpect(jsonPath("$.dogId").value(second))
+                .andExpect(jsonPath("$.dogs", hasSize(1)))
+                .andExpect(jsonPath("$.points", hasSize(2)));
+        call(delete("/walks/" + walkId), user).andExpect(status().isNoContent());
+    }
+
+    @Test
     void 다른_사람의_산책과_반려견은_접근할_수_없다() throws Exception {
         String owner = signup();
         String other = signup();

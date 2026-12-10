@@ -1,8 +1,9 @@
 // 앱(WebView)·웹(iframe) 지도 컴포넌트가 함께 쓰는 설정·타입·안내 화면
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { LoadState } from '../LoadState';
 import type { Coordinate } from '../../hooks/useCurrentLocation';
-import { colors, spacing, typography } from '../../theme';
+import { colors, spacing } from '../../theme';
 import type { RouteSpeedSegment } from '../../utils/walkRouteSpeed';
 import type { MapCamera } from './naverMapHtml';
 
@@ -13,8 +14,8 @@ export const CLIENT_ID = (process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '').tri
 export type MapError = 'missingClientId' | 'authFailure' | 'loadError';
 
 export const ERROR_MESSAGES: Record<MapError, string> = {
-  missingClientId: 'frontend/.env 에 EXPO_PUBLIC_NAVER_MAP_CLIENT_ID 가 없어요. (.env.example 참고)',
-  authFailure: '네이버 지도 인증에 실패했어요. Client ID 와 네이버 콘솔의 Web 서비스 URL 등록을 확인해 주세요.',
+  missingClientId: '현재 지도 서비스를 이용할 수 없어요. 잠시 후 다시 확인해 주세요.',
+  authFailure: '현재 지도 서비스에 연결하지 못했어요. 잠시 후 다시 확인해 주세요.',
   loadError: '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
 };
 
@@ -76,12 +77,11 @@ export function parseMapMessage(data: unknown): { type?: string } | null {
 export function MapErrorView({ message, style }: { message: string; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.error, style]}>
-      <Text style={styles.errorText}>{message}</Text>
+      <LoadState empty emptyText="지도를 표시할 수 없어요" description={message} icon="map-outline" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   error: { alignItems: 'center', backgroundColor: colors.ivorySoft, justifyContent: 'center', padding: spacing.lg },
-  errorText: { color: colors.inkSoft, textAlign: 'center', ...typography.body },
 });

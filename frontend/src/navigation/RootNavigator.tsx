@@ -13,6 +13,8 @@ import { FavoriteFacilitiesScreen } from '../screens/map/FavoriteFacilitiesScree
 import { PhotoPinListScreen } from '../screens/map/PhotoPinListScreen';
 import { WalkTimeScreen } from '../screens/course/WalkTimeScreen';
 import { CourseScreen } from '../screens/course/CourseScreen';
+import { CourseMapScreen } from '../screens/course/CourseMapScreen';
+import type { CourseType } from '../types/course';
 import { CommunityNavigator, type CommunityStackParamList } from './CommunityNavigator';
 import { ShopNavigator } from './ShopNavigator';
 import { ProfileNavigator, type ProfileStackParamList } from './ProfileNavigator';
@@ -42,12 +44,13 @@ export type RootStackParamList = {
   // guide: 코스 추천에서 고른 코스 (지도에 안내선으로 표시). 없으면 안내선 없이 기록만
   Walk: { guide?: WalkGuide } | undefined;
   WalkResult: { walkId: number };
-  WalkHistory: { pickForMap: true } | undefined;
+  WalkHistory: { pickForMap?: true; dogId?: number } | undefined;
   PhotoPins: undefined;
   FavoriteFacilities: undefined;
   WalkTime: undefined;
   // minutes: 목표 산책 시간 (추천 시간대의 권장 시간). 없으면 평소 산책 시간
   Course: { minutes?: number } | undefined;
+  CourseMap: { guide: WalkGuide; destination: { latitude: number; longitude: number }; type: CourseType; address: string | null; estimated: boolean };
 };
 
 export type RootScreenProps<Name extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, Name>;
@@ -116,6 +119,7 @@ export function RootNavigator() {
         <Stack.Screen name="FavoriteFacilities" component={FavoriteFacilitiesScreen} />
         <Stack.Screen name="WalkTime" component={WalkTimeScreen} />
         <Stack.Screen name="Course" component={CourseScreen} />
+        <Stack.Screen name="CourseMap" component={CourseMapScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

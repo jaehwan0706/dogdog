@@ -7,6 +7,7 @@ import com.dangsanchaek.walk.dto.WalkDtos.WalkPointsRequest;
 import com.dangsanchaek.walk.dto.WalkDtos.WalkPointsResponse;
 import com.dangsanchaek.walk.dto.WalkDtos.WalkResponse;
 import com.dangsanchaek.walk.dto.WalkDtos.WalkStartRequest;
+import com.dangsanchaek.walk.dto.WalkDtos.WalkGroupStartRequest;
 import com.dangsanchaek.walk.service.WalkService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,13 @@ public class WalkController {
                                               @RequestBody(required = false) WalkStartRequest request) {
         Long dogId = request == null ? null : request.dogId();
         return ResponseEntity.status(HttpStatus.CREATED).body(walkService.start(userId, dogId));
+    }
+
+    /** 다견 산책은 구버전 서버에서 단일 기록으로 잘못 생성되지 않도록 별도 시작 경로를 사용한다. */
+    @PostMapping("/walks/start-group")
+    public ResponseEntity<WalkResponse> startGroup(@LoginUser Long userId,
+                                                   @Valid @RequestBody WalkGroupStartRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(walkService.startGroup(userId, request.dogIds()));
     }
 
     /** 진행 중인 산책 (앱을 다시 켰을 때 이어서 하기용). 없으면 204. */

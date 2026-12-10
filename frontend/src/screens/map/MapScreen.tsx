@@ -37,7 +37,8 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const isFocused = useIsFocused();
   const { status, request } = useLocationPermission();
   const hasLocation = status === 'granted';
-  const myLocation = useCurrentLocation(hasLocation);
+  const [locationRefresh, setLocationRefresh] = useState(0);
+  const myLocation = useCurrentLocation(hasLocation && isFocused, locationRefresh);
   const startCamera = useStartCamera(MAP_ZOOM);
   // 처음엔 내 위치를 따라가고, 지도를 직접 끌면 멈춤 → 내 위치 버튼으로 다시 켬
   const [follow, setFollow] = useState(true);
@@ -77,10 +78,15 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const [group, setGroup] = useState<FacilityGroup | undefined>(undefined);
   const [selectedFacilityId, setSelectedFacilityId] = useState<number | null>(null);
   const [moveTo, setMoveTo] = useState<MapMoveTo | null>(null);
+  const recenter = () => {
+    setFollow(true);
+    setMoveTo(myLocation ? { latitude: myLocation.latitude, longitude: myLocation.longitude } : null);
+    if (!myLocation || Date.now() - myLocation.timestamp > 15_000) setLocationRefresh(value => value + 1);
+  };
   const { facilities, loading: facilityLoading, notice: facilityNotice } = useFacilitiesInView({
     enabled: showFacilities,
     viewport,
-    categories: FACILITY_GROUPS.find((item) => item.value === group)?.categories,
+    categories: filter === 'facility' ? FACILITY_GROUPS.find((item) => item.value === group)?.categories : undefined,
   });
 
   // 시설 이름 검색 (지도 가운데에서 가까운 순)
@@ -249,12 +255,12 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
 
         <View style={styles.mapCard}>
           {/* 시작 위치(지난번 내 위치)를 읽은 뒤에 지도를 만든다. 지도는 처음 만들 때만 시작 위치를 읽음 */}
-          {startCamera && <NaverWebMap
+          {startCamera ? <NaverWebMap
             style={styles.map}
             initialCamera={startCamera}
             myLocation={myLocation}
             follow={follow}
-            onUserGesture={() => setFollow(false)}
+            onUserGesture={() => { setFollow(false); setMoveTo(null); }}
             route={walkRoute}
             fitRoute={showWalk}
             showRouteEndpoints={showWalk}
@@ -264,7 +270,7 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
             onFacilityPress={setSelectedFacilityId}
             onCameraIdle={setViewport}
             moveTo={moveTo}
-          />}
+          /> : <View style={styles.mapLoading}><ActivityIndicator color={colors.orange} /></View>}
           {showFacilities && (facilityLoading || facilityNotice) && (
             <View style={styles.facilityNotice} pointerEvents="none">
               {facilityLoading ? <ActivityIndicator size="small" color={colors.inkSoft} /> : null}
@@ -278,10 +284,10 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
               <Text style={styles.pinErrorText}>사진 핀을 불러오지 못했어요 · 다시 시도</Text>
             </Pressable>
           )}
-          {myLocation && (
+          {hasLocation && (
             <Pressable
               style={styles.locationButton}
-              onPress={() => setFollow(true)}
+              onPress={recenter}
               accessibilityRole="button"
               accessibilityLabel="내 위치로 이동"
             >
@@ -344,7 +350,8 @@ function Filter({ label, active = false, onPress }: { label: string; active?: bo
 
 const styles = StyleSheet.create({
   mapRegion: { flex: 1, gap: spacing.sm, minHeight: 0 },
-  search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  mapLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   searchInput: { color: colors.ink, flex: 1, padding: 0, ...typography.body },
   results: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, elevation: 4, left: 0, overflow: 'hidden', position: 'absolute', right: 0, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 8, top: 0, zIndex: 2 },
   resultList: { maxHeight: 176 },
@@ -355,25 +362,25 @@ const styles = StyleSheet.create({
   resultEmpty: { color: colors.inkSoft, padding: spacing.md, ...typography.body },
   resultClose: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
   resultCloseText: { color: colors.inkSoft, ...typography.label },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, backgroundColor: colors.ivorySoft, borderRadius: radius.md, paddingHorizontal: spacing.xs },
   groupChip: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
-  groupChipActive: { backgroundColor: colors.orangeSoft },
+  groupChipActive: { backgroundColor: colors.orangeTint },
   groupChipText: { color: colors.inkSoft, ...typography.label },
-  groupChipTextActive: { color: colors.orange, fontWeight: '700' },
+  groupChipTextActive: { color: colors.orangeDeep, fontWeight: '700' },
   facilityNotice: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, position: 'absolute', top: spacing.md + 50 },
   facilityNoticeText: { color: colors.inkSoft, ...typography.caption },
   filterBar: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
   filters: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: spacing.xs },
   filter: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  filterActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  filterActive: { backgroundColor: colors.orange, borderColor: colors.orange },
   filterText: { color: colors.inkSoft, ...typography.label, fontSize: 13, lineHeight: 18 },
-  filterTextActive: { color: colors.orange },
+  filterTextActive: { color: colors.white },
   facilityCount: { ...typography.caption, color: colors.inkSoft },
   walkSummary: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 32, paddingHorizontal: spacing.xs },
   walkSummaryText: { ...typography.label, color: colors.ink, flex: 1 },
   walkRetry: { ...typography.label, color: colors.orange },
   // 남은 세로 공간을 지도가 채우도록 flex: 1 (Screen scroll={false})
-  mapCard: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  mapCard: { flex: 1, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   map: { flex: 1 },
   locationButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md, width: 44 },
   pinError: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', top: spacing.md },

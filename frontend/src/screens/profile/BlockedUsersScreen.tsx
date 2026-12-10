@@ -24,7 +24,7 @@ export function BlockedUsersScreen({ navigation }: ProfileScreenProps<'BlockedUs
   };
 
   return (
-    <Screen title="차단한 사용자" subtitle="차단한 사용자의 글과 댓글은 보이지 않아요." onBack={navigation.goBack}>
+    <Screen title="차단한 사용자" subtitle="차단한 사용자의 글과 댓글은 보이지 않아요." onBack={navigation.goBack} fillContent>
       {items.length > 0 && !blocked.error
         ? items.map((user) => (
             <AppCard key={user.userId}>
@@ -37,7 +37,7 @@ export function BlockedUsersScreen({ navigation }: ProfileScreenProps<'BlockedUs
               </View>
             </AppCard>
           ))
-        : <LoadState loading={blocked.loading} error={blocked.error} empty emptyText="차단한 사용자가 없어요." onRetry={blocked.reload} />}
+        : <LoadState fill loading={blocked.loading} error={blocked.error} empty emptyText="차단한 사용자가 없어요." icon="ban-outline" onRetry={blocked.reload} />}
     </Screen>
   );
 }

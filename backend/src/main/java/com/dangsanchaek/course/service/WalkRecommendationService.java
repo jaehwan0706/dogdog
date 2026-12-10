@@ -60,6 +60,9 @@ public class WalkRecommendationService {
         Double dogWeightKg = dogWeight(userId, dogId);
         List<Walk> walks = walkRepository.findAllInRange(userId, WalkStatus.FINISHED,
                 now.minusDays(WalkHabit.LOOKBACK_DAYS), now.plusDays(1));
+        if (dogId != null && dogRepository.countByOwnerId(userId) > 1) {
+            walks = walks.stream().filter(walk -> walk.includesDog(dogId)).toList();
+        }
         WalkHabit habit = WalkHabit.from(walks, now);
 
         // 기상청·에어코리아는 국내만 제공

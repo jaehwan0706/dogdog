@@ -77,6 +77,37 @@ class DogProfilePhotoFlowTest {
     }
 
     @Test
+    void ownerCanRestoreDefaultPhotoAndUploadAgain() throws Exception {
+        String owner = signup();
+        String other = signup();
+        String created = createWithPhoto(owner);
+        int dogId = JsonPath.read(created, "$.id");
+        String oldUrl = JsonPath.read(created, "$.profileImageUrl");
+        String reset = "{\"profileImageUrl\":\"\"}";
+
+        call(patch("/dogs/{dogId}", dogId).contentType(MediaType.APPLICATION_JSON).content(reset), other)
+                .andExpect(status().isNotFound());
+        mvc.perform(get(oldUrl)).andExpect(status().isOk());
+
+        call(patch("/dogs/{dogId}", dogId).contentType(MediaType.APPLICATION_JSON).content(reset), owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileImageUrl").doesNotExist())
+                .andExpect(jsonPath("$.name").value(JsonPath.<String>read(created, "$.name")))
+                .andExpect(jsonPath("$.birthDate").value("2020-01-01"));
+        call(get("/dogs/{dogId}", dogId), owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileImageUrl").doesNotExist());
+        mvc.perform(get(oldUrl)).andExpect(status().isNotFound());
+
+        String uploaded = call(multipart(HttpMethod.PATCH, "/dogs/{dogId}", dogId)
+                .file(photo("image/jpeg", SECOND_IMAGE)), owner)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get(JsonPath.<String>read(uploaded, "$.profileImageUrl")))
+                .andExpect(status().isOk()).andExpect(content().bytes(SECOND_IMAGE));
+    }
+
+    @Test
     void withdrawalRemovesDogPhoto() throws Exception {
         String owner = signup();
         String url = JsonPath.read(createWithPhoto(owner), "$.profileImageUrl");

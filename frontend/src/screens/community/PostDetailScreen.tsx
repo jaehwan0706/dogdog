@@ -106,10 +106,10 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
     }, [post.reload]),
   );
 
-  const data = post.data;
+  const data = post.notFound ? null : post.data;
 
   return (
-    <Screen title="게시글" onBack={navigation.goBack} headerRight={data?.mine ? (
+    <Screen title="게시글" onBack={navigation.goBack} fillContent headerRight={data?.mine ? (
       <View style={styles.headerActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="게시글 수정" hitSlop={8} onPress={() => navigation.navigate('PostWrite', { postId })}>
           <MaterialCommunityIcons name="pencil-outline" size={22} color={colors.inkSoft} />
@@ -128,7 +128,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
         </Pressable>
       </View>
     ) : undefined}>
-      {!data ? <LoadState loading={post.loading} error={post.error} onRetry={post.reload} /> : (
+      {!data ? <LoadState fill loading={post.loading} error={post.error} notFound={post.notFound} empty={!post.loading && !post.error} onBack={navigation.goBack} onRetry={post.reload} /> : (
         <>
           {data.hidden ? (
             <View style={styles.hiddenBanner}>

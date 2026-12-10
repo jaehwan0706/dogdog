@@ -1,8 +1,10 @@
 import { StyleSheet, Text, Pressable } from 'react-native';
 import { dogService } from '../../api/dog/dogService';
 import { Screen } from '../../components/Screen';
+import { LoadState } from '../../components/LoadState';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { dogStore, useDogs } from '../../store/dogStore';
+import { healthStorage } from '../../store/healthStorage';
 import { colors, spacing, typography } from '../../theme';
 import { confirmAction, notify } from '../../utils/dialog';
 import { DogForm } from '../dog/DogForm';
@@ -12,6 +14,11 @@ export function DogEditScreen({ navigation, route }: ProfileScreenProps<'DogEdit
   const dog = dogs?.find((item) => item.id === route.params.dogId);
   // 마지막 한 마리를 지우면 온보딩으로 돌아가므로 삭제는 2마리 이상일 때만 허용
   const canDelete = dog && (dogs?.length ?? 0) > 1;
+  if (route.params.dogId !== undefined && !dog) return (
+    <Screen title="반려견 프로필" onBack={navigation.goBack} fillContent>
+      <LoadState fill loading={dogs === null} notFound={dogs !== null} onBack={navigation.goBack} />
+    </Screen>
+  );
 
   const remove = () =>
     confirmAction({
@@ -21,6 +28,7 @@ export function DogEditScreen({ navigation, route }: ProfileScreenProps<'DogEdit
       onConfirm: async () => {
         try {
           await dogService.deleteDog(dog!.id);
+          await healthStorage.clearDog(dog!.ownerId, dog!.id).catch(() => {});
           dogStore.remove(dog!.id);
           navigation.goBack();
         } catch (e) {

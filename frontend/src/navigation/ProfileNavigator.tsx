@@ -4,6 +4,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SettingsScreen } from '../screens/profile/SettingsScreen';
 import { DogEditScreen } from '../screens/profile/DogEditScreen';
+import { DogHealthScreen } from '../screens/profile/DogHealthScreen';
 import { MyPostsScreen } from '../screens/profile/MyPostsScreen';
 import { BlockedUsersScreen } from '../screens/profile/BlockedUsersScreen';
 import { NicknameEditScreen } from '../screens/profile/NicknameEditScreen';
@@ -23,6 +24,7 @@ export type ProfileStackParamList = {
   SettingsHome: undefined;
   ProfileHome: { section: 'account' | 'dogs' } | undefined;
   DogEdit: { dogId?: number }; // 없으면 새로 추가
+  DogHealth: { dogId?: number } | undefined;
   MyPosts: undefined;
   BlockedUsers: undefined;
   NicknameEdit: undefined;
@@ -53,6 +55,7 @@ export function ProfileNavigator() {
         {(props) => <ProfileScreen {...props} me={me} />}
       </Stack.Screen>
       <Stack.Screen name="DogEdit" component={DogEditScreen} />
+      <Stack.Screen name="DogHealth" component={DogHealthScreen} />
       <Stack.Screen name="MyPosts" component={MyPostsScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <Stack.Screen name="NicknameEdit" component={NicknameEditScreen} />

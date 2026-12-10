@@ -8,16 +8,17 @@ export type DogService = {
   getMyDogs: () => Promise<Dog[]>;
   getDog: (dogId: number) => Promise<Dog>;
   createDog: (input: DogInput, photo?: PickedPhoto) => Promise<Dog>;
-  updateDog: (dogId: number, input: Partial<DogInput>, photo?: PickedPhoto) => Promise<Dog>;
+  updateDog: (dogId: number, input: Partial<DogInput>, photo?: PickedPhoto, useDefaultPhoto?: boolean) => Promise<Dog>;
   deleteDog: (dogId: number) => Promise<void>;
 };
 
 function withAbsolutePhoto(dog: Dog): Dog {
   const url = dog.profileImageUrl;
+  if (!url) return { ...dog, profileImageUrl: null };
   return url?.startsWith('/') && !url.startsWith('//') ? { ...dog, profileImageUrl: `${API_BASE_URL}${url}` } : dog;
 }
 
-async function requestBody(input: Partial<DogInput>, photo?: PickedPhoto) {
+async function requestBody(input: Partial<DogInput> & { profileImageUrl?: string }, photo?: PickedPhoto) {
   if (!photo) return input;
 
   const form = new FormData();
@@ -33,8 +34,8 @@ const httpDogService: DogService = {
   getDog: async (dogId) => withAbsolutePhoto(await apiRequest<Dog>(`/dogs/${dogId}`)),
   createDog: async (input, photo) =>
     withAbsolutePhoto(await apiRequest<Dog>('/dogs', { method: 'POST', body: await requestBody(input, photo) })),
-  updateDog: async (dogId, input, photo) =>
-    withAbsolutePhoto(await apiRequest<Dog>(`/dogs/${dogId}`, { method: 'PATCH', body: await requestBody(input, photo) })),
+  updateDog: async (dogId, input, photo, useDefaultPhoto = false) =>
+    withAbsolutePhoto(await apiRequest<Dog>(`/dogs/${dogId}`, { method: 'PATCH', body: await requestBody(useDefaultPhoto && !photo ? { ...input, profileImageUrl: '' } : input, photo) })),
   deleteDog: (dogId) => apiRequest<void>(`/dogs/${dogId}`, { method: 'DELETE' }),
 };
 
@@ -57,12 +58,12 @@ const mockDogService: DogService = {
     mockDogs.push(dog);
     return dog;
   },
-  async updateDog(dogId, input, photo) {
+  async updateDog(dogId, input, photo, useDefaultPhoto = false) {
     const previous = getMockDog(dogId);
     const dog = {
       ...previous,
       ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
-      profileImageUrl: photo?.uri ?? previous.profileImageUrl,
+      profileImageUrl: photo?.uri ?? (useDefaultPhoto ? null : previous.profileImageUrl),
       updatedAt: new Date().toISOString(),
     };
     mockDogs = mockDogs.map((item) => item.id === dogId ? dog : item);

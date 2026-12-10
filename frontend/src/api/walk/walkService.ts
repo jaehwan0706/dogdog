@@ -5,7 +5,7 @@ import { routeMeters } from '../../utils/geo';
 
 export type WalkService = {
   // 진행 중인 산책이 있으면 ApiError(409, 'WALK_ALREADY_IN_PROGRESS')
-  start: (dogId?: number) => Promise<Walk>;
+  start: (dogIds?: number[]) => Promise<Walk>;
   // 진행 중인 산책 (없으면 null). 앱을 다시 켰을 때 이어서 기록하기용
   getCurrent: () => Promise<WalkDetail | null>;
   // 서버에 저장된 마지막 seq 를 돌려준다
@@ -18,7 +18,18 @@ export type WalkService = {
 };
 
 const httpWalkService: WalkService = {
-  start: (dogId) => apiRequest<Walk>('/walks/start', { method: 'POST', body: { dogId } }),
+  async start(dogIds = []) {
+    if (dogIds.length < 2) return apiRequest<Walk>('/walks/start', { method: 'POST', body: { dogId: dogIds[0] } });
+    try {
+      return await apiRequest<Walk>('/walks/start-group', { method: 'POST', body: { dogIds } });
+    } catch (error) {
+      // 구버전 서버에 단일 산책으로 자동 대체하면 기록이 틀어지므로 명시적으로 안내한다.
+      if (error instanceof ApiError && (error.status === 405 || (error.status === 404 && error.code !== 'DOG_NOT_FOUND'))) {
+        throw new Error('여러 마리와 함께 산책하기는 서버 업데이트 후 이용할 수 있어요.');
+      }
+      throw error;
+    }
+  },
   getCurrent: async () => (await apiRequest<WalkDetail | undefined>('/walks/current')) ?? null,
   addPoints: async (walkId, points) =>
     (await apiRequest<{ lastSeq: number }>(`/walks/${walkId}/points`, { method: 'POST', body: { points } })).lastSeq,
@@ -56,12 +67,12 @@ function localNow() {
 }
 
 const mockWalkService: WalkService = {
-  async start(dogId) {
+  async start(dogIds = []) {
     if (mockWalks.some((walk) => walk.status === 'IN_PROGRESS')) {
       throw new ApiError(409, 'WALK_ALREADY_IN_PROGRESS', '이미 진행 중인 산책이 있습니다.');
     }
     const walk: WalkDetail = {
-      id: mockId++, dogId: dogId ?? null, dogName: null, status: 'IN_PROGRESS',
+      id: mockId++, dogId: dogIds[0] ?? null, dogName: null, dogs: dogIds.map(id => ({ id, name: null })), status: 'IN_PROGRESS',
       startedAt: localNow(), endedAt: null, distanceMeters: 0, durationSeconds: 0, points: [],
     };
     mockWalks = [walk, ...mockWalks];
