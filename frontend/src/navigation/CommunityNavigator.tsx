@@ -2,6 +2,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { CommunityScreen } from '../screens/community/CommunityScreen';
 import { PostDetailScreen } from '../screens/community/PostDetailScreen';
 import { PostWriteScreen } from '../screens/community/PostWriteScreen';
+import { RegionPickerScreen } from '../screens/community/RegionPickerScreen';
 import { ReportScreen } from '../screens/community/ReportScreen';
 import type { ReportTargetType } from '../types/moderation';
 
@@ -11,6 +12,7 @@ export type CommunityStackParamList = {
   PostDetail: { postId: number };
   PostWrite: { postId?: number } | undefined; // postId 가 있으면 수정
   Report: { targetType: ReportTargetType; targetId: number; targetLabel: string };
+  RegionPicker: undefined; // 동네 설정 (현재 위치 / 직접 선택)
 };
 
 export type CommunityScreenProps<Name extends keyof CommunityStackParamList> = NativeStackScreenProps<CommunityStackParamList, Name>;
@@ -24,6 +26,7 @@ export function CommunityNavigator() {
       <Stack.Screen name="PostDetail" component={PostDetailScreen} />
       <Stack.Screen name="PostWrite" component={PostWriteScreen} />
       <Stack.Screen name="Report" component={ReportScreen} />
+      <Stack.Screen name="RegionPicker" component={RegionPickerScreen} />
     </Stack.Navigator>
   );
 }

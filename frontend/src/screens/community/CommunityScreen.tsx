@@ -45,12 +45,15 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
     [region?.code, category, topic, keyword],
   );
 
-  const changeRegion = () => confirmAction({
-    title: '동네를 다시 설정할까요?',
-    message: `지금 내 동네는 ${region?.city ?? ''}예요. 현재 위치로 동네를 다시 설정할까요? 이미 쓴 글의 동네는 바뀌지 않아요.`,
-    confirmText: '현재 위치로 설정',
-    onConfirm: () => { myRegion.setFromCurrentLocation(); },
-  });
+  // 현재 위치로 다시 설정하거나 직접 고르는 화면
+  const changeRegion = () => navigation.navigate('RegionPicker');
+
+  // 위치를 쓸 수 없거나 동네를 못 찾으면 직접 선택 화면으로
+  const setFromLocation = async () => {
+    const result = await myRegion.setFromCurrentLocation();
+    if (result === 'manual') navigation.navigate('RegionPicker');
+    return result === 'done';
+  };
 
   const write = () => {
     if (myRegion.loading || myRegion.setting) return;
@@ -63,7 +66,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       message: '글은 내 동네 이웃에게 보여요. 현재 위치로 동네를 설정할까요?',
       confirmText: '현재 위치로 설정',
       onConfirm: async () => {
-        if (await myRegion.setFromCurrentLocation()) navigation.navigate('PostWrite');
+        if (await setFromLocation()) navigation.navigate('PostWrite');
       },
     });
   };
@@ -103,14 +106,16 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           <Text style={styles.emptyTitle}>우리 동네를 설정해 주세요</Text>
           <Text style={styles.emptyText}>현재 위치로 동네를 인증하면 같은 동네 보호자들의 글을 보고 쓸 수 있어요.{'\n'}위치 좌표는 저장하지 않고 동네 이름만 저장해요.</Text>
           {myRegion.settingError ? <Text style={styles.error}>{myRegion.settingError}</Text> : null}
-          <AppButton icon="navigate-outline" disabled={myRegion.setting} label={myRegion.setting ? '동네 확인 중…' : '현재 위치로 동네 설정'} onPress={myRegion.setFromCurrentLocation} />
+          <AppButton icon="navigate-outline" disabled={myRegion.setting} label={myRegion.setting ? '동네 확인 중…' : '현재 위치로 동네 설정'} onPress={() => { void setFromLocation(); }} />
+          <AppButton variant="ghost" icon="list-outline" disabled={myRegion.setting} label="동네 직접 선택" onPress={changeRegion} />
         </View>
       ) : (
       <>
-      {/* 목록은 시 단위(동은 사용자가 적을 때 작성자가 특정될 수 있어 표시하지 않음). 누르면 현재 위치로 동네를 다시 설정 */}
-      <Pressable accessibilityLabel={`내 동네 ${region.city}, 눌러서 현재 위치로 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
+      {/* 목록은 시 단위(동은 사용자가 적을 때 작성자가 특정될 수 있어 표시하지 않음). 누르면 동네 설정 화면 */}
+      <Pressable accessibilityLabel={`내 동네 ${region.city}${myRegion.verified ? '' : ' (직접 선택)'}, 눌러서 동네 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
         <Ionicons name="location" size={17} color={colors.orange} />
         <Text style={styles.regionText} numberOfLines={1}>{myRegion.setting ? '동네 확인 중…' : region.city}</Text>
+        {myRegion.verified ? null : <Text style={styles.unverified}>직접 선택</Text>}
         <View style={styles.regionAction}>
           {/* 지도 앱의 '내 위치' 버튼과 같은 모양 (가운데가 채워진 조준선) */}
           <MaterialCommunityIcons name="crosshairs-gps" size={15} color={colors.orange} />
@@ -162,6 +167,7 @@ const styles = StyleSheet.create({
   emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
   regionName: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 4, maxWidth: '100%', minHeight: 40 },
   regionText: { ...typography.heading, color: colors.ink, flexShrink: 1 },
+  unverified: { ...typography.caption, backgroundColor: colors.ivorySoft, borderRadius: radius.sm, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   regionAction: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 26, justifyContent: 'center', marginLeft: 2, width: 26 },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
