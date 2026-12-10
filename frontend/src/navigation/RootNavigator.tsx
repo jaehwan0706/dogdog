@@ -44,6 +44,7 @@ export type RootStackParamList = {
   Walk: { guide?: WalkGuide } | undefined;
   WalkResult: { walkId: number };
   WalkHistory: { pickForMap?: true; dogId?: number } | undefined;
+  PhotoPins: undefined;
   WalkTime: undefined;
   // minutes: 목표 산책 시간 (추천 시간대의 권장 시간). 없으면 평소 산책 시간
   Course: { minutes?: number } | undefined;

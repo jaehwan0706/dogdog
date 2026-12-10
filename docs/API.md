@@ -16,7 +16,7 @@
 - `POST /dogs`, `PATCH /dogs/{id}` (사진 없이 JSON, 사진을 추가하거나 교체할 때는 같은 입력 필드와 `image` 파일을 multipart로 전송)
   - 기본 프로필 사진으로 변경하려면 PATCH JSON에 `profileImageUrl: ""`을 전송한다. 필드를 생략하면 기존 사진을 유지한다.
 - `POST /walks/start` (`{dogId?}`, 진행 중인 산책이 있으면 409 `WALK_ALREADY_IN_PROGRESS`)
-- `POST /walks/start-group` (`{dogIds: [1, 2]}`, 본인 소유의 서로 다른 반려견 2~10마리). 단일 산책과 동일한 경로·시간·거리를 한 번만 저장하고 모든 동반 반려견을 연결한다. 산책 응답의 `dogs: [{id, name}]` 에 동반 목록을 반환하며 기존 `dogId`/`dogName` 필드는 호환성을 위해 유지한다. 새 앱에서 다견 산책을 지원하려면 서버의 V17 마이그레이션 및 API가 먼저 배포되어야 한다.
+- `POST /walks/start-group` (`{dogIds: [1, 2]}`, 본인 소유의 서로 다른 반려견 2~10마리). 단일 산책과 동일한 경로·시간·거리를 한 번만 저장하고 모든 동반 반려견을 연결한다. 산책 응답의 `dogs: [{id, name}]` 에 동반 목록을 반환하며 기존 `dogId`/`dogName` 필드는 호환성을 위해 유지한다. 새 앱에서 다견 산책을 지원하려면 서버의 V19 마이그레이션 및 API가 먼저 배포되어야 한다.
 - `GET /walks/current` (진행 중인 산책 + 경로, 없으면 204)
 - `POST /walks/{id}/points` (`{points: [{seq, latitude, longitude}]}`, 최대 500개, 이미 받은 seq 는 무시 → `{lastSeq}`)
 - `PATCH /walks/{id}/end` (`{points?}` 남은 좌표, 거리·시간은 서버가 계산)

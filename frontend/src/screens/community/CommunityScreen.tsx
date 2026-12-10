@@ -7,7 +7,7 @@ import { AppButton } from '../../components/AppButton';
 import { PostCard, categoryLabel } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { FilterChips } from '../../components/FilterChips';
-import { LoadState } from '../../components/shop/ShopParts';
+import { LoadState } from '../../components/LoadState';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useMyRegion } from '../../hooks/useMyRegion';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
@@ -120,13 +120,18 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         )
         : posts.loading || posts.error
           ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
-          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : '동네 보호자에게 첫 이야기를 들려주세요.'} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
+          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
+      </>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   regionSetup: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.sm, padding: spacing.lg },
+  emptyIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 50, justifyContent: 'center', width: 50 },
+  emptyTitle: { ...typography.heading, color: colors.ink, textAlign: 'center' },
+  emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
   regionName: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 4, maxWidth: '100%', minHeight: 40 },
   regionText: { ...typography.heading, color: colors.ink, flexShrink: 1 },
   regionAction: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 26, justifyContent: 'center', marginLeft: 2, width: 26 },

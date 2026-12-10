@@ -18,7 +18,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -62,6 +64,20 @@ class CourseRoutingTest {
                 .andExpect(jsonPath("$.courses[0].path[0].latitude").value(37.5))
                 // 경로를 못 받은 공원은 직선거리 추정 (경로 없음)
                 .andExpect(jsonPath("$.courses[1].path", hasSize(0)));
+    }
+
+    @Test
+    void 걷는_길이_편도_2km_를_넘는_공원은_뺀다() throws Exception {
+        // 강변수변공원은 직선 약 670m 지만 강을 돌아가는 걷는 길이 2.8km
+        given(walkingRouter.isEnabled()).willReturn(true);
+        given(walkingRouter.route(anyDouble(), anyDouble(), anyDouble(), anyDouble())).willReturn(Optional.empty());
+        given(walkingRouter.route(anyDouble(), anyDouble(), eq(37.506), eq(127.0)))
+                .willReturn(Optional.of(new WalkingRoute(2800, List.of())));
+
+        String user = signup();
+        mvc.perform(get("/recommendations/courses?lat=37.5&lng=127.0&minutes=30").header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses[*].title", not(hasItem("강변수변공원"))));
     }
 
     private String signup() throws Exception {

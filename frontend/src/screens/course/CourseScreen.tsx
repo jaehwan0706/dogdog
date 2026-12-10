@@ -84,7 +84,7 @@ export function CourseScreen({ navigation, route }: RootScreenProps<'Course'>) {
           />
         </View>
         {courses.length === 0 ? (
-          <LoadState empty emptyText={category === 'MY_ROUTE' ? '추천할 산책 기록이 없어요' : '근처에서 추천 코스를 찾지 못했어요'} description="다른 카테고리나 지도에서 주변 시설을 둘러보세요." icon="map-outline" />
+          <LoadState empty emptyText={category === 'MY_ROUTE' ? '추천할 산책 기록이 없어요' : '근처에서 추천 코스를 찾지 못했어요'} description={category === 'MY_ROUTE' ? '다른 카테고리나 지도에서 주변 시설을 둘러보세요.' : '걸어서 갈 만한 거리(1.5km) 안에서 공원을 찾지 못했어요. 지도 탭에서 가까운 시설을 둘러보세요.'} icon="map-outline" />
         ) : courses.map((course, index) => (
           <View key={course.id} style={styles.courseItem}>
             <CourseCard course={course} rank={allCourses?.findIndex(item => item.id === course.id) ?? index} selected={course.id === selected?.id} onPress={() => setSelectedId(course.id)} />

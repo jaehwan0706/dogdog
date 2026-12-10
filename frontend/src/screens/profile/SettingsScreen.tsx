@@ -42,6 +42,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
         <View style={styles.group}>
           <SettingsRow icon="heart-outline" title="건강 관리" description="반려견 건강 캘린더 및 기록" onPress={() => navigation.navigate('DogHealth')} />
           <SettingsRow icon="calendar-clear-outline" title="산책 기록" separated onPress={() => rootNavigation.navigate('WalkHistory')} />
+          <SettingsRow icon="images-outline" title="사진 핀" separated onPress={() => rootNavigation.navigate('PhotoPins')} />
           <SettingsRow icon="document-text-outline" title="내가 쓴 글" separated onPress={() => navigation.navigate('MyPosts')} />
           {walkReminder.supported ? <SettingsRow icon="notifications-outline" title="산책 알림" separated onPress={() => navigation.navigate('WalkReminder')} /> : null}
         </View>
