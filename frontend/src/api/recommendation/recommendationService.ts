@@ -1,6 +1,6 @@
 import { apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
-import type { WalkTimeRecommendation, WalkTimeSlot } from '../../types/recommendation';
+import type { DailyWeather, WalkTimeRecommendation, WalkTimeSlot } from '../../types/recommendation';
 
 export type RecommendationService = {
   // 위치의 날씨·미세먼지와 내 산책 습관으로 앞으로 24시간 중 산책하기 좋은 시간
@@ -36,6 +36,19 @@ function mockSlot(date: Date): WalkTimeSlot {
   };
 }
 
+function mockDay(date: Date, index: number): DailyWeather {
+  const month = date.getMonth();
+  return {
+    date: `${date.getFullYear()}-${pad(month + 1)}-${pad(date.getDate())}`,
+    tempMin: 8 + (index % 4),
+    tempMax: 16 + (index % 3) * 2,
+    sky: index % 3 === 0 ? 'CLOUDY' : 'CLEAR',
+    precipitation: 'NONE',
+    precipitationProbability: 10,
+    midTerm: index >= 3,
+  };
+}
+
 const mockRecommendationService: RecommendationService = {
   getWalkTimes: async () => {
     const start = new Date();
@@ -49,6 +62,7 @@ const mockRecommendationService: RecommendationService = {
       if (far && slot.level !== 'POOR') bestSlots.push(slot);
     }
     const now = hourly[0];
+    const daily = Array.from({ length: 10 }, (_, i) => mockDay(new Date(start.getTime() + i * 86_400_000), i));
     return {
       generatedAt: localDateTime(start), sample: true, weatherAvailable: true, airAvailable: true,
       current: {
@@ -56,7 +70,7 @@ const mockRecommendationService: RecommendationService = {
         conditionLabel: '맑음', sky: 'CLEAR', precipitation: 'NONE', pm10: 25, pm25: 12, airGrade: 'GOOD',
         airGradeLabel: '좋음', stationName: '예시 측정소', airMeasuredAt: localDateTime(start),
       },
-      bestSlots, hourly, habit: { walkCount: 0, usualMinutes: 30, favoriteHours: [] },
+      bestSlots, hourly, daily, habit: { walkCount: 0, usualMinutes: 30, favoriteHours: [] },
     };
   },
 };

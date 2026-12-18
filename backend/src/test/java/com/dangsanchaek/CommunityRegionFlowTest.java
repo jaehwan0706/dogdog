@@ -270,6 +270,30 @@ class CommunityRegionFlowTest {
         call(get("/posts").param("size", "100"), sinan, null).andExpect(jsonPath(withId(seongdongPost), hasSize(0)));
     }
 
+    @Test
+    void 동네_범위_반경_안의_다른_시_글도_보이고_범위를_넓히면_더_보인다() throws Exception {
+        String sinan = signup();
+        String onyang = signup();
+        call(put("/users/me/region"), sinan, SINAN).andExpect(status().isOk());
+        call(put("/users/me/region"), onyang, ONYANG).andExpect(status().isOk());
+        int onyangPost = createPost(onyang, "온양 산책");
+
+        // 기본 범위(5km)에서는 아산시(온양)까지 닿지 않는다 (scope 생략 = NEARBY)
+        call(get("/users/me/region"), sinan, null).andExpect(jsonPath("$.radiusKm").value(5.0));
+        call(get("/posts?size=50"), sinan, null).andExpect(jsonPath(withId(onyangPost), hasSize(0)));
+        call(get("/posts/" + onyangPost), sinan, null).andExpect(status().isNotFound());
+
+        // 범위 값 검증
+        call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":0.5}").andExpect(status().isBadRequest());
+        call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":30}").andExpect(status().isBadRequest());
+
+        // 범위를 넓히면(18km) 다른 시 글도 보이고, 글 상세·접근도 함께 열린다
+        call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":18}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.radiusKm").value(18.0));
+        call(get("/posts?size=50"), sinan, null).andExpect(jsonPath(withId(onyangPost), hasSize(1)));
+        call(get("/posts/" + onyangPost), sinan, null).andExpect(status().isOk());
+    }
+
     // ======================== helpers ========================
 
     private static String withId(int postId) {

@@ -5,6 +5,7 @@ import com.dangsanchaek.region.domain.UserRegion;
 import com.dangsanchaek.region.service.RegionDirectory.RegionOption;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.time.LocalDateTime;
@@ -61,12 +62,21 @@ public final class RegionDtos {
         }
     }
 
-    /** 내 동네. 설정하지 않았으면 region 이 null. verified: 현재 위치로 인증했으면 true, 직접 골랐으면 false */
-    public record MyRegionResponse(RegionResponse region, Boolean verified, LocalDateTime updatedAt) {
+    /**
+     * 내 동네. 설정하지 않았으면 region 이 null. verified: 현재 위치로 인증했으면 true, 직접 골랐으면 false
+     * radiusKm: 내 동네 글과 함께 볼 다른 동네까지의 반경(당근마켓의 동네 범위와 같은 개념, km 단위)
+     */
+    public record MyRegionResponse(RegionResponse region, Boolean verified, Double radiusKm, LocalDateTime updatedAt) {
         public static MyRegionResponse from(UserRegion userRegion) {
-            if (userRegion == null) return new MyRegionResponse(null, null, null);
+            if (userRegion == null) return new MyRegionResponse(null, null, null, null);
             return new MyRegionResponse(RegionResponse.from(userRegion.getRegion()), userRegion.isVerified(),
-                    userRegion.getUpdatedAt());
+                    userRegion.getRadiusKm(), userRegion.getUpdatedAt());
         }
+    }
+
+    /** 동네 범위(반경) 설정. {@link UserRegion#MIN_RADIUS_KM} ~ {@link UserRegion#MAX_RADIUS_KM} */
+    public record RegionRadiusRequest(
+            @NotNull @DecimalMin("1.0") @DecimalMax("20.0") Double radiusKm
+    ) {
     }
 }
