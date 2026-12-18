@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { photoPinService } from '../../api/map/photoPinService';
 import { walkService } from '../../api/walk/walkService';
@@ -19,7 +19,7 @@ import { confirmAction, notify } from '../../utils/dialog';
 import { withJosa } from '../../utils/format';
 import { formatClock, formatDistance } from '../../utils/geo';
 import { ROUTE_UNKNOWN_SPEED_COLOR, WALK_SPEED_BANDS, walkRouteSpeedSegments } from '../../utils/walkRouteSpeed';
-import { participantLabel, walkParticipants } from '../../utils/walkStats';
+import { estimateKcal, participantLabel, walkParticipants } from '../../utils/walkStats';
 
 // 산책 결과: 경로 지도 + 거리·시간·사진. 산책 종료 직후와 산책 기록 목록(WalkHistoryScreen)에서 함께 쓴다
 export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkResult'>) {
@@ -32,6 +32,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
   );
   const [selectedPin, setSelectedPin] = useState<PhotoPin | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [kcalDogId, setKcalDogId] = useState<number | null>(null);
   const { width } = useWindowDimensions();
 
   const deleteWalk = () =>
@@ -91,11 +92,17 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
 
   const first = data.points[0];
   const started = new Date(Date.parse(data.startedAt));
-  const dogNames = participantLabel(walkParticipants(data), dogs);
+  const participants = walkParticipants(data);
+  const dogNames = participantLabel(participants, dogs);
   const title = dogNames ? `${withJosa(dogNames, '과', '와')} 함께 걸었어요` : '산책을 마쳤어요';
   const distance = formatDistance(data.distanceMeters);
   const distanceUnit = distance.endsWith('km') ? 'km' : 'm';
   const photoCount = pins.data ? `${pins.data.length}장` : '—';
+  // 반려견마다 몸무게가 달라 같이 걸어도 소모 칼로리는 다르다. 여러 마리면 홈 화면처럼 탭으로 골라 한 마리씩 본다
+  const activeDogId = kcalDogId !== null && participants.some((p) => p.id === kcalDogId) ? kcalDogId : participants[0]?.id ?? null;
+  const activeWeight = dogs?.find((d) => d.id === activeDogId)?.weightKg;
+  const activeKcal = estimateKcal(data.distanceMeters, activeWeight);
+  const kcalValue = activeKcal === null ? '체중 필요' : `${activeKcal} kcal`;
 
   return (
     <Screen
@@ -119,9 +126,26 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
           <Text style={styles.distanceValue}>
             {distance.slice(0, -distanceUnit.length)} <Text style={styles.distanceUnit}>{distanceUnit}</Text>
           </Text>
+          {participants.length > 1 ? (
+            <>
+            <Text style={styles.kcalTabsLabel}>칼로리 보기</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kcalTabs}>
+              {participants.map((p) => {
+                const selected = activeDogId === p.id;
+                const name = p.name ?? dogs?.find((dog) => dog.id === p.id)?.name ?? '반려견';
+                return (
+                  <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${name} 칼로리 보기`} accessibilityState={{ selected }} onPress={() => setKcalDogId(p.id)} style={[styles.kcalTab, selected && styles.kcalTabActive]}>
+                    <Text style={[styles.kcalTabText, selected && styles.kcalTabTextActive]}>{name}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            </>
+          ) : null}
           <View style={styles.stats}>
             <Stat icon="clock-outline" label="산책 시간" value={formatClock(data.durationSeconds)} />
             <Stat icon="camera-outline" label="사진" value={photoCount} />
+            <Stat icon="fire" label="소모 칼로리" value={kcalValue} unavailable={activeKcal === null} />
           </View>
         </View>
 
@@ -191,13 +215,13 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
   );
 }
 
-function Stat({ icon, label, value }: { icon: 'clock-outline' | 'camera-outline'; label: string; value: string }) {
+function Stat({ icon, label, value, unavailable = false }: { icon: 'clock-outline' | 'camera-outline' | 'fire'; label: string; value: string; unavailable?: boolean }) {
   return (
     <View style={styles.stat}>
       <MaterialCommunityIcons name={icon} size={19} color={colors.inkSoft} />
-      <View>
+      <View style={styles.statCopy}>
         <Text style={styles.statLabel}>{label}</Text>
-        <Text style={styles.statValue}>{value}</Text>
+        <Text numberOfLines={1} style={[styles.statValue, unavailable && styles.statUnavailable]}>{value}</Text>
       </View>
     </View>
   );
@@ -214,9 +238,17 @@ const styles = StyleSheet.create({
   distanceValue: { ...typography.display, fontSize: 42, lineHeight: 49, fontVariant: ['tabular-nums'], color: colors.ink },
   distanceUnit: { ...typography.heading, color: colors.inkSoft },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white },
-  statValue: { ...typography.heading, fontVariant: ['tabular-nums'], color: colors.ink },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white, minWidth: 0 },
+  statCopy: { flex: 1, minWidth: 0 },
+  statValue: { ...typography.heading, fontSize: 15, fontVariant: ['tabular-nums'], color: colors.ink },
+  statUnavailable: { fontSize: 13, fontWeight: '600', color: colors.inkFaint },
   statLabel: { ...typography.caption, color: colors.inkSoft },
+  kcalTabsLabel: { ...typography.caption, color: colors.inkSoft },
+  kcalTabs: { flexDirection: 'row', gap: spacing.xs, paddingBottom: spacing.xs },
+  kcalTab: { backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6, minHeight: 32, justifyContent: 'center' },
+  kcalTabActive: { backgroundColor: colors.orange, borderColor: colors.orange },
+  kcalTabText: { ...typography.label, color: colors.inkSoft, fontSize: 13 },
+  kcalTabTextActive: { color: colors.white, fontWeight: '700' },
   mapCard: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },
   mapHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, padding: spacing.lg },
   mapTitle: { ...typography.heading, color: colors.ink },

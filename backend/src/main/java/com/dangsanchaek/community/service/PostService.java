@@ -21,6 +21,7 @@ import com.dangsanchaek.community.repository.PostParticipantRepository;
 import com.dangsanchaek.community.repository.PostRepository;
 import com.dangsanchaek.infra.service.FileStorage;
 import com.dangsanchaek.region.domain.Region;
+import com.dangsanchaek.region.service.RegionDirectory;
 import com.dangsanchaek.region.service.UserRegionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -46,6 +47,7 @@ public class PostService {
     private final PostParticipantRepository participantRepository;
     private final UserReader userReader;
     private final UserRegionService userRegionService;
+    private final RegionDirectory regionDirectory;
     private final FileStorage fileStorage;
     private final PostAccessPolicy accessPolicy;
     private final ContentFilter contentFilter;
@@ -97,7 +99,7 @@ public class PostService {
     }
 
     /**
-     * 목록 조회: 로그인한 회원이 설정한 동네가 속한 시(scope 생략 시 CITY) 또는 행정동(DONG)의 글만.
+     * 목록 조회: 로그인한 회원이 설정한 동네 기준 반경(scope 생략 시 NEARBY), 시(CITY), 행정동(DONG)의 글만.
      * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
      * ALL 은 관리자만: 지역 조건 없이 전체 글 (관리자가 아니면 FORBIDDEN).
      */
@@ -106,16 +108,18 @@ public class PostService {
                                                     PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
         String regionCode = null;
         String cityCode = null;
+        List<String> regionCodes = null;
         if (scope == PostRegionScope.ALL) {
             if (!accessPolicy.isAdmin(viewerId)) throw new BusinessException(ErrorCode.FORBIDDEN);
         } else {
             Region region = userRegionService.findRegion(viewerId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
             if (scope == PostRegionScope.DONG) regionCode = region.getCode();
-            else cityCode = region.getCityCode();
+            else if (scope == PostRegionScope.CITY) cityCode = region.getCityCode();
+            else regionCodes = regionDirectory.nearbyCodes(region.getCode(), userRegionService.findRadiusKm(viewerId));
         }
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, category, topic, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, regionCodes, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 

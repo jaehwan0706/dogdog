@@ -7,7 +7,7 @@ import { Screen } from '../../components/Screen';
 import { LoadState, SummaryRow } from '../../components/shop/ShopParts';
 import { shopService } from '../../api/shop/shopService';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { useMainDog } from '../../store/dogStore';
+import { useSelectedDog } from '../../store/dogStore';
 import type { ShopScreenProps } from '../../navigation/ShopNavigator';
 import { colors, spacing, typography } from '../../theme';
 import { confirmAction, notify } from '../../utils/dialog';
@@ -17,7 +17,7 @@ import { StatusBadge } from './OrderListScreen';
 
 export function OrderDetailScreen({ navigation, route }: ShopScreenProps<'OrderDetail'>) {
   const { orderNo, justPaid = false } = route.params;
-  const dogName = useMainDog()?.name ?? '우리 아이';
+  const dogName = useSelectedDog()?.name ?? '우리 아이';
   const { data: order, setData, loading, error, notFound, reload } = useAsyncData(() => shopService.getOrder(orderNo), [orderNo]);
   const [cancelling, setCancelling] = useState(false);
 

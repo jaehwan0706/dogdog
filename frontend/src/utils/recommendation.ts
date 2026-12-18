@@ -40,6 +40,18 @@ export function conditionIcon(sky: SkyCondition | null, precipitation: Precipita
   }
 }
 
+// 아이콘 색: 맑은 낮은 노란색, 비·눈은 파란색, 그 밖(흐림·구름많음·밤)은 기본 잉크색
+export function conditionIconColor(sky: SkyCondition | null, precipitation: PrecipitationType | null, time?: string): string {
+  switch (precipitation) {
+    case 'RAIN': case 'RAIN_SNOW': case 'SNOW': case 'SHOWER': return colors.info;
+    default: break;
+  }
+  const hour = time ? slotHour(time) : new Date().getHours();
+  const night = hour < 6 || hour >= 19;
+  if (sky === 'CLEAR' && !night) return colors.sunny;
+  return colors.inkSoft;
+}
+
 export const AIR_GRADE_COLOR: Record<AirGrade, string> = {
   GOOD: colors.info,
   MODERATE: colors.success,
@@ -54,3 +66,19 @@ export const LEVEL_COLOR: Record<RecommendationLevel, string> = {
 };
 
 export const formatTemperature = (value: number | null) => (value === null ? '-' : `${Math.round(value)}°C`);
+
+const WEEKDAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'];
+
+// "오늘" / "내일" / "수요일" ("date" 는 "2026-11-17")
+export function dayLabel(date: string, isToday = false) {
+  if (isToday) return '오늘';
+  const today = toDateKey(new Date());
+  if (date === toDateKey(addDaysToKey(today, 1))) return '내일';
+  return `${WEEKDAY_LABEL[new Date(`${date}T00:00:00`).getDay()]}요일`;
+}
+
+function addDaysToKey(dateKey: string, days: number) {
+  const date = new Date(`${dateKey}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return date;
+}

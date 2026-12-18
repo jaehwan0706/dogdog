@@ -38,6 +38,26 @@ public class SampleRegionDirectory implements RegionDirectory {
     }
 
     @Override
+    public List<String> nearbyCodes(String code, double radiusKm) {
+        Optional<Sample> origin = SAMPLES.stream().filter(s -> s.region().getCode().equals(code)).findFirst();
+        if (origin.isEmpty()) return List.of(code);
+        Sample from = origin.get();
+        List<String> codes = SAMPLES.stream()
+                .filter(s -> distanceKm(from, s) <= radiusKm)
+                .map(s -> s.region().getCode())
+                .toList();
+        return codes.isEmpty() ? List.of(code) : codes;
+    }
+
+    // 작은 범위라 정밀한 haversine 대신 위경도를 km 로 환산한 평면 근사로 충분하다
+    private static double distanceKm(Sample a, Sample b) {
+        double kmPerDegLat = 111.0;
+        double dLat = (a.latitude() - b.latitude()) * kmPerDegLat;
+        double dLng = (a.longitude() - b.longitude()) * kmPerDegLat * Math.cos(Math.toRadians(a.latitude()));
+        return Math.sqrt(dLat * dLat + dLng * dLng);
+    }
+
+    @Override
     public List<RegionOption> sidos() {
         var options = new LinkedHashMap<String, RegionOption>();
         SAMPLES.forEach(s -> options.putIfAbsent(s.region().getSido(),

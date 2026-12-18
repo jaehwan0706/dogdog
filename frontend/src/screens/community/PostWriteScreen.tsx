@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
 import { AppButton } from '../../components/AppButton';
 import { categoryLabel, topicLabel, topics } from '../../components/community/PostCard';
@@ -11,11 +11,36 @@ import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PostCategory, PostTopic } from '../../types/community';
 import type { PickedPhoto } from '../../types/photoPin';
-import { formatDateTimeInput, isValidDate } from '../../utils/format';
 import { pickPhoto, pickPhotos } from '../../utils/pickPhoto';
 
 const categories: PostCategory[] = ['FREE', 'WALK_MATE', 'CARE_SHARE'];
 const MAX_PHOTOS = 10;
+
+// 약속 시간: 숫자 입력 대신 스크롤 박스 3개(날짜 14일 · 시 06~23 · 분 10분 단위)에서 고른다
+const MEET_DAY_COUNT = 14;
+const MEET_WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+const MEET_HOURS = Array.from({ length: 18 }, (_, i) => 6 + i); // 06 ~ 23시
+const MEET_MINUTE_STEP = 10;
+const MEET_MINUTES = Array.from({ length: 60 / MEET_MINUTE_STEP }, (_, i) => i * MEET_MINUTE_STEP);
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+const meetDayKey = (date: Date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+const meetDayLabel = (date: Date, index: number) =>
+  index === 0 ? '오늘' : index === 1 ? '내일' : `${date.getMonth() + 1}/${date.getDate()}(${MEET_WEEKDAY[date.getDay()]})`;
+
+// 오늘을 고르면 이미 지난 시·분은 뺀다
+function hoursForDate(dateKey: string, today: Date): number[] {
+  if (dateKey !== meetDayKey(today)) return MEET_HOURS;
+  const now = new Date();
+  return MEET_HOURS.filter((h) => h > now.getHours() || (h === now.getHours() && MEET_MINUTES.some((m) => m > now.getMinutes())));
+}
+
+function minutesForHour(dateKey: string, hour: number, today: Date): number[] {
+  if (dateKey !== meetDayKey(today)) return MEET_MINUTES;
+  const now = new Date();
+  if (hour !== now.getHours()) return hour > now.getHours() ? MEET_MINUTES : [];
+  return MEET_MINUTES.filter((m) => m > now.getMinutes());
+}
 
 // 첨부 사진: 이미 올린 사진은 key 가 있고, 새로 고른 사진은 등록할 때 올린 뒤 key 를 채운다
 type DraftPhoto = { id: string; uri: string; key?: string; local?: PickedPhoto };
@@ -31,7 +56,9 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   const [topic, setTopic] = useState<PostTopic>('DAILY');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [meetAt, setMeetAt] = useState('');
+  const [meetDate, setMeetDate] = useState<string | null>(null);
+  const [meetTime, setMeetTime] = useState<string | null>(null);
+  const meetAt = meetDate && meetTime ? `${meetDate} ${meetTime}` : '';
   const [placeName, setPlaceName] = useState('');
   const [maxParticipants, setMaxParticipants] = useState('');
   // 케어 품앗이 새 글은 면책 안내에 동의해야 등록할 수 있다
@@ -50,7 +77,11 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
         if (post.topic) setTopic(post.topic);
         setTitle(post.title);
         setContent(post.content);
-        setMeetAt(meet);
+        if (post.recruit) {
+          const [date, time] = post.recruit.meetAt.slice(0, 16).split('T');
+          setMeetDate(date);
+          setMeetTime(time);
+        }
         setOriginalMeetAt(meet);
         setPlaceName(post.recruit?.placeName ?? '');
         setMaxParticipants(post.recruit ? String(post.recruit.maxParticipants) : '');
@@ -64,6 +95,12 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   const isRecruit = category !== 'FREE';
   const needsLiability = !isEdit && category === 'CARE_SHARE';
   const canSubmit = title.trim() !== '' && content.trim() !== '' && (!isRecruit || (meetAt !== '' && maxParticipants !== '')) && (!needsLiability || liabilityAgreed);
+
+  const [today] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; });
+  const meetDays = useMemo(
+    () => Array.from({ length: MEET_DAY_COUNT }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; }),
+    [today],
+  );
 
   const addPhotos = async (source: 'library' | 'camera') => {
     const remaining = MAX_PHOTOS - photos.length;
@@ -98,8 +135,8 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   };
 
   const submit = async () => {
-    if (isRecruit && (!/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(meetAt) || !isValidDate(meetAt.slice(0, 10)))) {
-      setError('약속 시간을 다시 확인해 주세요. 숫자 12자리로 입력하면 돼요. (예: 202611011800)');
+    if (isRecruit && !meetAt) {
+      setError('약속 시간을 골라 주세요.');
       return;
     }
     setSaving(true);
@@ -186,7 +223,14 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       </View>
       {isRecruit ? (
         <>
-          <TextInput keyboardType="number-pad" maxLength={16} onChangeText={(text) => setMeetAt(formatDateTimeInput(text))} placeholder="약속 시간 (숫자만 입력, 예: 202611011800)" placeholderTextColor={colors.inkFaint} style={styles.input} value={meetAt} />
+          <Text style={styles.fieldLabel}>약속 시간</Text>
+          <MeetAtField
+            meetDate={meetDate}
+            meetTime={meetTime}
+            meetDays={meetDays}
+            today={today}
+            onConfirm={(date, time) => { setMeetDate(date); setMeetTime(time); }}
+          />
           <TextInput maxLength={100} onChangeText={setPlaceName} placeholder="장소 (선택, 예: 서울숲 정문)" placeholderTextColor={colors.inkFaint} style={styles.input} value={placeName} />
           <TextInput keyboardType="number-pad" maxLength={2} onChangeText={setMaxParticipants} placeholder="모집 인원 (1~50)" placeholderTextColor={colors.inkFaint} style={styles.input} value={maxParticipants} />
         </>
@@ -208,6 +252,114 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   );
 }
 
+// 약속 시간 선택: 탭하면 날짜·시간 두 줄의 스크롤 박스가 뜨고, 확인을 눌러야 반영된다
+function MeetAtField({ meetDate, meetTime, meetDays, today, onConfirm }: {
+  meetDate: string | null;
+  meetTime: string | null;
+  meetDays: Date[];
+  today: Date;
+  onConfirm: (date: string, time: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draftDate, setDraftDate] = useState(meetDate ?? meetDayKey(meetDays[0]));
+  const [draftHour, setDraftHour] = useState<number | null>(meetTime ? Number(meetTime.slice(0, 2)) : null);
+  const [draftMinute, setDraftMinute] = useState<number | null>(meetTime ? Number(meetTime.slice(3, 5)) : null);
+  const draftHours = hoursForDate(draftDate, today);
+  const draftMinutes = draftHour !== null ? minutesForHour(draftDate, draftHour, today) : [];
+
+  const openPicker = () => {
+    const initialDate = meetDate ?? meetDayKey(meetDays[0]);
+    const hours = hoursForDate(initialDate, today);
+    const initialHour = meetTime ? Number(meetTime.slice(0, 2)) : null;
+    const hourOk = initialHour !== null && hours.includes(initialHour);
+    setDraftDate(initialDate);
+    setDraftHour(hourOk ? initialHour : null);
+    const initialMinute = meetTime ? Number(meetTime.slice(3, 5)) : null;
+    setDraftMinute(hourOk && initialMinute !== null && minutesForHour(initialDate, initialHour!, today).includes(initialMinute) ? initialMinute : null);
+    setOpen(true);
+  };
+
+  const selectDate = (key: string) => {
+    setDraftDate(key);
+    const hours = hoursForDate(key, today);
+    setDraftHour((prev) => {
+      if (prev === null || !hours.includes(prev)) return null;
+      return prev;
+    });
+    setDraftMinute(null);
+  };
+
+  const selectHour = (hour: number) => {
+    setDraftHour(hour);
+    const minutes = minutesForHour(draftDate, hour, today);
+    setDraftMinute((prev) => (prev !== null && minutes.includes(prev) ? prev : null));
+  };
+
+  const confirm = () => {
+    if (draftHour === null || draftMinute === null) return;
+    onConfirm(draftDate, `${pad2(draftHour)}:${pad2(draftMinute)}`);
+    setOpen(false);
+  };
+
+  const dayIndex = meetDate ? meetDays.findIndex((d) => meetDayKey(d) === meetDate) : -1;
+  const label = meetDate && meetTime && dayIndex >= 0 ? `${meetDayLabel(meetDays[dayIndex], dayIndex)} ${meetTime}` : null;
+
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={label ?? '약속 시간 선택'} onPress={openPicker} style={[styles.input, styles.meetField]}>
+        <Text style={[styles.meetFieldText, !label && styles.meetFieldPlaceholder]}>{label ?? '약속 시간을 선택해 주세요'}</Text>
+      </Pressable>
+      <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          <Pressable accessibilityLabel="선택 창 닫기" style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <View accessibilityViewIsModal style={styles.panel}>
+            <View style={styles.panelHeader}>
+              <Text accessibilityRole="header" style={styles.panelTitle}>약속 시간</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={() => setOpen(false)} style={styles.panelClose}>
+                <Ionicons name="close-outline" size={24} color={colors.inkSoft} />
+              </Pressable>
+            </View>
+            <View style={styles.pickerColumns}>
+              <ScrollView style={[styles.pickerColumn, styles.pickerColumnDate]} showsVerticalScrollIndicator={false}>
+                {meetDays.map((d, index) => {
+                  const key = meetDayKey(d);
+                  const selected = draftDate === key;
+                  return (
+                    <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectDate(key)} style={[styles.pickerRow, selected && styles.pickerRowActive]}>
+                      <Text style={[styles.pickerRowText, selected && styles.pickerRowTextActive]}>{meetDayLabel(d, index)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <ScrollView style={styles.pickerColumn} showsVerticalScrollIndicator={false}>
+                {draftHours.length > 0 ? draftHours.map((h) => {
+                  const selected = draftHour === h;
+                  return (
+                    <Pressable key={h} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectHour(h)} style={[styles.pickerRow, selected && styles.pickerRowActive]}>
+                      <Text style={[styles.pickerRowText, selected && styles.pickerRowTextActive]}>{pad2(h)}시</Text>
+                    </Pressable>
+                  );
+                }) : <Text style={styles.meetTimeEmpty}>고를 시간이{'\n'}없어요</Text>}
+              </ScrollView>
+              <ScrollView style={styles.pickerColumn} showsVerticalScrollIndicator={false}>
+                {draftHour !== null && draftMinutes.map((m) => {
+                  const selected = draftMinute === m;
+                  return (
+                    <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => setDraftMinute(m)} style={[styles.pickerRow, selected && styles.pickerRowActive]}>
+                      <Text style={[styles.pickerRowText, selected && styles.pickerRowTextActive]}>{pad2(m)}분</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+            <AppButton disabled={draftHour === null || draftMinute === null} label="확인" onPress={confirm} />
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   categories: { flexDirection: 'row', gap: spacing.sm },
   category: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, flex: 1, paddingVertical: spacing.sm },
@@ -220,6 +372,23 @@ const styles = StyleSheet.create({
   topicText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
   topicTextActive: { color: colors.white },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg, ...typography.body },
+  fieldLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '700' },
+  meetField: { justifyContent: 'center' },
+  meetFieldText: { ...typography.body, color: colors.ink },
+  meetFieldPlaceholder: { color: colors.inkFaint },
+  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(46, 41, 37, 0.40)', padding: spacing.lg },
+  panel: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+  panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  panelTitle: { ...typography.heading, color: colors.ink },
+  panelClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pickerColumns: { flexDirection: 'row', gap: spacing.sm },
+  pickerColumn: { flex: 1, height: 220, backgroundColor: colors.ivorySoft, borderRadius: radius.md },
+  pickerColumnDate: { flex: 1.6 },
+  pickerRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  pickerRowActive: { backgroundColor: colors.orange },
+  pickerRowText: { ...typography.body, color: colors.ink, fontVariant: ['tabular-nums'] },
+  pickerRowTextActive: { color: colors.white, fontWeight: '700' },
+  meetTimeEmpty: { ...typography.caption, color: colors.inkSoft, textAlign: 'center', padding: spacing.md },
   content: { minHeight: 180, paddingTop: spacing.md },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   photoSection: { gap: spacing.sm },

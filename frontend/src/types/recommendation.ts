@@ -46,6 +46,17 @@ export type WalkHabit = {
   favoriteHours: number[];
 };
 
+// 하루 단위 예보 한 줄. midTerm: 기상청 중기예보(시/도 단위)로 받은 날 (precipitation 은 못 받아 null)
+export type DailyWeather = {
+  date: string;
+  tempMin: number | null;
+  tempMax: number | null;
+  sky: SkyCondition | null;
+  precipitation: PrecipitationType | null;
+  precipitationProbability: number | null;
+  midTerm: boolean;
+};
+
 export type WalkTimeRecommendation = {
   generatedAt: string;
   // true: 서버에 공공데이터 인증키가 없어 예시 날씨·미세먼지로 계산
@@ -57,5 +68,7 @@ export type WalkTimeRecommendation = {
   bestSlots: WalkTimeSlot[];
   // 지금 시각(정시)부터 24시간
   hourly: WalkTimeSlot[];
+  // 오늘 포함 최대 10일
+  daily: DailyWeather[];
   habit: WalkHabit;
 };

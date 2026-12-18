@@ -23,6 +23,7 @@ public class PostgisRegionDirectory implements RegionDirectory {
 
     private final JdbcTemplate jdbc;
     private final String resolveSql;
+    private final String nearbySql;
 
     public PostgisRegionDirectory(JdbcTemplate jdbc, String postgisSchema) {
         this.jdbc = jdbc;
@@ -31,6 +32,14 @@ public class PostgisRegionDirectory implements RegionDirectory {
                 SELECT adm_cd, sido, sigungu, dong FROM admin_dong
                 WHERE %1$s.ST_Contains(geom, %1$s.ST_SetSRID(%1$s.ST_MakePoint(?, ?), 4326))
                 ORDER BY adm_cd LIMIT 1""".formatted(s);
+        // 반경(km)은 geography 로 캐스트해 미터 단위로 비교한다. 중심은 그 행정동 geometry 의 중심점
+        this.nearbySql = """
+                SELECT adm_cd FROM admin_dong
+                WHERE %1$s.ST_DWithin(
+                    geom::%1$s.geography,
+                    (SELECT %1$s.ST_Centroid(geom) FROM admin_dong WHERE adm_cd = ?)::%1$s.geography,
+                    ?
+                )""".formatted(s);
     }
 
     @Override
@@ -43,6 +52,12 @@ public class PostgisRegionDirectory implements RegionDirectory {
     public Optional<Region> findByCode(String code) {
         return jdbc.query("SELECT adm_cd, sido, sigungu, dong FROM admin_dong WHERE adm_cd = ?", REGION, code)
                 .stream().findFirst();
+    }
+
+    @Override
+    public List<String> nearbyCodes(String code, double radiusKm) {
+        List<String> codes = jdbc.queryForList(nearbySql, String.class, code, radiusKm * 1000);
+        return codes.isEmpty() ? List.of(code) : codes;
     }
 
     @Override

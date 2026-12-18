@@ -26,12 +26,14 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 
     /**
      * 목록: 관리자 숨김 글과 viewer 가 차단한 사용자의 글은 제외 (viewerId 가 null 이면 비로그인).
-     * regionCode / cityCode 가 있으면 그 동네(행정동) / 시 글만. 동네가 없는 예전 글은 이때 빠진다.
+     * regionCode / cityCode / regionCodes 가 있으면 그 동네(행정동) / 시 / 동네 목록(반경 안) 글만.
+     * 동네가 없는 예전 글은 이때 빠진다.
      */
     // 선택하지 않은 필터는 쿼리에 넣지 않는다. PostgreSQL에서 타입이 없는 NULL
     // 파라미터의 IS NULL 비교로 목록 조회가 실패하는 문제를 피한다.
-    default Page<Post> search(Long viewerId, String regionCode, String cityCode, PostCategory category,
-                             PostTopic topic, RecruitStatus recruitStatus, String keyword, Pageable pageable) {
+    default Page<Post> search(Long viewerId, String regionCode, String cityCode, List<String> regionCodes,
+                             PostCategory category, PostTopic topic, RecruitStatus recruitStatus, String keyword,
+                             Pageable pageable) {
         return findAll((root, query, cb) -> {
             List<Predicate> filters = new ArrayList<>();
             filters.add(cb.isFalse(root.get("hidden")));
@@ -43,6 +45,7 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
             }
             if (regionCode != null) filters.add(cb.equal(root.get("region").get("code"), regionCode));
             if (cityCode != null) filters.add(cb.equal(root.get("region").get("cityCode"), cityCode));
+            if (regionCodes != null) filters.add(root.get("region").get("code").in(regionCodes));
             if (category != null) filters.add(cb.equal(root.get("category"), category));
             if (topic != null) filters.add(cb.equal(root.get("topic"), topic));
             if (recruitStatus != null) filters.add(cb.equal(root.get("recruitStatus"), recruitStatus));

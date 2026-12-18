@@ -10,18 +10,20 @@ import { syncWalkReminder } from '../../hooks/useWalkReminderSync';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { authStore } from '../../store/authStore';
 import { birthdayReminder } from '../../store/birthdayReminder';
-import { useDogs, useMainDog } from '../../store/dogStore';
+import { useDogs, useSelectedDog } from '../../store/dogStore';
 import { walkReminder } from '../../store/walkReminder';
 import type { ReminderSettings } from '../../store/walkReminderSettings';
 import { colors, radius, spacing, typography } from '../../theme';
 import { notify } from '../../utils/dialog';
+import { withJosa } from '../../utils/format';
 
 const MINUTE_STEP = 10;
 
 // 알림 설정: 매일 산책 알림(켜기/끄기와 시간), 반려견 생일 알림
 export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkReminder'>) {
-  const dogName = useMainDog()?.name;
+  const selectedDog = useSelectedDog();
   const { dogs } = useDogs();
+  const multipleDogs = (dogs?.length ?? 0) > 1;
   const userId = authStore.getSession()!.user.id;
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [birthdayEnabled, setBirthdayEnabled] = useState<boolean | null>(null);
@@ -59,7 +61,7 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
     setSettings(next);
     try {
       await walkReminder.save(userId, next);
-      syncWalkReminder(dogName);
+      syncWalkReminder(selectedDog?.name, selectedDog?.id);
     } catch {
       setSettings(previous);
       notify('알림 설정을 저장하지 못했어요');
@@ -89,7 +91,11 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           <View style={styles.row}>
             <View style={styles.copy}>
               <Text style={styles.label}>매일 산책 알림</Text>
-              <Text style={styles.body}>오늘 산책 기록이 있으면 알리지 않아요.</Text>
+              <Text style={styles.body}>
+                {multipleDogs && selectedDog
+                  ? `오늘 ${withJosa(selectedDog.name, '이', '가')} 산책한 기록이 있으면 알리지 않아요. 홈에서 고른 반려견 기준이에요.`
+                  : '오늘 산책 기록이 있으면 알리지 않아요.'}
+              </Text>
             </View>
             <Switch accessibilityLabel="매일 산책 알림" disabled={!canConfigureWalk} value={settings.enabled} onValueChange={toggle} trackColor={{ true: colors.orange, false: colors.line }} />
           </View>

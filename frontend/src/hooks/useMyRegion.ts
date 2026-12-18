@@ -40,15 +40,18 @@ async function getCurrentCoordinates() {
 export function useMyRegion() {
   const [region, setRegion] = useState<Region | null>(null);
   const [verified, setVerified] = useState(false);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [setting, setSetting] = useState(false);
   const [settingError, setSettingError] = useState<string | null>(null);
+  const [radiusSaving, setRadiusSaving] = useState(false);
   const loadId = useRef(0);
 
   const apply = useCallback((result: MyRegion) => {
     setRegion(result.region);
     setVerified(result.verified !== false);
+    setRadiusKm(result.radiusKm);
   }, []);
 
   const load = useCallback(async () => {
@@ -118,5 +121,24 @@ export function useMyRegion() {
     }
   }, [apply]);
 
-  return { region, verified, loading, loadError, reload: load, setting, settingError, setFromCurrentLocation, setByCode };
+  // 동네 범위(반경, km). 실패해도 화면 값은 이전 값으로 되돌린다
+  const setRadius = useCallback(async (value: number) => {
+    const previous = radiusKm;
+    setRadiusKm(value);
+    setRadiusSaving(true);
+    try {
+      apply(await regionService.setRadius(value));
+      return true;
+    } catch {
+      setRadiusKm(previous);
+      return false;
+    } finally {
+      setRadiusSaving(false);
+    }
+  }, [apply, radiusKm]);
+
+  return {
+    region, verified, radiusKm, loading, loadError, reload: load, setting, settingError,
+    setFromCurrentLocation, setByCode, setRadius, radiusSaving,
+  };
 }
