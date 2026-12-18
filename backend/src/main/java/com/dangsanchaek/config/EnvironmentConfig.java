@@ -3,8 +3,11 @@ package com.dangsanchaek.config;
 import com.dangsanchaek.config.properties.PublicDataProperties;
 import com.dangsanchaek.environment.service.AirKoreaProvider;
 import com.dangsanchaek.environment.service.AirQualityProvider;
+import com.dangsanchaek.environment.service.KmaMidTermForecastProvider;
 import com.dangsanchaek.environment.service.KmaWeatherProvider;
+import com.dangsanchaek.environment.service.MidTermForecastProvider;
 import com.dangsanchaek.environment.service.SampleAirQualityProvider;
+import com.dangsanchaek.environment.service.SampleMidTermForecastProvider;
 import com.dangsanchaek.environment.service.SampleWeatherProvider;
 import com.dangsanchaek.environment.service.WeatherProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +35,13 @@ public class EnvironmentConfig {
         if (properties.hasServiceKey()) return new KmaWeatherProvider(properties.serviceKey().trim(), clock);
         log.warn("app.public-data.service-key 가 없어 예시 날씨를 사용합니다.");
         return new SampleWeatherProvider(clock);
+    }
+
+    @Bean
+    public MidTermForecastProvider midTermForecastProvider(PublicDataProperties properties, Clock clock) {
+        if (properties.hasServiceKey()) return new KmaMidTermForecastProvider(properties.serviceKey().trim(), clock);
+        log.warn("app.public-data.service-key 가 없어 예시 중기예보를 사용합니다.");
+        return new SampleMidTermForecastProvider(clock);
     }
 
     @Bean

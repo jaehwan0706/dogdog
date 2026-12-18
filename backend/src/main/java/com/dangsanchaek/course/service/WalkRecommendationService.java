@@ -3,6 +3,7 @@ package com.dangsanchaek.course.service;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.course.dto.RecommendationDtos.CurrentConditionResponse;
+import com.dangsanchaek.course.dto.RecommendationDtos.DailyWeatherResponse;
 import com.dangsanchaek.course.dto.RecommendationDtos.WalkHabitResponse;
 import com.dangsanchaek.course.dto.RecommendationDtos.WalkTimeRecommendationResponse;
 import com.dangsanchaek.course.dto.RecommendationDtos.WalkTimeSlotResponse;
@@ -16,6 +17,7 @@ import com.dangsanchaek.environment.domain.PrecipitationType;
 import com.dangsanchaek.environment.domain.WeatherForecast;
 import com.dangsanchaek.environment.service.AirQualityProvider;
 import com.dangsanchaek.environment.service.KmaGrid;
+import com.dangsanchaek.environment.service.MidTermForecastProvider;
 import com.dangsanchaek.environment.service.WeatherProvider;
 import com.dangsanchaek.walk.domain.Walk;
 import com.dangsanchaek.walk.domain.WalkStatus;
@@ -26,11 +28,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * 맞춤 산책 시간 추천: 앞으로 24시간을 1시간 단위로 날씨(기상청)·미세먼지(에어코리아)·회원의 산책 습관으로 점수 매긴다.
@@ -44,10 +50,14 @@ public class WalkRecommendationService {
     static final int HOURS = 24;
     static final int BEST_SLOTS = 3;
     static final int BEST_SLOT_GAP_HOURS = 3;
+    // 단기예보로 일별 요약을 만드는 날 수 (그 뒤는 중기예보, DAILY_DAYS 참고)
+    static final int SHORT_TERM_DAYS = 3;
+    static final int DAILY_DAYS = 10;
 
     private final WalkRepository walkRepository;
     private final DogRepository dogRepository;
     private final WeatherProvider weatherProvider;
+    private final MidTermForecastProvider midTermForecastProvider;
     private final AirQualityProvider airQualityProvider;
     private final Clock clock;
 
@@ -90,7 +100,32 @@ public class WalkRecommendationService {
                 WalkTimeScorer.pickBest(slots, BEST_SLOTS, BEST_SLOT_GAP_HOURS).stream()
                         .map(WalkTimeSlotResponse::from).toList(),
                 slots.stream().map(WalkTimeSlotResponse::from).toList(),
+                dailyForecast(weather, now.toLocalDate(), latitude, longitude, covered),
                 WalkHabitResponse.from(habit));
+    }
+
+    /** 오늘 포함 최대 10일: 처음 며칠은 단기예보 시간별 값을 하루로 묶고, 그 뒤는 기상청 중기예보로 채운다 */
+    private List<DailyWeatherResponse> dailyForecast(WeatherForecast weather, LocalDate today, double latitude, double longitude, boolean covered) {
+        List<DailyWeatherResponse> daily = new ArrayList<>();
+        if (weather != null) {
+            Map<LocalDate, List<HourlyWeather>> byDate = weather.hourly().stream()
+                    .collect(Collectors.groupingBy(h -> h.time().toLocalDate(), TreeMap::new, Collectors.toList()));
+            for (int i = 0; i < SHORT_TERM_DAYS; i++) {
+                List<HourlyWeather> items = byDate.get(today.plusDays(i));
+                if (items == null || items.isEmpty()) continue;
+                daily.add(DailyWeatherResponse.fromHourly(today.plusDays(i), items));
+            }
+        }
+        if (covered) {
+            try {
+                midTermForecastProvider.forecast(latitude, longitude).stream()
+                        .map(DailyWeatherResponse::from)
+                        .forEach(daily::add);
+            } catch (RuntimeException e) {
+                log.warn("중기예보 조회 실패: {}", e.toString());
+            }
+        }
+        return daily.size() > DAILY_DAYS ? daily.subList(0, DAILY_DAYS) : daily;
     }
 
     /** 지금 시간은 실황(관측값)을 우선하고, 비어 있는 하늘상태·강수확률은 예보로 채운다 */

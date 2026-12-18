@@ -4,12 +4,14 @@ import type { Region, RegionOptions } from '../../types/community';
 
 // 내 동네 (커뮤니티). 현재 위치 좌표를 보내면 서버가 행정동을 찾아 저장한다 (좌표는 저장하지 않음, verified=true).
 // 목록에서 고른 행정동 코드로도 설정할 수 있다 (verified=false)
-export type MyRegion = { region: Region | null; verified: boolean | null; updatedAt: string | null };
+// radiusKm: 내 동네 글과 함께 볼 다른 동네까지의 범위(당근마켓의 동네 범위와 같은 개념)
+export type MyRegion = { region: Region | null; verified: boolean | null; radiusKm: number | null; updatedAt: string | null };
 
 export type RegionService = {
   getMyRegion: () => Promise<MyRegion>;
   setMyRegion: (latitude: number, longitude: number) => Promise<MyRegion>;
   setMyRegionByCode: (code: string) => Promise<MyRegion>;
+  setRadius: (radiusKm: number) => Promise<MyRegion>;
   // 인자가 없으면 시/도, sido 만 있으면 시/군/구, 둘 다 있으면 행정동
   getRegionOptions: (sido?: string, sigungu?: string) => Promise<RegionOptions>;
 };
@@ -20,6 +22,7 @@ const httpRegionService: RegionService = {
   getMyRegion: () => apiRequest<MyRegion>(PATH),
   setMyRegion: (latitude, longitude) => apiRequest<MyRegion>(PATH, { method: 'PUT', body: { latitude, longitude } }),
   setMyRegionByCode: (code) => apiRequest<MyRegion>(PATH, { method: 'PUT', body: { code } }),
+  setRadius: (radiusKm) => apiRequest<MyRegion>(`${PATH}/radius`, { method: 'PATCH', body: { radiusKm } }),
   getRegionOptions: (sido, sigungu) => {
     const query = new URLSearchParams();
     if (sido) query.set('sido', sido);
@@ -30,7 +33,7 @@ const httpRegionService: RegionService = {
 };
 
 // 서버 없이 실행할 때: 좌표와 상관없이 예시 동네
-let mockRegion: MyRegion = { region: null, verified: null, updatedAt: null };
+let mockRegion: MyRegion = { region: null, verified: null, radiusKm: null, updatedAt: null };
 
 const MOCK_DONGS: Region[] = [
   { code: '9900100001', sido: '서울특별시', sigungu: '성동구', city: '성동구', dong: '성수동' },
@@ -42,7 +45,7 @@ const unique = (items: { code: string; name: string }[]) => items.filter((item, 
 
 // 위치 동의 철회 시 운영 API와 동일하게 예시 동네도 지운다.
 export function clearMockRegion() {
-  mockRegion = { region: null, verified: null, updatedAt: null };
+  mockRegion = { region: null, verified: null, radiusKm: null, updatedAt: null };
 }
 
 const mockRegionService: RegionService = {
@@ -51,6 +54,7 @@ const mockRegionService: RegionService = {
     mockRegion = {
       region: MOCK_DONGS[0],
       verified: true,
+      radiusKm: mockRegion.radiusKm ?? 5,
       updatedAt: new Date().toISOString(),
     };
     return mockRegion;
@@ -58,7 +62,11 @@ const mockRegionService: RegionService = {
   async setMyRegionByCode(code) {
     const region = MOCK_DONGS.find(d => d.code === code);
     if (!region) throw new Error('선택한 동네를 찾지 못했어요. 다시 선택해 주세요.');
-    mockRegion = { region, verified: false, updatedAt: new Date().toISOString() };
+    mockRegion = { region, verified: false, radiusKm: mockRegion.radiusKm ?? 5, updatedAt: new Date().toISOString() };
+    return mockRegion;
+  },
+  async setRadius(radiusKm) {
+    mockRegion = { ...mockRegion, radiusKm, updatedAt: new Date().toISOString() };
     return mockRegion;
   },
   async getRegionOptions(sido, sigungu) {

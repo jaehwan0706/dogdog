@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useMemo, useState, type ComponentProps } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,6 +13,7 @@ import { DogAvatar } from '../components/dog/DogAvatar';
 import { HomeDog } from '../components/dog/HomeDog';
 import { NaverWebMap } from '../components/map/NaverWebMap';
 import { CLIENT_ID } from '../components/map/naverMapCommon';
+import { WeatherIcon } from '../components/WeatherIcon';
 import { courseService } from '../api/course/courseService';
 import { walkService } from '../api/walk/walkService';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -20,7 +21,7 @@ import { useWalkTimeRecommendation } from '../hooks/useWalkTimeRecommendation';
 import { dogStore, useDogs, useSelectedDog } from '../store/dogStore';
 import { dogSummary } from '../utils/format';
 import { formatDistance, formatDuration } from '../utils/geo';
-import { conditionIcon, formatTemperature } from '../utils/recommendation';
+import { formatTemperature } from '../utils/recommendation';
 import { addDays, estimateKcal, homeWalkStatus, summarize, toDateKey, walkDateKey, walkIncludesDog, walkStreak, weekSummaries } from '../utils/walkStats';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -116,6 +117,10 @@ export function HomeScreen() {
   const courseDetail = topCourse?.subtitle ?? (
     courses.loading && position ? '주변 코스를 찾고 있어요' : '내 주변 공원과 추천 코스 보기'
   );
+  // 코스를 찾는 동안에는 기본 사진 대신 로딩 표시를 보여줘서, 찾고 나서 지도로 바뀔 때
+  // 사진→지도로 순간 바뀌어 보이는 깜빡임을 막는다. 위치 권한이 없거나(denied)
+  // 끝까지 코스를 찾지 못했을 때만 기본 사진을 보여준다.
+  const courseLoading = location.status === 'unknown' || (!!position && courses.loading);
 
   function weatherCopy() {
     if (location.status === 'denied') return { title: '위치를 허용하면 날씨를 알려드려요', body: '눌러서 우리 동네 날씨·미세먼지 보기' };
@@ -127,7 +132,13 @@ export function HomeScreen() {
     return { title: current.headline, body: body || '날씨 정보가 없어요' };
   }
 
-  const previewPath = isFocused && CLIENT_ID ? coursePath : null;
+  // 처음 지도를 보여준 뒤에는 탭을 옮겼다 돌아와도(isFocused 깜빡임) 사진으로
+  // 되돌아가지 않게 유지한다. 지도를 아직 한 번도 못 띄웠을 때만 포커스를 기다린다.
+  const [hasShownMap, setHasShownMap] = useState(false);
+  const previewPath = (isFocused || hasShownMap) && CLIENT_ID ? coursePath : null;
+  useEffect(() => {
+    if (previewPath) setHasShownMap(true);
+  }, [previewPath]);
 
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
@@ -197,7 +208,9 @@ export function HomeScreen() {
           <View style={styles.walkSection}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${weather.title}. ${weather.body}`} onPress={openWalkTime} style={({ pressed }) => [styles.weather, position && { minHeight: weatherMinHeight }, pressed && styles.pressed]}>
               <View style={styles.weatherIcon}>
-                <Ionicons name={walkTimes ? conditionIcon(walkTimes.current.sky, walkTimes.current.precipitation) : 'partly-sunny-outline'} size={28} color={colors.inkSoft} />
+                {walkTimes
+                  ? <WeatherIcon sky={walkTimes.current.sky} precipitation={walkTimes.current.precipitation} size={28} />
+                  : <Ionicons name="partly-sunny-outline" size={28} color={colors.inkSoft} />}
               </View>
               <View style={styles.rowCopy}>
                 <Text numberOfLines={2} style={styles.rowTitle}>{weather.title}</Text>
@@ -240,6 +253,8 @@ export function HomeScreen() {
                     showRouteEndpoints
                     errorFallback={<Image source={parkPhoto} style={styles.fillImage} />}
                   />
+                ) : courseLoading ? (
+                  <View style={[StyleSheet.absoluteFill, styles.previewLoading]}><ActivityIndicator color={colors.orange} /></View>
                 ) : <Image source={parkPhoto} style={styles.fillImage} resizeMode="cover" />}
                 <View style={styles.courseTag}>
                   <Ionicons name="map-outline" size={15} color={colors.success} />
@@ -379,6 +394,7 @@ const styles = StyleSheet.create({
   link: { ...typography.label, color: colors.orange, fontSize: 13, lineHeight: 18 },
   courseCard: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden' },
   routePreview: { backgroundColor: colors.ivorySoft, height: 124, overflow: 'hidden' },
+  previewLoading: { alignItems: 'center', justifyContent: 'center' },
   courseRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 72, padding: spacing.md },
   courseTitle: { ...typography.heading, color: colors.ink, fontSize: 17, lineHeight: 23 },
   courseTag: { position: 'absolute', top: spacing.md, left: spacing.md, flexDirection: 'row', gap: spacing.xs, alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.sm },

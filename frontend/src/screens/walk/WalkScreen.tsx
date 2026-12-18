@@ -97,7 +97,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     try {
       const finished = await recorder.end();
       // 오늘 산책했으니 오늘 알림은 뺀다
-      syncWalkReminder(participants[0]?.name ?? dogs?.find(dog => dog.id === participants[0]?.id)?.name);
+      syncWalkReminder(participants[0]?.name ?? dogs?.find(dog => dog.id === participants[0]?.id)?.name, participants[0]?.id);
       if (finished) setLeaving({ to: 'result', walkId: finished.id });
     } catch (e) {
       notify('산책을 저장하지 못했어요', `${e instanceof Error ? e.message : ''}\n기록은 그대로 있으니 잠시 후 다시 눌러주세요.`);
