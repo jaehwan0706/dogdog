@@ -9,11 +9,24 @@ function clearPrefix(prefix: string) {
   }
 }
 
+// 예전에 기기에만 저장하던 건강 기록 (규칙은 healthStorage.ts 와 같음)
 export const healthStorage = {
   async load(userId: number, dogId: number, month: string): Promise<HealthMonth> {
     return JSON.parse(localStorage.getItem(`${dogKey(userId, dogId)}${month}`) ?? '{}') as HealthMonth;
   },
-  async save(userId: number, dogId: number, month: string, records: HealthMonth) {
+  async loadAll(userId: number, dogId: number): Promise<HealthMonth> {
+    const all: HealthMonth = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(dogKey(userId, dogId))) Object.assign(all, JSON.parse(localStorage.getItem(key) ?? '{}'));
+    }
+    return all;
+  },
+  async removeDate(userId: number, dogId: number, date: string) {
+    const month = date.slice(0, 7);
+    const records = await healthStorage.load(userId, dogId, month);
+    if (!records[date]) return;
+    delete records[date];
     localStorage.setItem(`${dogKey(userId, dogId)}${month}`, JSON.stringify(records));
   },
   async clearDog(userId: number, dogId: number) { clearPrefix(dogKey(userId, dogId)); },

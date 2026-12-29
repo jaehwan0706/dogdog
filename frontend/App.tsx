@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authService } from './src/api/auth/authService';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { LoadState } from './src/components/LoadState';
 import { LocationConsentHost } from './src/components/location/LocationConsentHost';
 import { useBirthdayReminderSync } from './src/hooks/useBirthdayReminderSync';
+import { usePushNotifications } from './src/hooks/usePushNotifications';
 import { useWalkReminderSync } from './src/hooks/useWalkReminderSync';
 import { legalDocFromWebPath } from './src/legal';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -16,8 +18,12 @@ import { NicknameSetupScreen } from './src/screens/auth/NicknameSetupScreen';
 import { DogOnboardingScreen } from './src/screens/dog/DogOnboardingScreen';
 import { useAuthSession } from './src/store/authStore';
 import { dogStore, useDogs } from './src/store/dogStore';
+import { walkTracking } from './src/store/walkTracking';
 import { colors } from './src/theme';
 import type { Dog } from './src/types/dog';
+import { flushErrors, installErrorReporter } from './src/utils/errorReporter';
+
+installErrorReporter();
 
 // 웹에서 소셜 로그인 팝업이 /auth/callback 으로 돌아오면 결과를 원래 창에 넘기고 팝업을 닫는다 (앱에서는 아무 일도 안 함)
 WebBrowser.maybeCompleteAuthSession();
@@ -34,7 +40,7 @@ export default function App() {
       </SafeAreaProvider>
     );
   }
-  return <MainApp />;
+  return <ErrorBoundary><MainApp /></ErrorBoundary>;
 }
 
 function MainApp() {
@@ -44,6 +50,8 @@ function MainApp() {
 
   // 저장된 로그인 복구가 끝나기 전에 로그인 화면이 깜빡이지 않도록 기다린다
   useEffect(() => {
+    // 지난 실행에서 산책 중에 앱이 꺼졌으면 남은 위치 기록을 멈춘다. 산책 화면에서 이어서 기록하면 다시 켜진다
+    walkTracking.stop();
     authService.restoreSession().finally(() => setRestoring(false));
   }, []);
 
@@ -64,8 +72,10 @@ function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean
   const { dogs, error } = useDogs();
   useWalkReminderSync();
   useBirthdayReminderSync();
+  usePushNotifications();
 
   useEffect(() => {
+    flushErrors();
     dogStore.load();
     return () => dogStore.reset();
   }, []);

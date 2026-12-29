@@ -1,4 +1,5 @@
 import { apiRequest } from '../client';
+import type { ClientErrorReport, UsageSummary } from '../insight/insightService';
 import type { AdminReport, AdminUser, ReportAction, ReportStatus, UserStatus } from '../../types/moderation';
 import type { Order, OrderStatus, PageResponse, Product, ProductCategory, ProductStatus } from '../../types/shop';
 
@@ -18,6 +19,9 @@ export type ProductInput = {
 };
 
 export const adminService = {
+  getUsage: (days: number) => apiRequest<UsageSummary>('/admin/insights/usage', { query: { days } }),
+  getClientErrors: () => apiRequest<ClientErrorReport[]>('/admin/insights/errors'),
+
   getReports: (status?: ReportStatus, page = 0) => apiRequest<PageResponse<AdminReport>>('/admin/reports', { query: { status, page, size: 20 } }),
   resolveReport: (reportId: number, action: ReportAction, memo?: string) =>
     apiRequest<AdminReport>(`/admin/reports/${reportId}`, { method: 'PATCH', body: { action, memo } }),

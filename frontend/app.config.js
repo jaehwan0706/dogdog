@@ -3,6 +3,7 @@
 // Client ID 는 git 에 올리지 않도록 frontend/.env 의 EXPO_PUBLIC_NAVER_MAP_CLIENT_ID 에서 읽는다. (.env.example 참고)
 const fs = require('fs');
 const path = require('path');
+const { withInfoPlist } = require('expo/config-plugins');
 
 if (!process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID) {
   console.warn(
@@ -33,6 +34,17 @@ const icon = asset('icon.png');
 const adaptiveIcon = asset('adaptive-icon.png');
 const splash = asset('splash.png');
 
+// expo-task-manager 가 쓰지 않는 백그라운드 모드(fetch)까지 켠다. 쓰지 않는 모드는 App Store 심사에서 거절될 수 있어 위치만 남긴다
+const withLocationBackgroundModeOnly = (config) => withInfoPlist(config, (mod) => {
+  mod.modResults.UIBackgroundModes = ['location'];
+  return mod;
+});
+
+// 안드로이드 푸시(FCM) 설정 파일. 저장소에 올리지 않고 EAS 의 파일 환경변수 GOOGLE_SERVICES_JSON 으로 넣는다 (docs/RELEASE.md).
+// 없으면 푸시만 동작하지 않고 앱은 그대로 빌드된다
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON
+  ?? (fs.existsSync(path.join(__dirname, 'google-services.json')) ? './google-services.json' : undefined);
+
 module.exports = ({ config }) => ({
   ...config,
   ...(icon ? { icon } : {}),
@@ -48,21 +60,29 @@ module.exports = ({ config }) => ({
   android: {
     ...config.android,
     package: APP_ID,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     ...(adaptiveIcon ? { adaptiveIcon: { foregroundImage: adaptiveIcon, backgroundColor: ICON_BACKGROUND } } : {}),
   },
   plugins: [
     ...(config.plugins ?? []),
     ...(splash ? [['expo-splash-screen', { image: splash, imageWidth: 200, resizeMode: 'contain', backgroundColor: SPLASH_BACKGROUND }]] : []),
     'expo-apple-authentication',
-    // 매일 산책 알림 (기기에만 예약, 푸시 서버 없음)
+    // 산책·생일 알림(기기에 예약)과 댓글·모집 신청 푸시
     'expo-notifications',
+    // 산책 결과 이미지 공유
+    'expo-sharing',
+    withLocationBackgroundModeOnly,
     [
       // 위치 권한 요청 (iOS/Android 공통). iOS 는 권한 팝업에 이 문구가 표시됨
       'expo-location',
       {
         locationWhenInUsePermission:
-          '내 주변 산책로와 시설을 보여주고 산책 경로를 기록하려면 위치 권한이 필요해요.',
-        // 앱을 사용하는 동안만 위치를 쓴다. '항상 허용'과 동작 권한은 요청하지 않으므로 기본 문구도 넣지 않는다
+          '산책을 시작하면 종료할 때까지 화면을 꺼도 산책 경로를 기록하고, 내 주변 산책로와 시설을 보여주려면 위치 권한이 필요해요.',
+        // 화면을 꺼도 이어지는 산책 기록. 앱을 보는 중에 시작하므로 '항상 허용'(iOS)·백그라운드 위치(Android) 권한은 필요 없다
+        isIosBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+        isAndroidBackgroundLocationEnabled: false,
+        // '항상 허용'과 동작 권한은 요청하지 않으므로 기본 문구도 넣지 않는다
         locationAlwaysAndWhenInUsePermission: false,
         locationAlwaysPermission: false,
         motionUsagePermission: false,
