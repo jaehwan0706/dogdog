@@ -85,6 +85,11 @@ public final class AuthDtos {
     public record RefreshRequest(@NotBlank(message = "refreshToken 이 필요합니다.") String refreshToken) {
     }
 
+    /** pushToken 을 함께 보내면 이 기기로 가는 푸시도 멈춘다. */
+    public record LogoutRequest(@NotBlank(message = "refreshToken 이 필요합니다.") String refreshToken,
+                                @Size(max = 200) String pushToken) {
+    }
+
     public record TokenResponse(
             String tokenType,
             String accessToken,

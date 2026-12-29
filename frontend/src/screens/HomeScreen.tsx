@@ -60,6 +60,14 @@ export function HomeScreen() {
   const { reload } = walks;
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
+  // 산책 중에 앱이 꺼졌으면 버튼 문구로 이어서 기록할 수 있음을 알려 준다
+  const [walkInProgress, setWalkInProgress] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    walkService.getCurrent().then((walk) => { if (active) setWalkInProgress(walk !== null); }).catch(() => {});
+    return () => { active = false; };
+  }, []));
+
   const today = new Date();
   const todayKey = toDateKey(today);
   const greeting = homeGreeting[homeWalkStatus(walks.error ? null : walks.data, mainDog?.id, today)];
@@ -226,7 +234,7 @@ export function HomeScreen() {
               </View>
               <Ionicons name="chevron-forward-outline" size={16} color={colors.inkFaint} />
             </Pressable>
-            <AppButton icon="paw" label="산책 시작하기" onPress={() => navigation.navigate('Walk')} />
+            <AppButton icon="paw" label={walkInProgress ? '산책 이어서 기록하기' : '산책 시작하기'} onPress={() => navigation.navigate('Walk')} />
           </View>
 
           <View style={styles.section}>

@@ -11,6 +11,7 @@ import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { authStore } from '../../store/authStore';
 import { birthdayReminder } from '../../store/birthdayReminder';
 import { useDogs, useSelectedDog } from '../../store/dogStore';
+import { pushNotifications } from '../../store/pushNotifications';
 import { walkReminder } from '../../store/walkReminder';
 import type { ReminderSettings } from '../../store/walkReminderSettings';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -19,7 +20,7 @@ import { withJosa } from '../../utils/format';
 
 const MINUTE_STEP = 10;
 
-// 알림 설정: 매일 산책 알림(켜기/끄기와 시간), 반려견 생일 알림
+// 알림 설정: 매일 산책 알림(켜기/끄기와 시간), 반려견 생일 알림, 댓글·모집 신청 푸시
 export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkReminder'>) {
   const selectedDog = useSelectedDog();
   const { dogs } = useDogs();
@@ -27,6 +28,8 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
   const userId = authStore.getSession()!.user.id;
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [birthdayEnabled, setBirthdayEnabled] = useState<boolean | null>(null);
+  const [push, setPush] = useState(() => pushNotifications.load(userId));
+  const [savingPush, setSavingPush] = useState(false);
   const [blocked, setBlocked] = useState(false);
   // 서버 없이 실행하는 웹 미리보기에서만 기존 시간 설정 UI를 체험할 수 있다.
   const preview = Platform.OS === 'web' && isMockAuth;
@@ -54,6 +57,26 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
       notify('알림 설정을 저장하지 못했어요');
     }
   };
+  const canConfigurePush = pushNotifications.supported || preview;
+  const togglePush = async (kind: 'comments' | 'recruits', enabled: boolean) => {
+    if (enabled && !preview && (await pushNotifications.requestPermission()) !== 'granted') {
+      setBlocked(true);
+      return;
+    }
+    setBlocked(false);
+    const next = { comments: push.comments, recruits: push.recruits, [kind]: enabled };
+    setSavingPush(true);
+    setPush(next);
+    try {
+      await pushNotifications.change(userId, next);
+    } catch (e) {
+      setPush(push);
+      notify('알림 설정을 저장하지 못했어요', e instanceof Error ? e.message : undefined);
+    } finally {
+      setSavingPush(false);
+    }
+  };
+
   const birthdayDogs = (dogs ?? []).filter((dog) => dog.birthDate);
 
   const change = async (next: ReminderSettings) => {
@@ -122,6 +145,12 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           </View>
         </AppCard>
       ) : null}
+      <AppCard>
+        <View style={styles.pushRows}>
+          <PushRow label="댓글 알림" body="내 글에 댓글이 달리거나 내 댓글에 답글이 달리면 알려 드려요." disabled={!canConfigurePush || savingPush} value={push.comments} onChange={(enabled) => togglePush('comments', enabled)} />
+          <PushRow label="참여 신청 알림" body="내 산책메이트·케어 품앗이 글에 신청이 오면 알려 드려요." disabled={!canConfigurePush || savingPush} value={push.recruits} onChange={(enabled) => togglePush('recruits', enabled)} />
+        </View>
+      </AppCard>
       {blocked ? (
         <AppCard>
           <View style={styles.blocked}>
@@ -130,8 +159,20 @@ export function WalkReminderScreen({ navigation }: ProfileScreenProps<'WalkRemin
           </View>
         </AppCard>
       ) : null}
-      <Text style={styles.body}>{walkReminder.supported ? '산책 알림은 30일 동안 앱을 열지 않으면 멈추고, 다시 열면 이어져요.' : preview ? '웹 미리보기에서는 산책 시간·생일 알림 설정을 체험할 수 있어요. 실제 예약 알림은 휴대폰 앱에서만 받아요.' : '웹에서는 예약 알림을 지원하지 않아요. 휴대폰 앱에서 산책 시간과 생일 알림을 설정해 주세요.'}</Text>
+      <Text style={styles.body}>{walkReminder.supported ? '산책 알림은 30일 동안 앱을 열지 않으면 멈추고, 다시 열면 이어져요.' : preview ? '웹 미리보기에서는 알림 설정을 체험할 수 있어요. 실제 알림은 휴대폰 앱에서만 받아요.' : '웹에서는 알림을 지원하지 않아요. 휴대폰 앱에서 설정해 주세요.'}</Text>
     </Screen>
+  );
+}
+
+function PushRow({ label, body, value, disabled, onChange }: { label: string; body: string; value: boolean; disabled: boolean; onChange: (enabled: boolean) => void }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.copy}>
+        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.body}>{body}</Text>
+      </View>
+      <Switch accessibilityLabel={label} disabled={disabled} value={value} onValueChange={onChange} trackColor={{ true: colors.orange, false: colors.line }} />
+    </View>
   );
 }
 
@@ -150,6 +191,7 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
 }
 
 const styles = StyleSheet.create({
+  pushRows: { gap: spacing.lg },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   copy: { flex: 1, gap: 2 },
   label: { ...typography.body, color: colors.ink, fontWeight: '700' },

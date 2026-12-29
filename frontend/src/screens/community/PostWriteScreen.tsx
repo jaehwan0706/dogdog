@@ -12,6 +12,9 @@ import { colors, radius, spacing, typography } from '../../theme';
 import type { PostCategory, PostTopic } from '../../types/community';
 import type { PickedPhoto } from '../../types/photoPin';
 import { pickPhoto, pickPhotos } from '../../utils/pickPhoto';
+import { authStore } from '../../store/authStore';
+import { pushNotifications } from '../../store/pushNotifications';
+import { confirmAction, notify } from '../../utils/dialog';
 
 const categories: PostCategory[] = ['FREE', 'WALK_MATE', 'CARE_SHARE'];
 const MAX_PHOTOS = 10;
@@ -45,6 +48,26 @@ function minutesForHour(dateKey: string, hour: number, today: Date): number[] {
 // 첨부 사진: 이미 올린 사진은 key 가 있고, 새로 고른 사진은 등록할 때 올린 뒤 key 를 채운다
 type DraftPhoto = { id: string; uri: string; key?: string; local?: PickedPhoto };
 let draftPhotoId = 0;
+
+// 첫 글을 올린 직후 한 번만 알림을 권한다 (왜 필요한지 알 수 있는 때에 기기 권한을 묻는다)
+function offerPush() {
+  const userId = authStore.getSession()?.user.id;
+  if (userId === undefined || !pushNotifications.shouldOffer(userId)) return;
+  pushNotifications.markOffered(userId);
+  confirmAction({
+    title: '댓글과 참여 신청을 알려 드릴까요?',
+    message: '설정 → 알림 설정에서 언제든 끌 수 있어요.',
+    confirmText: '알림 받기',
+    cancelText: '괜찮아요',
+    onConfirm: async () => {
+      try {
+        if ((await pushNotifications.requestPermission()) === 'granted') await pushNotifications.change(userId, { comments: true, recruits: true });
+      } catch (e) {
+        notify('알림을 켜지 못했어요', e instanceof Error ? e.message : undefined);
+      }
+    },
+  });
+}
 
 // 글쓰기와 수정(route.params.postId)을 함께 처리한다. 수정할 때 카테고리는 바꿀 수 없다.
 export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'PostWrite'>) {
@@ -166,6 +189,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
         ...(category === 'CARE_SHARE' && { liabilityAgreed }),
       });
       navigation.replace('PostDetail', { postId: post.id });
+      offerPush();
     } catch (e) {
       setError(e instanceof Error ? e.message : '저장하지 못했어요.');
       setProgress(null);

@@ -3,7 +3,7 @@ import type { LegalDocument } from './types';
 // 위치기반서비스 이용약관·개인위치정보 수집·이용 동의. 동의 화면(LocationConsentHost)과 설정, 웹 주소에서 같은 내용을 보여준다.
 // 내용을 바꾸면 LOCATION_TERMS_VERSION 을 올린다 → 이미 동의한 이용자에게도 동의 화면이 다시 나온다.
 // 철회 때 지우는 범위는 서버(WalkService·PhotoPinService.onLocationConsentWithdrawn)와 맞춘다.
-export const LOCATION_TERMS_VERSION = '1.0';
+export const LOCATION_TERMS_VERSION = '1.1';
 
 export const locationTerms: LegalDocument = {
   title: '위치기반서비스 이용약관',
@@ -15,7 +15,7 @@ export const locationTerms: LegalDocument = {
     {
       type: 'ul',
       items: [
-        '**산책 기록**: 산책하는 동안의 이동 경로·거리·시간 기록',
+        '**산책 기록**: 산책하는 동안의 이동 경로·거리·시간 기록. 산책을 시작한 때부터 종료할 때까지 **화면을 끄거나 다른 앱을 쓰는 동안에도** 기록하며, 산책을 끝내면 멈춥니다.',
         '**사진 핀**: 사진을 남긴 위치를 지도에 표시',
         '**지도·주변 시설**: 내 위치와 주변 반려동물 동반 시설 표시',
         '**날씨·산책 코스**: 내 주변 날씨·미세먼지와 산책 코스 안내',
@@ -68,7 +68,7 @@ export const locationConsent: LegalDocument = {
         ['수집 항목', '기기의 위치 정보(GPS 좌표와 기록 시각), 산책 경로, 사진 핀을 남긴 위치'],
         ['이용 목적', '산책 기록, 사진 핀, 지도의 내 위치와 주변 시설, 날씨·산책 코스 안내'],
         ['보유 기간', '산책 경로·사진 핀은 삭제·동의 철회·회원 탈퇴 때까지. 날씨·코스 추천에 쓴 위치는 저장하지 않음'],
-        ['수집 방법', '앱을 사용하는 동안에만, 이용자가 기기의 위치 권한을 허용한 경우에 수집'],
+        ['수집 방법', '기기의 위치 권한을 허용한 경우에 앱을 보고 있는 동안 수집. **산책을 시작하면 종료할 때까지는 화면을 꺼도 수집**하며, 그동안 기기에 위치 사용 표시나 알림이 보임'],
       ],
     },
     { type: 'p', text: '동의하지 않을 수 있습니다. 동의하지 않으면 산책 기록·내 위치·사진 핀·내 주변 안내를 쓸 수 없고, **다른 기능은 그대로 이용**할 수 있습니다.' },

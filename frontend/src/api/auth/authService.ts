@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { API_BASE_URL, ApiError, apiRequest, setAccessTokenProvider, setUnauthorizedHandler } from '../client';
 import { authStore } from '../../store/authStore';
+import { deviceJson } from '../../store/deviceJson';
 import { tokenStorage } from '../../store/tokenStorage';
 import { requestAppleCredential } from './appleSignIn';
 import type { AuthProvider, LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
@@ -128,9 +129,11 @@ export const authService = {
   },
   async logout() {
     const current = authStore.getSession();
+    // clear 가 기기의 푸시 토큰도 지우므로 먼저 읽는다. 서버가 이 기기로 가는 알림을 멈추는 데 쓴다
+    const pushToken = deviceJson.read<string>('push-token') ?? undefined;
     authStore.clear();
     if (current && !isMockAuth) {
-      await apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: current.refreshToken }, skipAuthRetry: true }).catch(() => {});
+      await apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: current.refreshToken, pushToken }, skipAuthRetry: true }).catch(() => {});
     }
   },
 };

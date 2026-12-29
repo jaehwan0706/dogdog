@@ -5,6 +5,7 @@ import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.community.domain.Post;
+import com.dangsanchaek.community.domain.PostActivityEvent;
 import com.dangsanchaek.community.domain.PostParticipant;
 import com.dangsanchaek.community.domain.RecruitStatus;
 import com.dangsanchaek.community.domain.PostCategory;
@@ -13,6 +14,7 @@ import com.dangsanchaek.community.dto.PostDtos.ParticipationResponse;
 import com.dangsanchaek.community.repository.PostParticipantRepository;
 import com.dangsanchaek.community.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,7 @@ public class RecruitService {
     private final PostService postService;
     private final UserReader userReader;
     private final PostAccessPolicy accessPolicy;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ParticipationResponse join(Long userId, Long postId, boolean liabilityAgreed) {
@@ -53,6 +56,7 @@ public class RecruitService {
         }
         participantRepository.save(new PostParticipant(postId, user));
         post.increaseParticipantCount();
+        eventPublisher.publishEvent(new PostActivityEvent(PostActivityEvent.Type.JOIN, post.getAuthor().getId(), userId, postId));
         return ParticipationResponse.of(post, true);
     }
 

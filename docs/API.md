@@ -40,6 +40,10 @@
 - `POST /posts/{id}/comments`
 - `GET /users/me`
 - `GET/POST/DELETE /users/me/location-consent` (계정별 위치정보 동의. 철회하면 경로·사진 핀 삭제)
+- `GET /dogs/{dogId}/health-records?month=yyyy-MM` (건강 기록 → `[{date, vomiting, vomitType, vomitCount, appetite, stool, energy, treatment, memo}]`), `PUT`/`DELETE /dogs/{dogId}/health-records/{yyyy-MM-dd}` (하루 저장·삭제)
+- `POST /dogs/{dogId}/health-records/import` (`{records: [{date, record}]}` 최대 100일. 기기에만 있던 예전 기록 옮기기. 이미 있는 날짜는 덮어쓰지 않음 → `{imported}`)
+- `PUT /users/me/push-token` (`{token, comments, recruits}`. 둘 다 false 면 토큰 삭제), `POST /auth/logout` (`{refreshToken, pushToken?}`. pushToken 을 보내면 그 기기 알림도 해제)
+- `POST /client-errors` (`{errors: [{message, stack?, screen?, platform, appVersion, fatal}]}` 최대 10건, 로그인 필요. 보낸 회원은 저장하지 않음)
 - `GET /users/me/walks?from=yyyy-MM-dd&to=yyyy-MM-dd` (종료된 산책 최신순, 생략 시 최근 30일)
 - `GET /users/me/posts`
 - `GET /products`, `GET /products/{id}`
@@ -47,7 +51,7 @@
 - `POST /orders`, `GET /orders`, `GET /orders/{orderNo}`
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
-- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
+- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건)
 
 커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 위치 권한이 없거나 동네를 못 찾으면(404) 동네 설정 화면(`RegionPickerScreen`)에서 시/도 → 시/군/구 → 동을 직접 고른다. 직접 고른 동네는 '직접 선택'으로 표시된다. 서버는 PostGIS 행정동 경계 테이블 `admin_dong`(Flyway V22, 데이터는 `scripts/import_admin_dong.sh`)에서 `ST_Contains` 로 행정동을 찾는다. PostgreSQL 이 아닌 테스트(H2)에서는 예시 동네를 쓴다. 앱은 좌표를 URL 에 싣지 않도록 동네 저장에 `PUT` 본문을 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하면 위치로 인증한 동네가 지워지고(직접 고른 동네는 남음), 탈퇴하면 동네도 지워진다.
 
@@ -67,7 +71,13 @@ Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다
 
 자체 마켓은 `src/api/shop/shopService.ts` 계약을 사용한다. `EXPO_PUBLIC_API_BASE_URL` 이 없으면 `mockShopService`(하드코딩 상품·메모리 장바구니·테스트 결제), 있으면 `httpShopService` 로 백엔드를 호출한다.
 
+푸시는 서버가 Expo Push API 로 보낸다(`push/service`). 댓글·답글·참여 신청이 저장된 뒤에 보내며, 본인과 차단한 사용자는 빼고, 문구에 닉네임과 글 내용을 넣지 않는다. 앱은 알림의 `postId` 로 글을 연다(`src/navigation/navigationRef.ts`). 산책 중에는 기록이 끊기지 않게 화면을 옮기지 않는다.
+
+산책 위치는 `src/store/walkTracking.ts` 가 산책 중에만 받는다(화면을 꺼도 이어짐, 종료하면 멈춤). 아직 보내지 못한 좌표는 `src/store/walkDraft.ts` 가 기기에 적어 두고 이어서 기록할 때 다시 보낸다. **거리 규칙은 앱(`src/utils/geo.ts` `isRouteGap`)과 서버(`walk/service/Distance.java`)가 같아야 한다**: 앞 좌표에서 60초가 넘게 지나고 50m 넘게 떨어졌으면 기록이 끊긴 것으로 보고 그 직선거리를 더하지 않는다.
+
 ## 주의사항
+
+- 요청 제한 시간은 20초, 사진 올리기는 90초다(`client.ts`). 넘으면 `TIMEOUT` 오류. 연결 오류 자동 재시도는 GET 만 한 번 한다. 저장·삭제는 이미 처리됐을 수 있어 자동으로 다시 보내지 않는다.
 
 - 인증은 JWT와 OAuth 2.0을 고려한다. 토큰 저장 방식은 플랫폼 보안 저장소를 포함해 별도 결정한다.
 - 위치·사진·카메라 권한은 API 호출과 별개의 앱 상태로 관리한다.

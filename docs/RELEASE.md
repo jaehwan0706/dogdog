@@ -61,6 +61,7 @@
 | `KAKAO_ADMIN_KEY` | 카카오 어드민 키 (탈퇴 시 연결 끊기). 앱·저장소에 넣지 않는다 |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | 지금은 쓰지 않는다. 앱에 이메일 인증을 다시 넣을 때 쓰며, 그때는 개인정보 처리방침에 메일 발송 위탁을 먼저 적는다 (#51) |
 | `EMAIL_VERIFICATION_REQUIRED` | 반드시 `false` (또는 만들지 않음). `true` 면 앱에서 이메일 가입이 막힌다 |
+| `EXPO_ACCESS_TOKEN` | (선택) expo.dev 에서 'Enhanced Security for Push Notifications' 를 켰을 때만 넣는 푸시 발송 토큰 |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
 | `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
 | `SUPABASE_STORAGE_ENDPOINT`, `SUPABASE_STORAGE_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
@@ -112,3 +113,37 @@ EAS 프로젝트는 팀 계정 `jaehwanboks-team` 에 있다 (`frontend/app.json
   - 앱이 크게 바뀔 때(전체 개편 등) → 첫 번째 자리 (`1.1.0` → `2.0.0`)
 - `app.json` 의 `ios.buildNumber`·`android.versionCode` 는 참고용이다. 실제 번호는 EAS 가 올린다 (`appVersionSource: remote`).
 - 순서: 버전 올리는 이슈·PR(`chore: 버전 1.0.1` 등) → develop → main 승격 → EAS 빌드 → 스토어에 같은 번호로 새 버전 → 심사 제출
+
+## 8. 푸시 알림·백그라운드 산책 기록 준비 (#89)
+
+푸시 키는 저장소·서버에 넣지 않고 EAS 에만 넣는다. 준비 전에도 앱은 빌드되고, 알림 설정을 켤 때만 안내가 나온다.
+
+1. **안드로이드 (Firebase)**
+   - Firebase 콘솔에서 프로젝트를 만들고 안드로이드 앱 `com.dangsanchaek.app` 을 등록해 `google-services.json` 을 받는다.
+   - expo.dev → Environment variables 에 **파일** 변수 `GOOGLE_SERVICES_JSON` 으로 올린다 (`production`, 필요하면 `preview`). `app.config.js` 가 빌드할 때 읽는다.
+   - Firebase → 프로젝트 설정 → 서비스 계정에서 만든 키(JSON)를 `npx eas-cli@latest credentials -p android` → Google Service Account → FCM V1 로 등록한다.
+2. **iOS (APNs)** — `npx eas-cli@latest credentials -p ios` → Push Notifications 에서 키를 만들게 둔다. 푸시 권한이 새로 들어가므로 다음 빌드에서 프로비저닝 프로필을 다시 만든다.
+3. 네이티브 설정이 바뀌어 **새 EAS 빌드가 필요**하다. 이미 설치된 앱에는 적용되지 않는다. 서버를 먼저 배포한 뒤 앱을 낸다.
+
+### 실제 기기에서 확인할 것 (웹 미리보기·Expo Go 로는 확인할 수 없음)
+
+- 산책을 시작하고 화면을 끈 채 10분 이상 걷기: 경로·거리가 이어지는지, iOS 위치 표시와 안드로이드 '산책을 기록하고 있어요' 알림이 보이는지
+- 산책 종료·취소·로그아웃·위치 동의 철회 뒤 위치 표시와 알림이 바로 사라지는지
+- 산책 중 앱을 강제로 닫고 다시 열어 이어서 기록하기, 비행기 모드로 걷다가 통신을 켜기, 배터리 사용량
+- 댓글·답글·참여 신청 푸시 받기, 눌러서 글 열기(앱이 꺼져 있을 때 포함), 로그아웃 뒤 오지 않는지
+- 산책 결과 이미지 공유: 이미지에 지도가 없고 출발·도착 주변 경로가 빠졌는지
+
+### 스토어에 적을 것
+
+- **개인정보처리방침 시행일**: 문서의 시행일 7일 전까지 앱 공지로 알린다. 일정이 바뀌면 `privacyPolicy.ts` 의 시행일과 제15조를 함께 고친다.
+- **App Store → 앱이 수집하는 개인정보**: 기존 항목에 기기 ID(푸시 토큰, 앱 기능), 기타 사용자 콘텐츠(건강 기록 메모, 앱 기능), 제품 상호 작용(이용 날짜, 분석), 비정상 종료 데이터(앱 오류, 앱 기능)를 더한다.
+  정확한 위치는 앱 기능. 이용 날짜와 푸시 토큰은 계정에 연결되고, 앱 오류는 연결되지 않는다. 추적에는 쓰지 않는다.
+- **App Store 심사 메모**: 산책을 시작해야만 백그라운드 위치를 쓰고 종료하면 멈춘다는 설명과, 시작 방법(홈 → 산책 시작하기)을 적는다.
+- **Play → 데이터 보안**: 정확한 위치, 기기 또는 기타 ID, 앱 상호작용, 비정상 종료 로그·진단, 기타 사용자 제작 콘텐츠를 같은 내용으로 고친다.
+- **Play → 포그라운드 서비스 권한 선언**: `FOREGROUND_SERVICE_LOCATION`, 용도는 사용자가 시작한 위치 기록(산책 경로). 산책 시작 → 화면 끄기 → 알림 → 종료를 보여 주는 영상이 필요하다.
+  '항상 허용' 위치 권한(`ACCESS_BACKGROUND_LOCATION`)은 쓰지 않는다.
+
+### 배포 뒤 확인
+
+- 마이페이지 → 설정 → 관리자 → **사용 현황**: 가입 → 반려견 등록 → 첫 산책 완료 → 7~13일 뒤 재방문과 앱 오류. 재방문은 가입 후 14일이 지난 회원부터 보인다.
+- 여기의 오류는 자바스크립트 오류만이다. 네이티브 코드에서 앱이 꺼진 기록은 App Store Connect·Play Console 에서 본다.

@@ -6,6 +6,7 @@ import { walkService } from '../../api/walk/walkService';
 import { AppButton } from '../../components/AppButton';
 import { Screen } from '../../components/Screen';
 import { LoadState } from '../../components/LoadState';
+import { WalkShareSheet } from '../../components/WalkShareSheet';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import { ROUTE_ENDPOINTS } from '../../components/map/naverMapHtml';
 import { PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
@@ -17,7 +18,8 @@ import { colors, radius, spacing, typography } from '../../theme';
 import type { PhotoPin } from '../../types/photoPin';
 import { confirmAction, notify } from '../../utils/dialog';
 import { withJosa } from '../../utils/format';
-import { formatClock, formatDistance } from '../../utils/geo';
+import { canShareView } from '../../utils/shareView';
+import { formatClock, formatDistance, isRouteGap } from '../../utils/geo';
 import { ROUTE_UNKNOWN_SPEED_COLOR, WALK_SPEED_BANDS, walkRouteSpeedSegments } from '../../utils/walkRouteSpeed';
 import { estimateKcal, participantLabel, walkParticipants } from '../../utils/walkStats';
 
@@ -32,6 +34,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
   );
   const [selectedPin, setSelectedPin] = useState<PhotoPin | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [kcalDogId, setKcalDogId] = useState<number | null>(null);
   const { width } = useWindowDimensions();
 
@@ -91,6 +94,7 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
   }
 
   const first = data.points[0];
+  const hasGap = data.points.some((point, index) => index > 0 && isRouteGap(data.points[index - 1], point));
   const started = new Date(Date.parse(data.startedAt));
   const participants = walkParticipants(data);
   const dogNames = participantLabel(participants, dogs);
@@ -197,6 +201,9 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
               )}
             </View>
           )}
+          {hasGap && (
+            <Text style={styles.notice}>기록이 끊긴 구간이 있어요. 그 사이 거리는 더하지 않았어요.</Text>
+          )}
           {data.points.length < 2 && (
             <Text style={styles.notice}>기록된 산책 경로가 없어요.</Text>
           )}
@@ -207,8 +214,21 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
           )}
         </View>
 
+        {canShareView && <AppButton icon="share-outline" label="이미지로 공유하기" variant="secondary" onPress={() => setSharing(true)} />}
         <AppButton label="확인" onPress={navigation.goBack} />
       </View>
+
+      {sharing && (
+        <WalkShareSheet
+          title={title}
+          dateText={`${started.getFullYear()}년 ${started.getMonth() + 1}월 ${started.getDate()}일`}
+          distanceMeters={data.distanceMeters}
+          durationSeconds={data.durationSeconds}
+          points={data.points}
+          photoUrl={participants.map((p) => dogs?.find((dog) => dog.id === p.id)?.profileImageUrl).find(Boolean) ?? null}
+          onClose={() => setSharing(false)}
+        />
+      )}
 
       <PhotoPinDetailSheet pin={selectedPin} deleting={deletingPin} onClose={() => setSelectedPin(null)} onDelete={deletePin} />
     </Screen>
