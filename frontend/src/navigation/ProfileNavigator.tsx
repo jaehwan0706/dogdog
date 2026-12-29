@@ -23,7 +23,7 @@ import type { LegalDocId } from '../legal';
 export type ProfileStackParamList = {
   SettingsHome: undefined;
   ProfileHome: { section: 'account' | 'dogs' } | undefined;
-  DogEdit: { dogId?: number }; // 없으면 새로 추가
+  DogEdit: { dogId?: number; fromHome?: boolean }; // dogId 가 없으면 새로 추가. fromHome: 저장·뒤로가기 후 홈으로
   DogHealth: { dogId?: number } | undefined;
   MyPosts: undefined;
   BlockedUsers: undefined;

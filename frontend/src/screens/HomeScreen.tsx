@@ -107,6 +107,10 @@ export function HomeScreen() {
       params: { screen: 'DogEdit', params: { dogId: mainDog.id }, initial: false },
     });
   };
+  const addDog = () => navigation.navigate('Tabs', {
+    screen: '설정',
+    params: { screen: 'DogEdit', params: { fromHome: true }, initial: false },
+  });
   const openHealth = () => navigation.navigate('Tabs', {
     screen: '설정',
     params: { screen: 'DogHealth', params: { dogId: mainDog?.id }, initial: false },
@@ -164,9 +168,9 @@ export function HomeScreen() {
                 </View>
               ) : null}
             </View>
-            {multipleDogs ? (
+            {dogs ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dogPicker} contentContainerStyle={styles.dogTabs}>
-                {dogs?.map(dog => {
+                {multipleDogs && dogs.map(dog => {
                   const selected = dog.id === mainDog?.id;
                   return (
                     <Pressable key={dog.id} accessibilityRole="tab" accessibilityLabel={`${dog.name} 선택`} accessibilityState={{ selected }} onPress={() => dogStore.select(dog.id)} style={({ pressed }) => [styles.dogTab, selected && styles.dogTabSelected, pressed && styles.pressed]}>
@@ -176,6 +180,10 @@ export function HomeScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable accessibilityRole="button" accessibilityLabel="반려견 추가" onPress={addDog} style={({ pressed }) => [styles.dogTab, pressed && styles.pressed]}>
+                  <Ionicons name="add" size={18} color={colors.orange} />
+                  <Text style={styles.dogTabLabel}>반려견 추가</Text>
+                </Pressable>
               </ScrollView>
             ) : null}
             {mainDog ? (
