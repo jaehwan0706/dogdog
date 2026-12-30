@@ -84,6 +84,32 @@ class AdminContentDeleteFlowTest extends PostLaunchTestSupport {
         fetch("/posts/" + postId, writer).andExpect(jsonPath("$.commentCount").value(1));
     }
 
+    @Test
+    void 관리자는_모든_지역의_글을_숨긴_글까지_본다() throws Exception {
+        Member seoul = neighbor();
+        Member cheonan = signup();
+        call(put("/users/me/region"), cheonan, "{\"latitude\":36.8410,\"longitude\":127.1800}").andExpect(status().isOk());
+        Member admin = signupAdmin();
+        String word = "전체목록" + System.nanoTime();
+        int first = write(seoul, word);
+        int second = write(cheonan, word);
+        call(patch("/admin/posts/" + first + "/visibility"), admin, "{\"hidden\":true}").andExpect(status().isNoContent());
+
+        call(get("/admin/posts").param("keyword", word), admin, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(second))
+                .andExpect(jsonPath("$.content[1].id").value(first))
+                .andExpect(jsonPath("$.content[1].hidden").value(true));
+        call(get("/admin/posts?size=1"), admin, null).andExpect(jsonPath("$.content.length()").value(1));
+        call(get("/admin/posts"), seoul, null).andExpect(status().isForbidden());
+        call(get("/admin/posts"), null, null).andExpect(status().isUnauthorized());
+    }
+
+    private int write(Member member, String title) throws Exception {
+        return id(call(post("/posts"), member, "{\"category\":\"FREE\",\"title\":\"%s\",\"content\":\"내용\"}".formatted(title))
+                .andExpect(status().isCreated()));
+    }
+
     private Member neighbor() throws Exception {
         Member member = signup();
         call(put("/users/me/region"), member, "{\"latitude\":37.5446,\"longitude\":127.0447}").andExpect(status().isOk());

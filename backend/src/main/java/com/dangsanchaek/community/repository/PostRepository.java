@@ -58,6 +58,17 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
         }, pageable);
     }
 
+    /** 관리자 목록: 숨긴 글과 차단한 회원의 글까지 전부. keyword 는 제목·내용·작성자 닉네임에서 찾는다 */
+    default Page<Post> searchForAdmin(String keyword, Pageable pageable) {
+        return findAll((root, query, cb) -> {
+            if (keyword == null) return cb.conjunction();
+            String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
+            return cb.or(cb.like(cb.lower(root.get("title")), pattern),
+                    cb.like(cb.lower(root.get("content")), pattern),
+                    cb.like(cb.lower(root.get("author").get("nickname")), pattern));
+        }, pageable);
+    }
+
     @Override
     @EntityGraph(attributePaths = "author")
     Page<Post> findAll(Specification<Post> spec, Pageable pageable);

@@ -6,6 +6,7 @@ import { AppCard } from '../../components/AppCard';
 import { FilterChips } from '../../components/FilterChips';
 import { Screen } from '../../components/Screen';
 import { LoadState } from '../../components/shop/ShopParts';
+import { AdminPostList } from './AdminPostList';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -13,11 +14,14 @@ import { reportReasonLabel, reportStatusLabel, reportTargetLabel, type AdminRepo
 import { confirmAction, notify } from '../../utils/dialog';
 import { timeAgo } from '../../utils/format';
 
-const filters: { value: ReportStatus | undefined; label: string }[] = [
+// ALL_POSTS: 신고와 상관없이 커뮤니티의 모든 글
+type Tab = ReportStatus | 'ALL_POSTS';
+
+const filters: { value: Tab; label: string }[] = [
   { value: 'PENDING', label: '검토 대기' },
   { value: 'ACTION_TAKEN', label: '조치 완료' },
   { value: 'DISMISSED', label: '문제 없음' },
-  { value: undefined, label: '전체' },
+  { value: 'ALL_POSTS', label: '전체 게시글' },
 ];
 
 const actionText: Record<ReportAction, { label: string; confirm: string }> = {
@@ -27,7 +31,16 @@ const actionText: Record<ReportAction, { label: string; confirm: string }> = {
 };
 
 export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminReports'>) {
-  const [status, setStatus] = useState<ReportStatus | undefined>('PENDING');
+  const [tab, setTab] = useState<Tab>('PENDING');
+  return (
+    <Screen title="신고·게시글 관리" onBack={navigation.goBack}>
+      <FilterChips<Tab> options={filters} value={tab} onChange={(value) => setTab(value ?? 'PENDING')} />
+      {tab === 'ALL_POSTS' ? <AdminPostList /> : <ReportList status={tab} />}
+    </Screen>
+  );
+}
+
+function ReportList({ status }: { status: ReportStatus }) {
   const reports = useAsyncData(() => adminService.getReports(status), [status]);
   const items = reports.data?.content ?? [];
 
@@ -64,8 +77,7 @@ export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminRepo
     });
 
   return (
-    <Screen title="신고 처리" onBack={navigation.goBack}>
-      <FilterChips options={filters} value={status} onChange={setStatus} />
+    <>
       {items.length > 0 && !reports.error
         ? items.map((report) => (
             <AppCard key={report.id}>
@@ -104,7 +116,7 @@ export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminRepo
             </AppCard>
           ))
         : <LoadState loading={reports.loading} error={reports.error} empty emptyText="처리할 신고가 없어요." onRetry={reports.reload} />}
-    </Screen>
+    </>
   );
 }
 

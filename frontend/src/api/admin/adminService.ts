@@ -1,5 +1,7 @@
 import { apiRequest } from '../client';
+import { withAbsoluteThumbnail } from '../community/communityService';
 import type { ClientErrorReport, UsageSummary } from '../insight/insightService';
+import type { PostSummary } from '../../types/community';
 import type { AdminReport, AdminUser, ReportAction, ReportStatus, UserStatus } from '../../types/moderation';
 import type { Order, OrderStatus, PageResponse, Product, ProductCategory, ProductStatus } from '../../types/shop';
 
@@ -48,6 +50,9 @@ export const adminService = {
   changeUserStatus: (userId: number, status: 'ACTIVE' | 'SUSPENDED') =>
     apiRequest<AdminUser>(`/admin/users/${userId}/status`, { method: 'PATCH', body: { status } }),
 
+  // 모든 지역의 글을 숨긴 글까지 최신순으로
+  getPosts: async (query: { keyword?: string; page?: number } = {}) =>
+    withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/admin/posts', { query: { ...query, size: 20 } })),
   setPostHidden: (postId: number, hidden: boolean) => apiRequest<void>(`/admin/posts/${postId}/visibility`, { method: 'PATCH', body: { hidden } }),
   setCommentHidden: (commentId: number, hidden: boolean) => apiRequest<void>(`/admin/comments/${commentId}/visibility`, { method: 'PATCH', body: { hidden } }),
 
