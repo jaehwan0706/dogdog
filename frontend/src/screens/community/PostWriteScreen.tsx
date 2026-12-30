@@ -82,6 +82,8 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   const [originalMeetAt, setOriginalMeetAt] = useState('');
   const [category, setCategory] = useState<PostCategory>('FREE');
   const [topic, setTopic] = useState<PostTopic>('DAILY');
+  // 자유게시판 글의 공개 범위: 전국 또는 내 동네만
+  const [nationwide, setNationwide] = useState(true);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [meetDate, setMeetDate] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
         const meet = post.recruit ? post.recruit.meetAt.slice(0, 16).replace('T', ' ') : '';
         setCategory(post.category);
         if (post.topic) setTopic(post.topic);
+        setNationwide(post.nationwide);
         setTitle(post.title);
         setContent(post.content);
         if (post.recruit) {
@@ -155,7 +158,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
   }, [meetDate, today]);
 
   // 쓰던 내용이 있으면 나가기 전에 확인한다 (뒤로 버튼·화면 밀기·안드로이드 뒤로 가기 모두)
-  const current = JSON.stringify([title, content, meetAt, careEndAt, pickedDogId, placeName, maxParticipants, photos.map((photo) => photo.id), isEdit && topic]);
+  const current = JSON.stringify([title, content, meetAt, careEndAt, pickedDogId, placeName, maxParticipants, photos.map((photo) => photo.id), isEdit && [topic, nationwide]]);
   const [initial, setInitial] = useState<string | null>(isEdit ? null : current);
   useEffect(() => {
     if (!loading && initial === null) setInitial(current);
@@ -238,7 +241,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       const meetAtValue = `${meetAt.replace(' ', 'T')}:00`;
       if (postId !== undefined) {
         await communityService.updatePost(postId, {
-          ...(category === 'FREE' && { topic }),
+          ...(category === 'FREE' && { topic, nationwide }),
           title: title.trim(),
           content: content.trim(),
           imageKeys,
@@ -251,7 +254,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
       }
       const post = await communityService.createPost({
         category,
-        ...(category === 'FREE' && { topic }),
+        ...(category === 'FREE' && { topic, nationwide }),
         title: title.trim(),
         content: content.trim(),
         imageKeys,
@@ -287,7 +290,23 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
           ))}
         </View>
       ) : null}
-      {category === 'FREE' && !isEdit ? <Text style={styles.hint}>이웃에게 먼저 보이고, 가까운 글이 없는 다른 지역 회원에게도 보일 수 있어요.</Text> : null}
+      {category === 'FREE' ? (
+        <View style={styles.scope}>
+          <Text style={styles.fieldLabel}>누구에게 보여줄까요?</Text>
+          <View accessibilityRole="radiogroup" style={styles.scopeOptions}>
+            {([true, false] as const).map((value) => {
+              const selected = nationwide === value;
+              return (
+                <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => setNationwide(value)} style={[styles.scopeOption, selected && styles.categoryActive]}>
+                  <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={18} color={selected ? colors.orange : colors.inkFaint} />
+                  <Text style={[styles.categoryText, selected && styles.categoryTextActive]}>{value ? '전국' : '내 동네만'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.hint}>{nationwide ? '모든 지역의 회원에게 보이고, 글에 시·구 이름이 함께 표시돼요.' : '내 동네와 가까운 이웃에게만 보여요.'}</Text>
+        </View>
+      ) : null}
       <TextInput maxLength={100} onChangeText={setTitle} placeholder="제목" placeholderTextColor={colors.inkFaint} style={styles.input} value={title} />
       <TextInput maxLength={5000} multiline onChangeText={setContent} placeholder={isCare ? '성격, 먹는 것, 주의할 점을 알려주세요.' : isRecruit ? '어디서, 어떻게 함께할지 알려주세요.' : '산책 이야기를 나눠보세요.'} placeholderTextColor={colors.inkFaint} style={[styles.input, styles.content]} textAlignVertical="top" value={content} />
       <View style={styles.photoSection}>
@@ -500,6 +519,9 @@ const styles = StyleSheet.create({
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg, ...typography.body },
   fieldLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '700' },
   fieldError: { ...typography.caption, color: colors.danger },
+  scope: { gap: spacing.xs },
+  scopeOptions: { flexDirection: 'row', gap: spacing.sm },
+  scopeOption: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flex: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44 },
   hint: { ...typography.caption, color: colors.inkSoft },
   dogs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dog: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md },

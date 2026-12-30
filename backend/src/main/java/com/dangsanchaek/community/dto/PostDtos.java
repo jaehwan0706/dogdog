@@ -36,6 +36,8 @@ public final class PostDtos {
             @NotNull(message = "카테고리를 선택해 주세요. (FREE, WALK_MATE, CARE_SHARE)") PostCategory category,
             /** 자유게시판 말머리 (DAILY, QUESTION, INFO, BRAG). 생략하면 DAILY, 다른 카테고리는 무시 */
             PostTopic topic,
+            /** 자유게시판 글을 전국에 공개할지. 생략하면(예전 앱) 내 동네에만, 다른 카테고리는 무시 */
+            Boolean nationwide,
             @NotBlank(message = "제목을 입력해 주세요.") @Size(max = 100, message = "제목은 100자 이하여야 합니다.") String title,
             @NotBlank(message = "내용을 입력해 주세요.") @Size(max = 5000, message = "내용은 5000자 이하여야 합니다.") String content,
             /** POST /posts/images 로 올리고 받은 key (순서대로 보여준다) */
@@ -62,6 +64,7 @@ public final class PostDtos {
     public record PostUpdateRequest(
             /** 자유게시판 글의 말머리 변경 */
             PostTopic topic,
+            Boolean nationwide,
             @Size(min = 1, max = 100) String title,
             @Size(min = 1, max = 5000) String content,
             /** 보내면 사진 목록 전체를 이 순서로 바꾼다 (기존 사진은 상세의 imageKeys 를 그대로 보내면 유지) */
@@ -165,6 +168,7 @@ public final class PostDtos {
             boolean mine,
             boolean participating,
             boolean hidden,
+            boolean nationwide,
             RecruitInfo recruit,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
@@ -175,7 +179,7 @@ public final class PostDtos {
             return new PostDetailResponse(post.getId(), post.getCategory(), post.getTopic(), PostRegionResponse.from(post.getRegion()),
                     post.getTitle(), post.getContent(), keys.stream().map(imageUrl).toList(), keys,
                     AuthorResponse.from(post.getAuthor()), post.getLikeCount(),
-                    post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), RecruitInfo.from(post),
+                    post.getCommentCount(), likedByMe, mine, participating, post.isHidden(), post.isNationwide(), RecruitInfo.from(post),
                     post.getCreatedAt(), post.getUpdatedAt());
         }
     }

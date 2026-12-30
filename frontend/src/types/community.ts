@@ -20,7 +20,7 @@ export type RegionOptions = { level: RegionLevel; items: RegionOption[] };
 // 목록 범위: 내 동네 범위 반경(NEARBY, 앱 기본, 당근마켓처럼 반경 안의 다른 동네 글도 포함) /
 // 내 시 전체(CITY, 예전 버전과의 호환용) / 내 행정동만(DONG, 서버만 지원)
 // ALL: 지역 상관없이 전체 글 (관리자만)
-// COUNTRY: 전국의 자유게시판 글 (가까운 글이 없을 때)
+// COUNTRY: 전국 공개로 쓴 자유게시판 글
 export type RegionScope = 'NEARBY' | 'CITY' | 'DONG' | 'COUNTRY' | 'ALL';
 
 export const MIN_REGION_RADIUS_KM = 1;
@@ -78,6 +78,7 @@ export type PostDetail = {
   mine: boolean;
   participating: boolean;
   hidden: boolean;
+  nationwide: boolean; // 전국 공개 (자유게시판만). 아니면 동네 범위 안에서만 보인다
   recruit: RecruitInfo | null;
   createdAt: string;
   updatedAt: string;
@@ -86,6 +87,7 @@ export type PostDetail = {
 export type PostCreateInput = {
   category: PostCategory;
   topic?: PostTopic; // FREE 만. 생략하면 DAILY
+  nationwide?: boolean; // FREE 만. 전국에 공개
   title: string;
   content: string;
   imageKeys?: string[]; // uploadImage 로 받은 key (최대 10장, 순서대로 보여줌)

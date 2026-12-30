@@ -32,11 +32,13 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
     // 선택하지 않은 필터는 쿼리에 넣지 않는다. PostgreSQL에서 타입이 없는 NULL
     // 파라미터의 IS NULL 비교로 목록 조회가 실패하는 문제를 피한다.
     default Page<Post> search(Long viewerId, String regionCode, String cityCode, List<String> regionCodes,
+                             boolean nationwideOnly,
                              PostCategory category, PostTopic topic, RecruitStatus recruitStatus, String keyword,
                              Pageable pageable) {
         return findAll((root, query, cb) -> {
             List<Predicate> filters = new ArrayList<>();
             filters.add(cb.isFalse(root.get("hidden")));
+            if (nationwideOnly) filters.add(cb.isTrue(root.get("nationwide")));
             if (viewerId != null) {
                 var blocked = query.subquery(Long.class);
                 var block = blocked.from(UserBlock.class);

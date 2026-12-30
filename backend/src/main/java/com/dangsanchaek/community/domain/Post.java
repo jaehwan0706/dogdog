@@ -118,6 +118,10 @@ public class Post extends BaseTimeEntity {
     @Column(name = "comment_count", nullable = false)
     private int commentCount;
 
+    /** 전국 공개 (자유게시판만). 아니면 작성자 동네 범위 안에서만 보인다 */
+    @Column(nullable = false)
+    private boolean nationwide;
+
     /** 관리자 숨김: 목록에서 빠지고 작성자 본인만 상세를 볼 수 있다. */
     @Column(nullable = false)
     private boolean hidden;
@@ -125,11 +129,12 @@ public class Post extends BaseTimeEntity {
     @Builder
     private Post(User author, Region region, PostCategory category, PostTopic topic, String title, String content,
                  List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants,
-                 LocalDateTime careEndAt, Dog careDog) {
+                 LocalDateTime careEndAt, Dog careDog, boolean nationwide) {
         this.author = author;
         this.region = region == null ? null : region.copy();
         this.category = category;
         this.topic = category == PostCategory.FREE ? (topic == null ? PostTopic.DAILY : topic) : null;
+        this.nationwide = category == PostCategory.FREE && nationwide;
         this.title = title;
         this.content = content;
         if (imageKeys != null) this.imageKeys.addAll(imageKeys);
@@ -162,6 +167,11 @@ public class Post extends BaseTimeEntity {
     /** 자유게시판 글만 말머리를 바꿀 수 있다 (다른 카테고리는 무시) */
     public void changeTopic(PostTopic topic) {
         if (category == PostCategory.FREE && topic != null) this.topic = topic;
+    }
+
+    /** 자유게시판 글만 공개 범위를 바꿀 수 있다 (다른 카테고리는 무시) */
+    public void changeNationwide(Boolean nationwide) {
+        if (category == PostCategory.FREE && nationwide != null) this.nationwide = nationwide;
     }
 
     public void changeTitle(String title) { this.title = title; }
