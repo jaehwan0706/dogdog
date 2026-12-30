@@ -9,7 +9,7 @@ import type { PickedPhoto } from '../../types/photoPin';
 import type { Comment, LikeResult, ParticipationResult, PostCategory, PostCreateInput, PostTopic, PostDetail, PostSummary, PostUpdateInput, RegionScope, UploadedPostImage } from '../../types/community';
 
 // scope 를 주면 내 시(CITY) / 내 동네(DONG) 글만. 동네를 설정하지 않았으면 서버가 REGION_REQUIRED 오류를 준다.
-// ALL 은 관리자만 (지역 상관없이 전체, 관리자가 아니면 403)
+// COUNTRY 는 지역 상관없이 전체 글
 export type PostQuery = { scope?: RegionScope; category?: PostCategory; topic?: PostTopic; keyword?: string; page?: number };
 
 export type CommunityService = {
@@ -83,7 +83,7 @@ function findPost(postId: number) {
   return post;
 }
 
-function toSummary({ content, imageUrls, imageKeys, comments, mine, participating, nationwide, updatedAt, ...post }: MockPost): PostSummary {
+function toSummary({ content, imageUrls, imageKeys, comments, mine, participating, updatedAt, ...post }: MockPost): PostSummary {
   return { ...post, contentPreview: content.length > 100 ? `${content.slice(0, 100)}…` : content, thumbnailUrl: imageUrls[0] ?? null };
 }
 
@@ -111,7 +111,7 @@ const mockCommunityService: CommunityService = {
     const region = scope && scope !== 'ALL' && scope !== 'COUNTRY' ? await mockRegionOrThrow() : null;
     // 서버 없이 실행할 때는 시 단위로만 거른다 (글에는 시만 있음)
     const inRegion = (post: MockPost) => !region || post.region?.city === region.city;
-    return page(mockPosts.filter((post) => inRegion(post) && (scope !== 'COUNTRY' || post.nationwide) && (!category || post.category === category) && (!topic || post.topic === topic) && (!keyword || `${post.title}${post.content}`.includes(keyword))).map(toSummary));
+    return page(mockPosts.filter((post) => inRegion(post) && (!category || post.category === category) && (!topic || post.topic === topic) && (!keyword || `${post.title}${post.content}`.includes(keyword))).map(toSummary));
   },
   getMyPosts: async () => page(mockPosts.filter((post) => post.mine).map(toSummary)),
   getPost: async (postId) => {
@@ -123,9 +123,9 @@ const mockCommunityService: CommunityService = {
   async createPost(input) {
     const region = await mockRegionOrThrow();
     const now = new Date().toISOString();
-    const recruit = input.category === 'FREE' ? null : { meetAt: input.meetAt!, placeName: input.placeName ?? null, latitude: null, longitude: null, maxParticipants: input.maxParticipants!, participantCount: 0, careEndAt: input.careEndAt ?? null, careDog: mockCareDog(input.careDogId), status: 'OPEN' as const };
+    const recruit = input.category === 'FREE' ? null : { meetAt: input.meetAt!, placeName: input.placeName ?? null, placeHidden: false, latitude: null, longitude: null, maxParticipants: input.maxParticipants!, participantCount: 0, careEndAt: input.careEndAt ?? null, careDog: mockCareDog(input.careDogId), status: 'OPEN' as const };
     const imageKeys = input.imageKeys ?? [];
-    const post: MockPost = { id: mockId++, category: input.category, topic: input.category === 'FREE' ? input.topic ?? 'DAILY' : null, region: { city: region.city }, title: input.title, content: input.content, imageUrls: imageKeys, imageKeys, author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, nationwide: input.category === 'FREE' && input.nationwide === true, recruit, createdAt: now, updatedAt: now, comments: [] };
+    const post: MockPost = { id: mockId++, category: input.category, topic: input.category === 'FREE' ? input.topic ?? 'DAILY' : null, region: { city: region.city }, nearby: true, title: input.title, content: input.content, imageUrls: imageKeys, imageKeys, author: me(), likeCount: 0, commentCount: 0, likedByMe: false, mine: true, participating: false, hidden: false, recruit, createdAt: now, updatedAt: now, comments: [] };
     mockPosts.unshift(post);
     return mockCommunityService.getPost(post.id);
   },

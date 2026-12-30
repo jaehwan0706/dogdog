@@ -13,12 +13,26 @@ export const topicLabel: Record<PostTopic, string> = { DAILY: '일상', QUESTION
 export const postKindLabel = (post: { category: PostCategory; topic?: PostTopic | null }) =>
   post.topic ? `${categoryLabel[post.category]} · ${topicLabel[post.topic]}` : categoryLabel[post.category];
 
-// showRegion: 관리자 전체 지역 목록에서 글마다 어느 시 글인지 보여 준다
-export function PostCard({ post, onPress, showRegion = false }: { post: PostSummary; onPress: () => void; showRegion?: boolean }) {
+// 글마다 어느 지역(시·구) 글인지. 내 지역 근처는 주황, 다른 지역은 파랑
+export function PostKind({ post }: { post: Pick<PostSummary, 'category' | 'topic' | 'region' | 'nearby'> }) {
+  return (
+    <View style={styles.kind}>
+      {post.region ? (
+        <View style={[styles.region, post.nearby && styles.regionNearby]}>
+          <Ionicons name="location-outline" size={12} color={post.nearby ? colors.orangeDeep : colors.info} />
+          <Text style={[styles.regionText, post.nearby && styles.regionTextNearby]}>{post.region.city}</Text>
+        </View>
+      ) : null}
+      <Text style={styles.category}>{postKindLabel(post)}</Text>
+    </View>
+  );
+}
+
+export function PostCard({ post, onPress }: { post: PostSummary; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
       <View style={styles.copy}>
-        <Text style={styles.category}>{postKindLabel(post)}</Text>
+        <PostKind post={post} />
         <Text style={styles.title}>{post.title}</Text>
         {post.hidden ? <Text style={styles.hidden}>운영 정책에 따라 숨겨진 글</Text> : null}
       </View>
@@ -26,7 +40,7 @@ export function PostCard({ post, onPress, showRegion = false }: { post: PostSumm
       <Text style={styles.body} numberOfLines={3}>{post.contentPreview}</Text>
       {post.thumbnailUrl ? <Image source={{ uri: post.thumbnailUrl }} style={styles.image} resizeMode="cover" /> : null}
       <View style={styles.footer}>
-        <Text style={styles.byline}>{showRegion ? `${post.region?.city ?? '지역 없음'} · ` : ''}{post.author.nickname} · {timeAgo(post.createdAt)}</Text>
+        <Text style={styles.byline}>{post.author.nickname} · {timeAgo(post.createdAt)}</Text>
         <View style={styles.reactions}>
           <Reaction icon={post.likedByMe ? 'heart' : 'heart-outline'} value={post.likeCount} active={post.likedByMe} />
           <Reaction icon="chatbubble-outline" value={post.commentCount} />
@@ -61,6 +75,7 @@ export function RecruitBadge({ recruit, showRemaining = false }: { recruit: Recr
           {formatMeetAt(recruit.meetAt)}{recruit.careEndAt ? ` ~ ${recruit.careEndAt.slice(0, 10) === recruit.meetAt.slice(0, 10) ? recruit.careEndAt.slice(11, 16) : formatMeetAt(recruit.careEndAt)}` : ''}{!showRemaining && recruit.placeName ? ` · ${recruit.placeName}` : ''}
         </Text>
         {showRemaining && recruit.placeName ? <Text style={styles.recruitPlace} numberOfLines={2}>{recruit.placeName}</Text> : null}
+        {recruit.placeHidden ? <Text style={styles.recruitPlace}>장소는 참여를 신청하면 볼 수 있어요</Text> : null}
         {recruit.careDog ? <Text style={styles.recruitPlace}>{[recruit.careDog.name, recruit.careDog.breed, recruit.careDog.weightKg ? `${recruit.careDog.weightKg}kg` : null].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       <Text style={[styles.recruitCount, closed && styles.recruitClosed]}>
@@ -83,6 +98,11 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.lg, borderWidth: 1, gap: spacing.sm, padding: spacing.md },
   cardPressed: { backgroundColor: colors.ivorySoft },
   copy: { gap: spacing.xs },
+  kind: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  region: { alignItems: 'center', backgroundColor: colors.infoSoft, borderRadius: radius.sm, flexDirection: 'row', gap: 2, paddingHorizontal: 6, paddingVertical: 1 },
+  regionNearby: { backgroundColor: colors.orangeTint },
+  regionText: { ...typography.label, color: colors.info },
+  regionTextNearby: { color: colors.orangeDeep },
   category: { ...typography.label, color: colors.inkSoft },
   flex: { flex: 1 },
   head: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },

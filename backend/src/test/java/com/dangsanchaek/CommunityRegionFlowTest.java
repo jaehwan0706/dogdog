@@ -127,7 +127,7 @@ class CommunityRegionFlowTest {
     }
 
     @Test
-    void 다른_시의_글은_상세_댓글_좋아요_참여_모두_불가_작성자는_동네를_옮겨도_가능() throws Exception {
+    void 다른_시의_글도_상세_댓글_좋아요_참여가_되고_비로그인은_불가() throws Exception {
         String author = signup();
         String neighbor = signup();
         String stranger = signup();
@@ -146,13 +146,15 @@ class CommunityRegionFlowTest {
         call(post(base + "/likes"), neighbor, null).andExpect(status().isOk());
         call(post(base + "/participants"), neighbor, null).andExpect(status().isOk());
 
-        // 서울 회원·비로그인: 글이 없는 것처럼 404
-        for (var req : List.of(get(base), get(base + "/comments"), get(base + "/participants"),
-                post(base + "/likes"), delete(base + "/likes"), post(base + "/participants"))) {
-            call(req, stranger, null).andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
-        }
-        call(post(base + "/comments"), stranger, "{\"content\":\"x\"}").andExpect(status().isNotFound());
+        // 서울 회원도 모두 가능
+        call(get(base), stranger, null).andExpect(status().isOk());
+        call(get(base + "/comments"), stranger, null).andExpect(status().isOk());
+        call(get(base + "/participants"), stranger, null).andExpect(status().isOk());
+        call(post(base + "/likes"), stranger, null).andExpect(status().isOk());
+        call(delete(base + "/likes"), stranger, null).andExpect(status().isOk());
+        call(post(base + "/participants"), stranger, null).andExpect(status().isOk());
+        call(delete(base + "/participants"), stranger, null).andExpect(status().isOk());
+        // 비로그인: 글이 없는 것처럼 404
         call(get(base), null, null).andExpect(status().isNotFound());
         call(get(base + "/comments"), null, null).andExpect(status().isNotFound());
 
@@ -170,9 +172,9 @@ class CommunityRegionFlowTest {
         // 서울 목록에는 천안 글이 나오지 않는다
         call(get("/posts?size=50"), author, null).andExpect(jsonPath(withId(postId), hasSize(0)));
 
-        // 이웃이 동네를 옮기면 그 글에 더는 들어갈 수 없지만, 참여 취소는 할 수 있다
+        // 이웃이 동네를 옮겨도 글을 보고 참여를 취소할 수 있다
         call(put("/users/me/region"), neighbor, ONYANG).andExpect(status().isOk());
-        call(get(base), neighbor, null).andExpect(status().isNotFound());
+        call(get(base), neighbor, null).andExpect(status().isOk());
         call(delete(base + "/participants"), neighbor, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.participating").value(false));
     }
@@ -276,7 +278,6 @@ class CommunityRegionFlowTest {
         String onyang = signup();
         call(put("/users/me/region"), sinan, SINAN).andExpect(status().isOk());
         call(put("/users/me/region"), onyang, ONYANG).andExpect(status().isOk());
-        // 자유게시판 글은 전국 목록으로도 볼 수 있어, 동네 안에서만 보이는 모집 글로 확인한다
         int onyangPost = JsonPath.read(call(post("/posts"), onyang, """
                 {"category":"WALK_MATE","title":"온양 산책","content":"내용","meetAt":"%s","maxParticipants":2}"""
                 .formatted(java.time.LocalDateTime.now().plusDays(1).withNano(0))).andExpect(status().isCreated())
@@ -285,17 +286,17 @@ class CommunityRegionFlowTest {
         // 기본 범위(5km)에서는 아산시(온양)까지 닿지 않는다 (scope 생략 = NEARBY)
         call(get("/users/me/region"), sinan, null).andExpect(jsonPath("$.radiusKm").value(5.0));
         call(get("/posts?size=50"), sinan, null).andExpect(jsonPath(withId(onyangPost), hasSize(0)));
-        call(get("/posts/" + onyangPost), sinan, null).andExpect(status().isNotFound());
+        call(get("/posts/" + onyangPost), sinan, null).andExpect(jsonPath("$.nearby").value(false));
 
         // 범위 값 검증
         call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":0.5}").andExpect(status().isBadRequest());
         call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":30}").andExpect(status().isBadRequest());
 
-        // 범위를 넓히면(18km) 다른 시 글도 보이고, 글 상세·접근도 함께 열린다
+        // 범위를 넓히면(18km) 다른 시 글도 보이고, 가까운 글로 본다
         call(patch("/users/me/region/radius"), sinan, "{\"radiusKm\":18}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.radiusKm").value(18.0));
         call(get("/posts?size=50"), sinan, null).andExpect(jsonPath(withId(onyangPost), hasSize(1)));
-        call(get("/posts/" + onyangPost), sinan, null).andExpect(status().isOk());
+        call(get("/posts/" + onyangPost), sinan, null).andExpect(jsonPath("$.nearby").value(true));
     }
 
     // ======================== helpers ========================
