@@ -37,6 +37,7 @@ public class AuthService {
     private final EmailVerificationService emailVerificationService;
     private final EmailVerificationProperties emailVerification;
     private final ContentFilter contentFilter;
+    private final LoginAttemptLimiter loginAttempts;
 
     @Transactional
     public TokenResponse signup(SignupRequest request) {
@@ -64,11 +65,14 @@ public class AuthService {
     }
 
     @Transactional
-    public TokenResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(normalizeEmail(request.email()))
+    public TokenResponse login(LoginRequest request, String clientIp) {
+        String email = normalizeEmail(request.email());
+        loginAttempts.begin(email, clientIp);
+        User user = userRepository.findByEmail(email)
                 .filter(u -> (u.isActive() || u.isSuspended()) && u.isLocal())
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+        loginAttempts.succeeded(email, clientIp);
         // 비밀번호가 맞을 때만 정지 사실을 알려준다 (계정 존재 여부 노출 방지)
         if (user.isSuspended()) {
             throw new BusinessException(ErrorCode.USER_SUSPENDED);

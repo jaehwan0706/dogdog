@@ -27,34 +27,43 @@
 - `GET /facilities?swLat&swLng&neLat&neLng&categories?&limit?` (로그인 불필요, 지도 범위 안 친화시설을 가운데에서 가까운 순으로 최대 300개 → `{facilities, truncated}`, 범위 한 변 최대 0.5도)
 - `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세)
 - `GET /users/me/favorite-facilities` (내 즐겨찾기 시설, 최근 추가순), `PUT`/`DELETE /users/me/favorite-facilities/{facilityId}` (추가·해제, 여러 번 해도 결과 같음, 최대 200곳)
-- `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만)
+- `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, daily, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만. `daily`: 오늘 포함 최대 10일, 앞 2~3일은 단기예보, 그 뒤는 기상청 중기예보(시/도 단위, 실패하면 그만큼 빠짐))
 - `GET /recommendations/courses?lat&lng&minutes?&expanded?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간. 기본은 가까운 공원을 우선하고, 가까운 공원이 없을 때만 사용자가 `expanded=true`를 요청하면 직선 반경 3km까지 넓혀 찾는다.)
-- `GET/PUT /users/me/region` (내 동네. PUT `{latitude, longitude}` → 행정동으로 바꿔 저장(`verified: true`, 위치정보 동의 필요, 좌표는 저장 안 함) 또는 `{code}` → 목록에서 고른 행정동(`verified: false`). 동네를 못 찾으면 404 `REGION_NOT_FOUND`, 국외 좌표는 400 `REGION_OUT_OF_RANGE`, 없는 코드는 400 `REGION_CODE_INVALID`)
+- `GET/PUT /users/me/region` (내 동네. PUT `{latitude, longitude}` → 행정동으로 바꿔 저장(`verified: true`, 위치정보 동의 필요, 좌표는 저장 안 함) 또는 `{code}` → 목록에서 고른 행정동(`verified: false`). 응답에 `radiusKm`(동네 범위, 기본 5km) 포함. 동네를 못 찾으면 404 `REGION_NOT_FOUND`, 국외 좌표는 400 `REGION_OUT_OF_RANGE`, 없는 코드는 400 `REGION_CODE_INVALID`)
+- `PATCH /users/me/region/radius` (`{radiusKm}`, 1~20 범위. 동네 범위 설정 — 당근마켓처럼 이 거리 안의 다른 동네 글도 `NEARBY` 목록에 섞여 보인다. 동네를 먼저 설정해야 함, 아니면 400 `REGION_REQUIRED`)
 - `GET /regions/resolve?lat&lng` (좌표 → 행정동 `{code, sido, sigungu, dong, fullName}`, 저장 안 함. 오류는 위와 같음)
 - `GET /regions?sido&sigungu` (동네 직접 선택 목록 `{level, items: [{code, name}]}`: 인자 없음 → 시/도, `sido` → 시/군/구, `sido`+`sigungu` → 행정동)
-- `GET /posts?scope=CITY|DONG|ALL&category?&topic?` (내 동네가 속한 시(기본) 또는 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `ALL` 은 관리자만: 지역 상관없이 전체 글(동네 없어도 됨, 관리자가 아니면 403 `FORBIDDEN`). 앱은 관리자에게 '전체 지역 / 내 동네' 전환을 보여 준다. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
+- `GET /posts?scope=NEARBY|CITY|DONG|ALL&category?&topic?` (scope 생략 시 `NEARBY`: 내 동네 범위(반경, `radiusKm`) 안의 행정동 글. `CITY`: 내 동네가 속한 시 글(예전 버전 호환). `DONG`: 내 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `ALL` 은 관리자만: 지역 상관없이 전체 글(동네 없어도 됨, 관리자가 아니면 403 `FORBIDDEN`). 앱은 관리자에게 '전체 지역 / 내 동네' 전환을 보여 준다. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
 - `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체). 자유게시판 글은 `topic` 을 보내고(생략하면 DAILY) 수정 때 바꿀 수 있다. 글·댓글·닉네임에 금칙어(`backend/src/main/resources/moderation/banned-words.txt`, 허용 표현은 `allowed-words.txt`, 운영 중 추가는 환경변수 `CONTENT_FILTER_EXTRA_BANNED_WORDS`)가 있으면 400 `CONTENT_NOT_ALLOWED`
 - `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
 - `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
 - `GET /users/me`
 - `GET/POST/DELETE /users/me/location-consent` (계정별 위치정보 동의. 철회하면 경로·사진 핀 삭제)
+- `GET /dogs/{dogId}/health-records?month=yyyy-MM` (건강 기록 → `[{date, vomiting, vomitType, vomitCount, appetite, stool, energy, treatment, memo}]`), `PUT`/`DELETE /dogs/{dogId}/health-records/{yyyy-MM-dd}` (하루 저장·삭제)
+- `POST /dogs/{dogId}/health-records/import` (`{records: [{date, record}]}` 최대 100일. 기기에만 있던 예전 기록 옮기기. 이미 있는 날짜는 덮어쓰지 않음 → `{imported}`)
+- `PUT /users/me/push-token` (`{token, comments, recruits}`. 둘 다 false 면 토큰 삭제), `POST /auth/logout` (`{refreshToken, pushToken?}`. pushToken 을 보내면 그 기기 알림도 해제)
+- `POST /client-errors` (`{errors: [{message, stack?, screen?, platform, appVersion, fatal}]}` 최대 10건, 로그인 필요. 보낸 회원은 저장하지 않음)
 - `GET /users/me/walks?from=yyyy-MM-dd&to=yyyy-MM-dd` (종료된 산책 최신순, 생략 시 최근 30일)
 - `GET /users/me/posts`
 - `GET /products`, `GET /products/{id}`
 - `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{id}`, `DELETE /cart/items/{id}`
-- `POST /orders`, `GET /orders`, `GET /orders/{orderNo}`
+- `POST /orders`, `GET /orders`, `GET /orders/{orderNo}` (자체 판매를 하지 않는 동안 주문 생성과 결제 승인은 403 `ORDERS_NOT_AVAILABLE`)
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
-- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`
+- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`(숨김·해제), `DELETE /admin/posts|comments/{id}`(되돌릴 수 없는 삭제. 검토 대기 신고는 조치 완료로 닫힘), `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건), `POST /admin/photos/metadata-cleanup`(`{cursor, apply}` → `{checked, found, failed, nextCursor}`. 예전 사진의 숨은 정보 확인·정리를 10장씩, `nextCursor` 가 null 일 때까지 이어서 호출)
 
 커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 위치 권한이 없거나 동네를 못 찾으면(404) 동네 설정 화면(`RegionPickerScreen`)에서 시/도 → 시/군/구 → 동을 직접 고른다. 직접 고른 동네는 '직접 선택'으로 표시된다. 서버는 PostGIS 행정동 경계 테이블 `admin_dong`(Flyway V22, 데이터는 `scripts/import_admin_dong.sh`)에서 `ST_Contains` 로 행정동을 찾는다. PostgreSQL 이 아닌 테스트(H2)에서는 예시 동네를 쓴다. 앱은 좌표를 URL 에 싣지 않도록 동네 저장에 `PUT` 본문을 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하면 위치로 인증한 동네가 지워지고(직접 고른 동네는 남음), 탈퇴하면 동네도 지워진다.
+
+사진을 올리면 서버가 파일 내용으로 실제 사진(JPEG·PNG·WebP·HEIC)인지 확인하고, 촬영 위치·기기 같은 숨은 정보를 지운 뒤 저장한다(방향은 유지, 다시 압축하지 않음, `ImageSanitizer`). 사진이 아니면 400 `UNSUPPORTED_IMAGE_TYPE` 이다. 그 전에 올라온 사진은 설정 → 운영 관리 → 사용 현황 → 사진 속 숨은 정보에서 확인하고 정리한다.
+
+이메일 로그인을 여러 번 틀리면 429 `LOGIN_TOO_MANY_ATTEMPTS` 와 남은 시간(최대 10분)을 돌려준다. 로그인을 시도한 곳과 이메일을 함께 세므로 다른 사람이 틀려도 본인은 보통 막히지 않는다.
 
 게시글 사진은 글쓰기 화면에서 고른 사진을 등록할 때 `POST /posts/images` 로 한 장씩 올리고, 받은 `key` 를 순서대로 `imageKeys` 에 넣어 글을 등록·수정한다. 응답의 `imageUrls`·`thumbnailUrl` 은 1시간 유효한 서명 URL 이고, 수정 화면은 상세의 `imageKeys` 를 그대로 돌려보내 기존 사진을 유지한다. 다른 글에 이미 붙은 key 나 형식이 틀린 key 는 `INVALID_POST_IMAGE` 로 거부하며, 사진을 빼거나 글을 지우면 파일은 DB 변경이 확정된 뒤 정리한다.
 
 반려견 사진을 업로드하면 서버가 파일 키를 보관하고 `profileImageUrl`에 유효 기간이 있는 서명 URL을 반환한다. 사진을 교체하거나 반려견을 삭제하면 기존 파일은 DB 변경이 확정된 뒤 정리한다.
 
-소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
+소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 시작할 때 확인값의 해시(`challenge`)를, 교환할 때 원본(`verifier`)을 보내 로그인을 시작한 앱만 끝낼 수 있다(`loginProof.ts`). 확인값이 없는 1.1.0 이하 앱도 당분간 받는다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
 
 Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다. `authService.appleLogin` 이 `expo-apple-authentication` 으로 받은 값을 `POST /auth/social/apple` 에 `{ token: identityToken, nickname, authorizationCode }` 로 보낸다. iOS 전용 코드는 `appleSignIn.ios.ts`, `AppleLoginButton.ios.tsx` 에만 두고, 다른 플랫폼 파일은 아무것도 하지 않는다.
 
@@ -66,7 +75,13 @@ Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다
 
 자체 마켓은 `src/api/shop/shopService.ts` 계약을 사용한다. `EXPO_PUBLIC_API_BASE_URL` 이 없으면 `mockShopService`(하드코딩 상품·메모리 장바구니·테스트 결제), 있으면 `httpShopService` 로 백엔드를 호출한다.
 
+푸시는 서버가 Expo Push API 로 보낸다(`push/service`). 댓글·답글·참여 신청이 저장된 뒤에 보내며, 본인과 차단한 사용자는 빼고, 문구에 닉네임과 글 내용을 넣지 않는다. 앱은 알림의 `postId` 로 글을 연다(`src/navigation/navigationRef.ts`). 산책 중에는 기록이 끊기지 않게 화면을 옮기지 않는다.
+
+산책 위치는 `src/store/walkTracking.ts` 가 산책 중에만 받는다(화면을 꺼도 이어짐, 종료하면 멈춤). 아직 보내지 못한 좌표는 `src/store/walkDraft.ts` 가 기기에 적어 두고 이어서 기록할 때 다시 보낸다. **거리 규칙은 앱(`src/utils/geo.ts` `isRouteGap`)과 서버(`walk/service/Distance.java`)가 같아야 한다**: 앞 좌표에서 60초가 넘게 지나고 50m 넘게 떨어졌으면 기록이 끊긴 것으로 보고 그 직선거리를 더하지 않는다.
+
 ## 주의사항
+
+- 요청 제한 시간은 20초, 사진 올리기는 90초다(`client.ts`). 넘으면 `TIMEOUT` 오류. 연결 오류 자동 재시도는 GET 만 한 번 한다. 저장·삭제는 이미 처리됐을 수 있어 자동으로 다시 보내지 않는다.
 
 - 인증은 JWT와 OAuth 2.0을 고려한다. 토큰 저장 방식은 플랫폼 보안 저장소를 포함해 별도 결정한다.
 - 위치·사진·카메라 권한은 API 호출과 별개의 앱 상태로 관리한다.

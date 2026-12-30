@@ -1,5 +1,6 @@
 package com.dangsanchaek.infra.service;
 
+import com.dangsanchaek.support.TestImages;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.config.properties.JwtProperties;
 import com.dangsanchaek.config.properties.StorageProperties;
@@ -46,7 +47,7 @@ class S3FileStorageTest {
 
     @Test
     void 이미지를_버킷에_저장하고_서명된_주소로_다시_연다() throws Exception {
-        byte[] bytes = {1, 2, 3};
+        byte[] bytes = TestImages.plain("png", 0xAA0000);
         String key = storage.saveImage("photo-pins", new MockMultipartFile("image", "a.png", "image/png", bytes));
 
         assertThat(key).matches("photo-pins/[0-9a-f-]{36}\\.png");
@@ -85,6 +86,19 @@ class S3FileStorageTest {
         assertThatThrownBy(() -> storage.saveImage("photo-pins",
                 new MockMultipartFile("image", "a.txt", "text/plain", new byte[]{1}))).isInstanceOf(BusinessException.class);
         verify(s3, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void 예전_사진은_apply_일_때만_숨은_정보를_지워_다시_저장한다() {
+        String key = "photo-pins/123e4567-e89b-12d3-a456-426614174000.jpg";
+        when(s3.getObjectAsBytes(any(GetObjectRequest.class))).thenReturn(software.amazon.awssdk.core.ResponseBytes
+                .fromByteArray(GetObjectResponse.builder().build(), TestImages.resource("gps.jpg")));
+
+        assertThat(storage.cleanMetadata(key, false)).isEqualTo(FileStorage.CleanupResult.FOUND);
+        verify(s3, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+        assertThat(storage.cleanMetadata(key, true)).isEqualTo(FileStorage.CleanupResult.FOUND);
+        verify(s3).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+        assertThat(storage.cleanMetadata("../etc/passwd", true)).isEqualTo(FileStorage.CleanupResult.FAILED);
     }
 
     @Test

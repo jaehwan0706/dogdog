@@ -11,3 +11,7 @@ web-build/
 # expo prebuild 가 생성하는 네이티브 폴더
 /android
 /ios
+
+# 푸시(FCM·APNs) 설정 파일. EAS 에만 넣는다
+google-services.json
+*.p8

@@ -9,6 +9,7 @@ export const colors = {
   orangeLine: '#E3CEBD',
   info: '#456B79',
   infoSoft: '#E6EFF0',
+  sunny: '#D9A441',
   ink: '#2E2925',
   inkSoft: '#62594F',
   inkFaint: '#75695E',

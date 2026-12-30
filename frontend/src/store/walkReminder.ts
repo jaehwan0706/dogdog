@@ -13,9 +13,12 @@ const CHANNEL_ID = 'walk-reminder';
 const ID_PREFIX = 'walk-reminder-';
 const storageKey = (userId: number) => `dangsanchaek.walkReminder.${userId}`;
 
-// 앱을 보고 있을 때는 알림을 띄우지 않는다
+// 앱을 보고 있을 때는 산책·생일 알림을 띄우지 않는다. 댓글·신청 푸시(postId 가 있음)는 화면만 봐서는 알 수 없어 띄운다
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: false, shouldShowList: false }),
+  handleNotification: async ({ request }) => {
+    const show = request.content.data?.postId !== undefined;
+    return { shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
+  },
 });
 
 // 예약·취소가 겹치지 않도록 순서대로 처리하고, 로그아웃하면 값을 올려 진행 중이던 예약을 멈춘다

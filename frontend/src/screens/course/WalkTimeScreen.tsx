@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,11 +6,12 @@ import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
 import { LoadState } from '../../components/LoadState';
+import { WeatherIcon } from '../../components/WeatherIcon';
 import { useWalkTimeRecommendation } from '../../hooks/useWalkTimeRecommendation';
 import type { RootScreenProps, RootStackParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { WalkTimeRecommendation, WalkTimeSlot } from '../../types/recommendation';
-import { AIR_GRADE_COLOR, LEVEL_COLOR, conditionIcon, formatTemperature, hourLabel, slotLabel } from '../../utils/recommendation';
+import type { DailyWeather, WalkTimeRecommendation, WalkTimeSlot } from '../../types/recommendation';
+import { AIR_GRADE_COLOR, LEVEL_COLOR, dayLabel, formatTemperature, hourLabel, slotLabel } from '../../utils/recommendation';
 
 // 산책하기 좋은 시간: 지금 날씨·미세먼지, 추천 시간(최대 3개)과 이유, 앞으로 24시간 점수
 export function WalkTimeScreen({ navigation }: RootScreenProps<'WalkTime'>) {
@@ -49,7 +50,7 @@ function RecommendationBody({ data }: { data: WalkTimeRecommendation }) {
       <AppCard>
         <View style={styles.currentRow}>
           <View style={styles.currentIcon}>
-            <Ionicons name={conditionIcon(current.sky, current.precipitation)} size={26} color={colors.inkSoft} />
+            <WeatherIcon sky={current.sky} precipitation={current.precipitation} size={26} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.headline}>{current.headline}</Text>
@@ -78,9 +79,20 @@ function RecommendationBody({ data }: { data: WalkTimeRecommendation }) {
       </Text>
 
       <Text style={styles.sectionTitle}>시간별</Text>
-      <AppCard>
-        {data.hourly.map((slot, index) => <HourRow key={slot.time} slot={slot} isNow={index === 0} />)}
+      <AppCard style={styles.hourlyCard}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hourlyScroll}>
+          {data.hourly.map((slot, index) => <HourColumn key={slot.time} slot={slot} isNow={index === 0} />)}
+        </ScrollView>
       </AppCard>
+
+      {data.daily.length > 0 ? (
+        <>
+          <Text style={styles.sectionTitle}>날짜별</Text>
+          <AppCard style={styles.dailyCard}>
+            <DailyList daily={data.daily} />
+          </AppCard>
+        </>
+      ) : null}
 
       <Text style={styles.source}>
         날씨: 기상청 단기예보 · 미세먼지: 한국환경공단 에어코리아{'\n'}
@@ -101,7 +113,7 @@ function BestSlotCard({ slot, rank, isNow }: { slot: WalkTimeSlot; rank: number;
           <Text style={styles.bestTitle}>{slotLabel(slot.time, isNow)}</Text>
         </View>
         <View style={styles.bestMeta}>
-          <Ionicons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={20} color={colors.inkSoft} />
+          <WeatherIcon sky={slot.sky} precipitation={slot.precipitation} time={slot.time} size={20} />
           <Text style={styles.body}>{formatTemperature(slot.temperature)}</Text>
           <ScoreBadge score={slot.score} level={slot.level} />
         </View>
@@ -122,18 +134,50 @@ function BestSlotCard({ slot, rank, isNow }: { slot: WalkTimeSlot; rank: number;
   );
 }
 
-function HourRow({ slot, isNow }: { slot: WalkTimeSlot; isNow: boolean }) {
+function DailyList({ daily }: { daily: DailyWeather[] }) {
+  const mins = daily.map((d) => d.tempMin).filter((v): v is number => v !== null);
+  const maxs = daily.map((d) => d.tempMax).filter((v): v is number => v !== null);
+  const range = { min: Math.min(...mins), max: Math.max(...maxs) };
   return (
-    <View style={styles.hourRow}>
-      <Text style={[styles.hourLabel, isNow && styles.hourLabelNow]}>{slotLabel(slot.time, isNow)}</Text>
-      <Ionicons name={conditionIcon(slot.sky, slot.precipitation, slot.time)} size={18} color={colors.inkSoft} />
-      <Text style={styles.hourTemp}>{formatTemperature(slot.temperature)}</Text>
-      <Text style={styles.hourPop}>{slot.precipitationProbability === null ? '' : `☂ ${slot.precipitationProbability}%`}</Text>
-      <View style={[styles.airDot, { backgroundColor: slot.airGrade ? AIR_GRADE_COLOR[slot.airGrade] : colors.line }]} />
-      <View style={styles.barTrack}>
-        <View style={[styles.barFill, { width: `${slot.score}%`, backgroundColor: LEVEL_COLOR[slot.level] }]} />
+    <>
+      {daily.map((day, index) => (
+        <DailyRow key={day.date} day={day} isToday={index === 0} range={range} divider={index > 0} />
+      ))}
+    </>
+  );
+}
+
+function DailyRow({ day, isToday, range, divider }: { day: DailyWeather; isToday: boolean; range: { min: number; max: number }; divider: boolean }) {
+  const hasRange = day.tempMin !== null && day.tempMax !== null && range.max > range.min;
+  const left = hasRange ? ((day.tempMin! - range.min) / (range.max - range.min)) * 100 : 0;
+  const width = hasRange ? Math.max(((day.tempMax! - day.tempMin!) / (range.max - range.min)) * 100, 6) : 0;
+  const showPop = day.precipitationProbability !== null && day.precipitationProbability >= 20;
+  return (
+    <View style={[styles.dailyRow, divider && styles.dailyRowDivider]}>
+      <Text numberOfLines={1} style={[styles.dailyDay, isToday && styles.dailyDayToday]}>{dayLabel(day.date, isToday)}</Text>
+      <View style={styles.dailyIconCol}>
+        <View style={styles.dailyIconWrap}>
+          <WeatherIcon sky={day.sky} precipitation={day.precipitation} size={19} />
+        </View>
+        <Text style={styles.dailyPop}>{showPop ? `${day.precipitationProbability}%` : ''}</Text>
       </View>
-      <Text style={styles.hourScore}>{slot.score}</Text>
+      <Text style={styles.dailyMin}>{formatTemperature(day.tempMin)}</Text>
+      <View style={styles.dailyBarTrack}>
+        {hasRange ? <View style={[styles.dailyBarFill, { left: `${left}%`, width: `${width}%` }]} /> : null}
+      </View>
+      <Text style={styles.dailyMax}>{formatTemperature(day.tempMax)}</Text>
+    </View>
+  );
+}
+
+function HourColumn({ slot, isNow }: { slot: WalkTimeSlot; isNow: boolean }) {
+  const showPop = slot.precipitationProbability !== null && slot.precipitationProbability >= 20;
+  return (
+    <View style={styles.hourColumn}>
+      <Text style={[styles.hourColumnLabel, isNow && styles.hourColumnLabelNow]}>{slotLabel(slot.time, isNow)}</Text>
+      <WeatherIcon sky={slot.sky} precipitation={slot.precipitation} time={slot.time} size={22} />
+      <Text style={styles.hourColumnPop}>{showPop ? `${slot.precipitationProbability}%` : ''}</Text>
+      <Text style={styles.hourColumnTemp}>{formatTemperature(slot.temperature)}</Text>
     </View>
   );
 }
@@ -153,7 +197,7 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption, color: colors.inkSoft, marginTop: 2 },
   actionSpacing: { marginTop: spacing.md },
   currentRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  currentIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 48, justifyContent: 'center', width: 48 },
+  currentIcon: { alignItems: 'center', height: 48, justifyContent: 'center', width: 48 },
   headline: { ...typography.heading, color: colors.ink },
   airRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   airChip: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
@@ -171,14 +215,24 @@ const styles = StyleSheet.create({
   suggest: { ...typography.label, color: colors.inkSoft },
   courseLink: { ...typography.label, color: colors.orange },
   habit: { ...typography.caption, color: colors.inkSoft, marginTop: -spacing.xs },
-  hourRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingVertical: 7 },
-  hourLabel: { ...typography.label, color: colors.inkSoft, width: 84 },
-  hourLabelNow: { color: colors.inkSoft },
-  hourTemp: { ...typography.label, color: colors.ink, width: 38 },
-  hourPop: { ...typography.caption, color: colors.inkFaint, width: 40 },
-  airDot: { borderRadius: 99, height: 8, width: 8 },
-  barTrack: { backgroundColor: colors.ivorySoft, borderRadius: radius.pill, flex: 1, height: 8, overflow: 'hidden' },
-  barFill: { borderRadius: radius.pill, height: 8 },
-  hourScore: { ...typography.label, color: colors.ink, textAlign: 'right', width: 24 },
+  hourlyCard: { paddingHorizontal: spacing.sm },
+  hourlyScroll: { gap: spacing.lg, paddingHorizontal: spacing.sm },
+  hourColumn: { alignItems: 'center', gap: 6, width: 44 },
+  hourColumnLabel: { ...typography.caption, color: colors.inkSoft },
+  hourColumnLabelNow: { color: colors.ink, fontWeight: '700' },
+  hourColumnPop: { ...typography.caption, color: colors.info, minHeight: 14 },
+  hourColumnTemp: { ...typography.body, color: colors.ink, fontWeight: '700' },
+  dailyCard: { paddingVertical: spacing.xs },
+  dailyRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm },
+  dailyRowDivider: { borderTopColor: colors.line, borderTopWidth: 1 },
+  dailyDay: { ...typography.label, color: colors.ink, fontWeight: '700', width: 48 },
+  dailyDayToday: { color: colors.orange },
+  dailyIconCol: { alignItems: 'center', width: 36, height: 33 },
+  dailyIconWrap: { position: 'absolute', top: 7, left: 0, right: 0, alignItems: 'center' },
+  dailyPop: { ...typography.caption, color: colors.info, minHeight: 14, marginTop: 19 },
+  dailyMin: { ...typography.label, color: colors.inkSoft, width: 30, textAlign: 'right' },
+  dailyBarTrack: { backgroundColor: colors.ivorySoft, borderRadius: radius.pill, flex: 1, height: 4 },
+  dailyBarFill: { backgroundColor: colors.orange, borderRadius: radius.pill, height: 4, position: 'absolute' },
+  dailyMax: { ...typography.label, color: colors.ink, fontWeight: '700', width: 30 },
   source: { ...typography.caption, color: colors.inkFaint },
 });

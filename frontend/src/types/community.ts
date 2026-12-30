@@ -17,9 +17,14 @@ export type RegionLevel = 'SIDO' | 'SIGUNGU' | 'DONG';
 export type RegionOption = { code: string; name: string };
 export type RegionOptions = { level: RegionLevel; items: RegionOption[] };
 
-// 목록 범위: 내 시 전체(CITY, 앱 기본) / 내 행정동만(DONG, 서버만 지원)
+// 목록 범위: 내 동네 범위 반경(NEARBY, 앱 기본, 당근마켓처럼 반경 안의 다른 동네 글도 포함) /
+// 내 시 전체(CITY, 예전 버전과의 호환용) / 내 행정동만(DONG, 서버만 지원)
 // ALL: 지역 상관없이 전체 글 (관리자만)
-export type RegionScope = 'CITY' | 'DONG' | 'ALL';
+export type RegionScope = 'NEARBY' | 'CITY' | 'DONG' | 'ALL';
+
+export const MIN_REGION_RADIUS_KM = 1;
+export const MAX_REGION_RADIUS_KM = 20;
+export const REGION_RADIUS_PRESETS_KM = [1, 3, 5, 10, 20] as const;
 
 export type Author = { id: number; nickname: string; profileImageUrl: string | null };
 

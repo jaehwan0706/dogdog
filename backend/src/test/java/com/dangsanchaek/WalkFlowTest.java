@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.support.TestImages;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -223,7 +224,7 @@ class WalkFlowTest {
 
     private ResultActions uploadPin(String token, int walkId) throws Exception {
         MockMultipartFile image = new MockMultipartFile("image", "photo", "image/jpeg",
-                new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1});
+                TestImages.plain("jpg", 0xAA0000));
         return mvc.perform(multipart("/photo-pins").file(image)
                 .param("latitude", "37.5").param("longitude", "127.0").param("walkId", String.valueOf(walkId))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));

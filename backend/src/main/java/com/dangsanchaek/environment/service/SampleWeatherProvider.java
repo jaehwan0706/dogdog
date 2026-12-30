@@ -35,8 +35,9 @@ public class SampleWeatherProvider implements WeatherProvider {
     @Override
     public WeatherForecast forecast(double latitude, double longitude) {
         LocalDateTime hour = LocalDateTime.now(clock).truncatedTo(ChronoUnit.HOURS);
+        // 일별 예보(daily) 묶음도 예시로 보여주려면 최소 3일치가 있어야 한다
         List<HourlyWeather> hourly = new ArrayList<>();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 24 * 3; i++) {
             hourly.add(at(hour.plusHours(i)));
         }
         return new WeatherForecast(at(hour), hourly);

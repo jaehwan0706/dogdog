@@ -26,7 +26,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
       message: [
         '탈퇴하면 바로 삭제되고 되돌릴 수 없어요.',
         '· 계정 정보, 반려견 정보와 사진',
-        '· 산책 기록, 사진 핀, 즐겨찾는 장소',
+        '· 산책 기록, 건강 기록, 사진 핀, 즐겨찾는 장소',
         '',
         '작성한 글과 댓글은 "탈퇴회원" 이름으로 남아요. 지우고 싶다면 탈퇴 전에 직접 삭제해 주세요.',
       ].join('\n'),
@@ -76,7 +76,7 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
       </Section>
 
       <Section title="설정">
-        <SettingsRow icon="notifications-outline" title="알림 설정" description="산책 시간 · 반려견 생일 알림" onPress={() => navigation.navigate('WalkReminder')} />
+        <SettingsRow icon="notifications-outline" title="알림 설정" description="산책 시간 · 생일 · 댓글 · 참여 신청" onPress={() => navigation.navigate('WalkReminder')} />
         <SettingsRow icon="location-outline" title="위치정보 이용 동의" separated onPress={() => navigation.navigate('LocationSettings')} />
         <SettingsRow icon="ban-outline" title="차단한 사용자" separated onPress={() => navigation.navigate('BlockedUsers')} />
       </Section>

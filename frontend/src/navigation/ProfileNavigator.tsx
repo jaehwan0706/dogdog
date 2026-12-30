@@ -9,6 +9,7 @@ import { MyPostsScreen } from '../screens/profile/MyPostsScreen';
 import { BlockedUsersScreen } from '../screens/profile/BlockedUsersScreen';
 import { NicknameEditScreen } from '../screens/profile/NicknameEditScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
+import { AdminInsightsScreen } from '../screens/admin/AdminInsightsScreen';
 import { AdminReportsScreen } from '../screens/admin/AdminReportsScreen';
 import { AdminUsersScreen } from '../screens/admin/AdminUsersScreen';
 import { AdminProductsScreen } from '../screens/admin/AdminProductsScreen';
@@ -23,12 +24,13 @@ import type { LegalDocId } from '../legal';
 export type ProfileStackParamList = {
   SettingsHome: undefined;
   ProfileHome: { section: 'account' | 'dogs' } | undefined;
-  DogEdit: { dogId?: number }; // 없으면 새로 추가
+  DogEdit: { dogId?: number; fromHome?: boolean }; // dogId 가 없으면 새로 추가. fromHome: 저장·뒤로가기 후 홈으로
   DogHealth: { dogId?: number } | undefined;
   MyPosts: undefined;
   BlockedUsers: undefined;
   NicknameEdit: undefined;
   AdminHome: undefined;
+  AdminInsights: undefined;
   AdminReports: undefined;
   AdminUsers: undefined;
   AdminProducts: undefined;
@@ -60,6 +62,7 @@ export function ProfileNavigator() {
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <Stack.Screen name="NicknameEdit" component={NicknameEditScreen} />
       <Stack.Screen name="AdminHome" component={AdminHomeScreen} />
+      <Stack.Screen name="AdminInsights" component={AdminInsightsScreen} />
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} />
       <Stack.Screen name="AdminUsers" component={AdminUsersScreen} />
       <Stack.Screen name="AdminProducts" component={AdminProductsScreen} />

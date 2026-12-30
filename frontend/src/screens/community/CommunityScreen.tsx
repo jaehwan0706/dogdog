@@ -35,20 +35,20 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   };
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
-  // 동네를 설정해야 목록을 불러온다 (서버는 내 동네가 속한 시의 글만 준다. 천안시 동남구·서북구는 천안시로 함께)
+  // 동네를 설정해야 목록을 불러온다 (서버는 내 동네 범위(반경) 안의 글을 준다. 당근마켓처럼 가까운 다른 동네 글도 섞여 보인다)
   const posts = useAsyncData(
     async () => {
       if (showAll) return communityService.getPosts({ scope: 'ALL', category, topic, keyword });
       if (!region) return null;
       try {
-        return await communityService.getPosts({ scope: 'CITY', category, topic, keyword });
+        return await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
       } catch (e) {
         // 다른 화면/기기에서 동네가 지워졌으면 오류 대신 재설정 화면으로 복귀한다.
         if (e instanceof ApiError && e.code === 'REGION_REQUIRED') void myRegion.reload();
         throw e;
       }
     },
-    [showAll, region?.code, category, topic, keyword],
+    [showAll, region?.code, myRegion.radiusKm, category, topic, keyword],
   );
 
   // 현재 위치로 다시 설정하거나 직접 고르는 화면
@@ -129,9 +129,10 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       <>
       {/* 목록은 시 단위(동은 사용자가 적을 때 작성자가 특정될 수 있어 표시하지 않음). 누르면 동네 설정 화면 */}
       {region && !showAll ? (
-      <Pressable accessibilityLabel={`내 동네 ${region.city}${myRegion.verified ? '' : ' (직접 선택)'}, 눌러서 동네 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
+      <Pressable accessibilityLabel={`내 동네 ${region.city} 반경 ${myRegion.radiusKm ?? 5}km${myRegion.verified ? '' : ' (직접 선택)'}, 눌러서 동네 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
         <Ionicons name="location" size={17} color={colors.orange} />
         <Text style={styles.regionText} numberOfLines={1}>{myRegion.setting ? '동네 확인 중…' : region.city}</Text>
+        {myRegion.radiusKm ? <Text style={styles.radiusTag}>반경 {myRegion.radiusKm}km</Text> : null}
         {myRegion.verified ? null : <Text style={styles.unverified}>직접 선택</Text>}
         <View style={styles.regionAction}>
           {/* 지도 앱의 '내 위치' 버튼과 같은 모양 (가운데가 채워진 조준선) */}
@@ -166,7 +167,8 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
-            {items.map((post) => <PostCard key={post.id} post={post} showRegion={showAll} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
+            {/* 반경 안에는 다른 동네 글도 섞여 보이므로 항상 동네(시)를 함께 보여준다 */}
+            {items.map((post) => <PostCard key={post.id} post={post} showRegion onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
         )
         : posts.loading || posts.error
@@ -188,6 +190,7 @@ const styles = StyleSheet.create({
   adminScope: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   adminLabel: { ...typography.caption, backgroundColor: colors.ink, borderRadius: radius.sm, color: colors.white, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   unverified: { ...typography.caption, backgroundColor: colors.ivorySoft, borderRadius: radius.sm, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
+  radiusTag: { ...typography.caption, backgroundColor: colors.orangeTint, borderRadius: radius.sm, color: colors.orangeDeep, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   regionAction: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 26, justifyContent: 'center', marginLeft: 2, width: 26 },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },

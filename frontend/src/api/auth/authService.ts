@@ -3,8 +3,10 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { API_BASE_URL, ApiError, apiRequest, setAccessTokenProvider, setUnauthorizedHandler } from '../client';
 import { authStore } from '../../store/authStore';
+import { deviceJson } from '../../store/deviceJson';
 import { tokenStorage } from '../../store/tokenStorage';
 import { requestAppleCredential } from './appleSignIn';
+import { takeLoginProof } from './loginProof';
 import type { AuthProvider, LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
 
 // EXPO_PUBLIC_API_BASE_URL 이 없으면 서버 없이 화면만 넘어가도록 가짜 토큰을 발급한다 (마켓 mock 과 같은 기준)
@@ -20,6 +22,9 @@ function mockToken(email: string, { provider = 'LOCAL', isNewUser = false }: { p
     user: { id: 1, email, nickname: '보호자', profileImageUrl: null, provider, role: 'USER', nicknameSetupRequired: isNewUser, createdAt: new Date().toISOString() },
   };
 }
+
+// 로그인 창이 현재 탭에서 열리면 앱이 다시 시작되므로 확인값 원본을 웹에만 잠시 저장한다
+const PENDING_VERIFIER = 'social-login-verifier';
 
 async function signIn(request: () => Promise<TokenResponse>) {
   const response = await request();
@@ -61,10 +66,12 @@ async function completeRedirectedSocialLogin(): Promise<boolean> {
   // 팝업 창: 결과는 원래 창이 처리하고 팝업은 곧 닫히므로 저장된 토큰으로 복구도 하지 않는다
   if (window.opener) return true;
   const ticket = new URLSearchParams(window.location.search).get('ticket');
+  const verifier = deviceJson.read<string>(PENDING_VERIFIER) ?? undefined;
+  deviceJson.remove(PENDING_VERIFIER);
   window.history.replaceState(null, '', '/');
   if (!ticket) return false;
   try {
-    authStore.setSession(await apiRequest<TokenResponse>('/auth/oauth/exchange', { method: 'POST', body: { ticket }, skipAuthRetry: true }));
+    authStore.setSession(await apiRequest<TokenResponse>('/auth/oauth/exchange', { method: 'POST', body: { ticket, verifier }, skipAuthRetry: true }));
     return true;
   } catch {
     return false;
@@ -100,14 +107,17 @@ export const authService = {
     }
     // 웹: http://localhost:8082/auth/callback, Expo Go: exp://.../--/auth/callback, 앱: dangsanchaek://auth/callback
     const redirect = Linking.createURL('auth/callback');
-    const startUrl = `${API_BASE_URL}/auth/oauth/${provider}/start?redirect=${encodeURIComponent(redirect)}`;
+    const proof = await takeLoginProof();
+    const startUrl = `${API_BASE_URL}/auth/oauth/${provider}/start?redirect=${encodeURIComponent(redirect)}${proof ? `&challenge=${proof.challenge}` : ''}`;
+    if (Platform.OS === 'web' && proof) deviceJson.write(PENDING_VERIFIER, proof.verifier);
     const result = await WebBrowser.openAuthSessionAsync(startUrl, redirect);
+    if (Platform.OS === 'web') deviceJson.remove(PENDING_VERIFIER);
     if (result.type !== 'success') return false;
 
     const { ticket, error } = Linking.parse(result.url).queryParams ?? {};
     if (error === 'CANCELLED') return false;
     if (typeof ticket !== 'string') throw new ApiError(401, String(error ?? 'SOCIAL_LOGIN_FAILED'), '소셜 로그인에 실패했어요. 다시 시도해 주세요.');
-    await signIn(() => apiRequest<TokenResponse>('/auth/oauth/exchange', { method: 'POST', body: { ticket }, skipAuthRetry: true }));
+    await signIn(() => apiRequest<TokenResponse>('/auth/oauth/exchange', { method: 'POST', body: { ticket, verifier: proof?.verifier }, skipAuthRetry: true }));
     return true;
   },
   // iOS Apple 로그인: 기기에서 받은 identity token 을 서버가 애플 공개키로 검증한다. 취소하면 false.
@@ -128,9 +138,11 @@ export const authService = {
   },
   async logout() {
     const current = authStore.getSession();
+    // clear 가 기기의 푸시 토큰도 지우므로 먼저 읽는다. 서버가 이 기기로 가는 알림을 멈추는 데 쓴다
+    const pushToken = deviceJson.read<string>('push-token') ?? undefined;
     authStore.clear();
     if (current && !isMockAuth) {
-      await apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: current.refreshToken }, skipAuthRetry: true }).catch(() => {});
+      await apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken: current.refreshToken, pushToken }, skipAuthRetry: true }).catch(() => {});
     }
   },
 };

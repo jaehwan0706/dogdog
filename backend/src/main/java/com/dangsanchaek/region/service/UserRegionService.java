@@ -41,6 +41,22 @@ public class UserRegionService {
         return userRegionRepository.findById(userId).map(UserRegion::getRegion);
     }
 
+    /** 커뮤니티 동네 범위(km). 동네를 설정하지 않았으면 기본값 */
+    @Transactional(readOnly = true)
+    public double findRadiusKm(Long userId) {
+        if (userId == null) return UserRegion.DEFAULT_RADIUS_KM;
+        return userRegionRepository.findById(userId).map(UserRegion::getRadiusKm).orElse(UserRegion.DEFAULT_RADIUS_KM);
+    }
+
+    @Transactional
+    public MyRegionResponse setRadius(Long userId, double radiusKm) {
+        userReader.getActiveUser(userId);
+        UserRegion userRegion = userRegionRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
+        userRegion.changeRadius(radiusKm);
+        return MyRegionResponse.from(userRegion);
+    }
+
     /**
      * 동네 설정. 좌표를 보내면 현재 위치로 인증(위치정보 동의 필요), code 를 보내면 목록에서 직접 고른 동네.
      * 좌표는 행정동을 찾는 데만 쓰고 저장하지 않는다.

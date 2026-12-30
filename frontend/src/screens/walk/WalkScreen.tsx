@@ -42,7 +42,7 @@ const FACILITY_REFETCH_METERS = 200;
 const FACILITY_PADDING = 0.5;
 
 // 산책 중 화면: 실시간 경로·거리·시간, 사진 핀 남기기, 종료/취소.
-// Expo Go 는 앱이 화면에 떠 있을 때만 위치를 받을 수 있어 산책 중에는 앱을 켜 두어야 한다
+// 화면을 꺼도 기록이 이어진다 (store/walkTracking). 웹·Expo Go 는 화면이 켜져 있을 때만 기록한다
 export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   // 코스 추천에서 고른 코스. 지도에 안내선으로 보여 주고, 닫으면 안내선 없이 기록만
   const [guide, setGuide] = useState(route.params?.guide ?? null);
@@ -97,7 +97,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     try {
       const finished = await recorder.end();
       // 오늘 산책했으니 오늘 알림은 뺀다
-      syncWalkReminder(participants[0]?.name ?? dogs?.find(dog => dog.id === participants[0]?.id)?.name);
+      syncWalkReminder(participants[0]?.name ?? dogs?.find(dog => dog.id === participants[0]?.id)?.name, participants[0]?.id);
       if (finished) setLeaving({ to: 'result', walkId: finished.id });
     } catch (e) {
       notify('산책을 저장하지 못했어요', `${e instanceof Error ? e.message : ''}\n기록은 그대로 있으니 잠시 후 다시 눌러주세요.`);
@@ -143,15 +143,15 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   // 안드로이드 뒤로가기 등으로 나가려 할 때: 시작 전·실패 상태면 그냥 나가고, 기록 중이면 확인
   const recording = recorder.phase === 'recording' || recorder.phase === 'ending';
 
-  // 기록 중에는 화면이 자동으로 꺼지지 않게 함. Expo Go 는 화면이 꺼지면(백그라운드) 위치를 못 받아
-  // 그 구간 경로가 직선으로 이어지기 때문 (백그라운드 추적은 dev build 전환 시 추가)
+  // 화면을 끄면 기록이 끊기는 환경(웹·Expo Go)에서만 화면이 자동으로 꺼지지 않게 한다
+  const screenMustStayOn = recording && recorder.background === false;
   useEffect(() => {
-    if (!recording) return;
+    if (!screenMustStayOn) return;
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     return () => {
       deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
     };
-  }, [recording]);
+  }, [screenMustStayOn]);
 
   usePreventRemove((recording || recorder.phase === 'countdown' || recorder.phase === 'starting') && !leaving, () => {
     if (recording && !busy) askFinish();
@@ -307,6 +307,11 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
         )}
       </View>
 
+      {recording && recorder.background !== null && (
+        <Text style={styles.trackingNotice}>
+          {recorder.background ? '화면을 꺼도 기록이 이어져요. 산책을 종료하면 위치 기록도 멈춰요.' : '화면을 끄거나 다른 앱을 쓰면 기록이 멈춰요. 화면을 켜 두세요.'}
+        </Text>
+      )}
       {recording && (
         <AppButton label={busy ? '저장하는 중…' : '산책 종료'} disabled={busy} onPress={askFinish} />
       )}
@@ -476,6 +481,7 @@ function CountdownFrame({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  trackingNotice: { ...typography.caption, color: colors.inkSoft, textAlign: 'center' },
   page: { flex: 1, backgroundColor: colors.ivory },
   selectionScreen: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, backgroundColor: colors.ivory },
   selectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

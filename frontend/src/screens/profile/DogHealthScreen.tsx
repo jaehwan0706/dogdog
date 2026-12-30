@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { healthService } from '../../api/health/healthService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { LoadState } from '../../components/LoadState';
@@ -34,6 +35,8 @@ export function DogHealthScreen({ navigation, route }: ProfileScreenProps<'DogHe
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [date, setDate] = useState(toDateKey(today));
+  // 기기 기록을 계정으로 옮기면 달력을 다시 불러온다
+  const [movedCount, setMovedCount] = useState(0);
   const changeMonth = (year: number, monthIndex: number) => {
     const next = new Date(year, monthIndex, 1);
     const latest = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -59,11 +62,46 @@ export function DogHealthScreen({ navigation, route }: ProfileScreenProps<'DogHe
               <Pressable accessibilityRole="button" accessibilityLabel="반려견 추가" onPress={addDog} style={styles.addTab}><Ionicons name="add" size={25} color={colors.inkSoft} /></Pressable>
             </ScrollView>
           ) : null}
-          <MonthBody key={`${userId}-${dog.id}-${toDateKey(month)}`} userId={userId} dog={dog} month={month} date={date} onDate={setDate} onMonth={changeMonth} onEdit={() => navigation.navigate('DogEdit', { dogId: dog.id })} onAdd={multipleDogs ? undefined : addDog} />
-          <Text style={styles.localNotice}>건강 기록은 이 기기에 저장돼요. 앱 삭제나 기기 변경 시 기록이 사라질 수 있어요.</Text>
+          <LocalRecordsCard key={`local-${userId}-${dog.id}`} userId={userId} dog={dog} onMoved={() => setMovedCount((count) => count + 1)} />
+          <MonthBody key={`${userId}-${dog.id}-${toDateKey(month)}-${movedCount}`} userId={userId} dog={dog} month={month} date={date} onDate={setDate} onMonth={changeMonth} onEdit={() => navigation.navigate('DogEdit', { dogId: dog.id })} onAdd={multipleDogs ? undefined : addDog} />
+          <Text style={styles.localNotice}>건강 기록은 계정에 저장돼요. 기기를 바꿔도 같은 계정으로 로그인하면 볼 수 있고, 반려견을 삭제하거나 탈퇴하면 지워져요.</Text>
         </View>
       )}
     </Screen>
+  );
+}
+
+// 예전 버전이 이 기기에만 저장한 기록이 있으면, 동의를 받고 계정으로 옮긴다. 옮기지 않으면 기기에만 남는다
+function LocalRecordsCard({ userId, dog, onMoved }: { userId: number; dog: Dog; onMoved: () => void }) {
+  const [records, setRecords] = useState<HealthMonth>({});
+  const [moving, setMoving] = useState(false);
+  const load = useCallback(() => healthStorage.loadAll(userId, dog.id).then(setRecords).catch(() => {}), [userId, dog.id]);
+  useEffect(() => { load(); }, [load]);
+  const count = Object.keys(records).length;
+  if (count === 0) return null;
+
+  const move = async () => {
+    setMoving(true);
+    try {
+      await healthService.importRecords(dog.id, records);
+      await healthStorage.clearDog(userId, dog.id);
+      setRecords({});
+      onMoved();
+      notify('건강 기록을 옮겼어요', '이제 기기를 바꿔도 이어서 볼 수 있어요.');
+    } catch (e) {
+      notify('옮기지 못했어요', `${e instanceof Error ? e.message : ''}\n기록은 이 기기에 그대로 있어요.`);
+      setMoving(false);
+    }
+  };
+
+  return (
+    <AppCard>
+      <View style={styles.moveCard}>
+        <Text style={styles.heading}>이 기기에만 있는 기록이 {count}일 있어요</Text>
+        <Text style={styles.meta}>계정(서버)으로 옮기면 앱을 지우거나 기기를 바꿔도 사라지지 않아요. 옮기지 않으면 이 기기에만 남아요.</Text>
+        <AppButton label={moving ? '옮기는 중…' : '계정으로 옮기기'} variant="secondary" disabled={moving} onPress={move} />
+      </View>
+    </AppCard>
   );
 }
 
@@ -71,7 +109,14 @@ function MonthBody({ userId, dog, month, date, onDate, onMonth, onEdit, onAdd }:
   const { width } = useWindowDimensions();
   const smallCalendar = width < 360;
   const monthKey = toDateKey(month).slice(0, 7);
-  const result = useAsyncData(() => healthStorage.load(userId, dog.id, monthKey), []);
+  const result = useAsyncData(async () => {
+    const [saved, local] = await Promise.all([
+      healthService.getMonth(dog.id, monthKey),
+      healthStorage.load(userId, dog.id, monthKey).catch((): HealthMonth => ({})),
+    ]);
+    // 아직 옮기지 않은 기기 기록도 함께 보여준다. 같은 날짜는 계정 기록이 우선
+    return { ...local, ...saved };
+  }, []);
   const [saving, setSaving] = useState(false);
   const [periodPicker, setPeriodPicker] = useState<CalendarPeriod | null>(null);
   const records = result.data;
@@ -84,14 +129,21 @@ function MonthBody({ userId, dog, month, date, onDate, onMonth, onEdit, onAdd }:
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = Array.from({ length: Math.ceil((month.getDay() + count) / 7) * 7 }, (_, index) => index - month.getDay() + 1);
 
-  const persist = async (next: HealthMonth) => {
+  // record 가 null 이면 그날 기록을 지운다
+  const persist = async (day: string, record: HealthRecord | null) => {
     if (saving) return;
     setSaving(true);
     try {
-      await healthStorage.save(userId, dog.id, monthKey, next);
+      if (record) await healthService.save(dog.id, day, record);
+      else await healthService.remove(dog.id, day);
+      // 계정에 저장했거나 지운 날은 기기에 남은 예전 기록도 지운다
+      await healthStorage.removeDate(userId, dog.id, day).catch(() => {});
+      const next = { ...result.data };
+      if (record) next[day] = record;
+      else delete next[day];
       result.setData(next);
-    } catch {
-      notify('저장하지 못했어요', '기기 저장 공간을 확인하고 다시 시도해 주세요.');
+    } catch (e) {
+      notify(record ? '저장하지 못했어요' : '삭제하지 못했어요', e instanceof Error ? e.message : undefined);
     } finally {
       setSaving(false);
     }
@@ -154,7 +206,7 @@ function MonthBody({ userId, dog, month, date, onDate, onMonth, onEdit, onAdd }:
             </View>
             <View style={styles.legend}>{legends.map(item => <View key={item.key} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: indicatorColors[item.key] }]} /><Text style={styles.legendText}>{item.label}</Text></View>)}</View>
           </AppCard>
-          <HealthForm key={date + (records[date] ? '-saved' : '-new')} record={records[date]} date={date} saving={saving} onSave={record => persist({ ...records, [date]: record })} onDelete={() => confirmAction({ title: '이날 건강 기록을 삭제할까요?', confirmText: '삭제', destructive: true, onConfirm: () => { const next = { ...records }; delete next[date]; return persist(next); } })} />
+          <HealthForm key={date + (records[date] ? '-saved' : '-new')} record={records[date]} date={date} saving={saving} onSave={record => persist(date, record)} onDelete={() => confirmAction({ title: '이날 건강 기록을 삭제할까요?', confirmText: '삭제', destructive: true, onConfirm: () => persist(date, null) })} />
           {periodPicker ? <HealthCalendarPeriodPicker period={periodPicker} month={month} today={today} onClose={() => setPeriodPicker(null)} onSelect={(year, monthIndex) => { setPeriodPicker(null); onMonth(year, monthIndex); }} /> : null}
         </>
       )}
@@ -227,6 +279,7 @@ function Choice({ label, active, onPress, disabled, danger }: { label: string; a
 }
 
 const styles = StyleSheet.create({
+  moveCard: { gap: spacing.sm },
   flex: { flex: 1 }, healthContent: { gap: 10 }, dogScroll: { flexGrow: 0 }, tabs: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dogTab: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.md, minHeight: 42 },
   dogTabActive: { backgroundColor: colors.orange, borderColor: colors.orange }, tabText: { ...typography.label, color: colors.inkSoft }, selectedText: { color: colors.white, fontWeight: '700' },

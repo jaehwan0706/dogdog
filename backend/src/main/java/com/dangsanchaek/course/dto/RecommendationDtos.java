@@ -5,12 +5,16 @@ import com.dangsanchaek.course.service.WalkTimeScorer.Level;
 import com.dangsanchaek.course.service.WalkTimeScorer.ScoredSlot;
 import com.dangsanchaek.environment.domain.AirGrade;
 import com.dangsanchaek.environment.domain.AirQuality;
+import com.dangsanchaek.environment.domain.DailyWeather;
 import com.dangsanchaek.environment.domain.HourlyWeather;
 import com.dangsanchaek.environment.domain.PrecipitationType;
 import com.dangsanchaek.environment.domain.SkyCondition;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 public final class RecommendationDtos {
 
@@ -25,6 +29,7 @@ public final class RecommendationDtos {
      * @param airAvailable     미세먼지를 받아 왔는지
      * @param bestSlots        추천 시간 (좋은 순, 최대 3개, 서로 3시간 이상 떨어짐)
      * @param hourly           지금 시각(정시)부터 24시간
+     * @param daily            오늘 포함 최대 10일 (단기예보로 계산한 날 + 기상청 중기예보)
      */
     public record WalkTimeRecommendationResponse(
             LocalDateTime generatedAt,
@@ -34,8 +39,39 @@ public final class RecommendationDtos {
             CurrentConditionResponse current,
             List<WalkTimeSlotResponse> bestSlots,
             List<WalkTimeSlotResponse> hourly,
+            List<DailyWeatherResponse> daily,
             WalkHabitResponse habit
     ) {
+    }
+
+    /**
+     * 하루 단위 예보 한 줄.
+     *
+     * @param midTerm 기상청 중기예보(시/도 단위)로 받은 날이면 true. 이땐 precipitation(강수형태)은 못 받아 null
+     */
+    public record DailyWeatherResponse(
+            LocalDate date,
+            Double tempMin,
+            Double tempMax,
+            SkyCondition sky,
+            PrecipitationType precipitation,
+            Integer precipitationProbability,
+            boolean midTerm
+    ) {
+        /** 단기예보 시간별 값에서 하루치를 뽑는다: 최저·최고기온, 낮 시간대(13시에 가장 가까운 시각)를 대표 하늘상태로 */
+        public static DailyWeatherResponse fromHourly(LocalDate date, List<HourlyWeather> items) {
+            Double min = items.stream().map(HourlyWeather::temperature).filter(Objects::nonNull).min(Double::compareTo).orElse(null);
+            Double max = items.stream().map(HourlyWeather::temperature).filter(Objects::nonNull).max(Double::compareTo).orElse(null);
+            HourlyWeather rep = items.stream()
+                    .min(Comparator.comparingInt(h -> Math.abs(h.time().getHour() - 13)))
+                    .orElse(items.get(0));
+            Integer pop = items.stream().map(HourlyWeather::precipitationProbability).filter(Objects::nonNull).max(Integer::compareTo).orElse(null);
+            return new DailyWeatherResponse(date, min, max, rep.sky(), rep.precipitation(), pop, false);
+        }
+
+        public static DailyWeatherResponse from(DailyWeather d) {
+            return new DailyWeatherResponse(d.date(), d.tempMin(), d.tempMax(), d.sky(), null, d.precipitationProbability(), d.midTerm());
+        }
     }
 
     /**

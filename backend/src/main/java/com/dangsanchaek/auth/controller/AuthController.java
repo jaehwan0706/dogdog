@@ -1,7 +1,9 @@
 package com.dangsanchaek.auth.controller;
 
+import com.dangsanchaek.common.ClientIp;
 import com.dangsanchaek.auth.dto.AuthDtos.AvailabilityResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.LoginRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.LogoutRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.RefreshRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeResponse;
@@ -13,6 +15,8 @@ import com.dangsanchaek.auth.dto.AuthDtos.VerifyEmailCodeResponse;
 import com.dangsanchaek.auth.service.AuthService;
 import com.dangsanchaek.auth.service.EmailVerificationService;
 import com.dangsanchaek.auth.service.TokenService;
+import com.dangsanchaek.push.service.PushService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +40,7 @@ public class AuthController {
     private final AuthService authService;
     private final TokenService tokenService;
     private final EmailVerificationService emailVerificationService;
+    private final PushService pushService;
 
     /** 이메일 인증코드 발송. 이미 가입된 이메일이어도 같은 응답을 준다 */
     @PostMapping("/email/send-code")
@@ -57,8 +62,8 @@ public class AuthController {
 
     /** 이메일 로그인 */
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, ClientIp.of(http));
     }
 
     /** 소셜 로그인/자동가입: provider = kakao | google | naver | apple */
@@ -73,10 +78,12 @@ public class AuthController {
         return tokenService.refresh(request.refreshToken());
     }
 
-    /** 로그아웃: 해당 기기의 Refresh Token 폐기 */
+    /** 로그아웃: 해당 기기의 Refresh Token 폐기, 이 기기의 푸시 토큰 삭제 */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
-        tokenService.revoke(request.refreshToken());
+    public ResponseEntity<Void> logout(@Valid @RequestBody LogoutRequest request) {
+        tokenService.revoke(request.refreshToken()).ifPresent(userId -> {
+            if (request.pushToken() != null) pushService.remove(userId, request.pushToken());
+        });
         return ResponseEntity.noContent().build();
     }
 

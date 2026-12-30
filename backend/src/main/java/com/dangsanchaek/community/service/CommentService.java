@@ -7,12 +7,14 @@ import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.community.domain.Comment;
 import com.dangsanchaek.community.domain.Post;
+import com.dangsanchaek.community.domain.PostActivityEvent;
 import com.dangsanchaek.community.dto.PostDtos.CommentCreateRequest;
 import com.dangsanchaek.community.dto.PostDtos.CommentResponse;
 import com.dangsanchaek.community.repository.CommentRepository;
 import com.dangsanchaek.community.repository.PostRepository;
 import com.dangsanchaek.moderation.repository.UserBlockRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,7 @@ public class CommentService {
     private final UserBlockRepository userBlockRepository;
     private final PostAccessPolicy accessPolicy;
     private final ContentFilter contentFilter;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public CommentResponse create(Long userId, Long postId, CommentCreateRequest request) {
@@ -48,7 +51,18 @@ public class CommentService {
         }
         Comment comment = commentRepository.saveAndFlush(new Comment(post, author, parent, request.content().strip()));
         postRepository.addCommentCount(postId, 1);
+        notifyAuthors(userId, postId, post.getAuthor().getId(), parent == null ? null : parent.getAuthor().getId());
         return CommentResponse.of(comment, List.of());
+    }
+
+    /** 답글은 원래 댓글 작성자에게, 그리고 글 작성자에게 알린다. 같은 사람이면 답글 알림 한 번만 보낸다. */
+    private void notifyAuthors(Long actorId, Long postId, Long postAuthorId, Long parentAuthorId) {
+        if (parentAuthorId != null && !parentAuthorId.equals(actorId)) {
+            eventPublisher.publishEvent(new PostActivityEvent(PostActivityEvent.Type.REPLY, parentAuthorId, actorId, postId));
+        }
+        if (!postAuthorId.equals(actorId) && !postAuthorId.equals(parentAuthorId)) {
+            eventPublisher.publishEvent(new PostActivityEvent(PostActivityEvent.Type.COMMENT, postAuthorId, actorId, postId));
+        }
     }
 
     /**
@@ -93,15 +107,28 @@ public class CommentService {
 
     @Transactional
     public void delete(Long userId, Long commentId) {
-        Comment comment = getOwnComment(userId, commentId);
+        delete(getOwnComment(userId, commentId));
+    }
+
+    /** 관리자 삭제: 작성자가 지운 것과 같게 처리한다. 권한은 /admin/** 에서 확인한다 */
+    @Transactional
+    public void deleteByAdmin(Long commentId) {
+        delete(getComment(commentId));
+    }
+
+    private void delete(Comment comment) {
         comment.delete();
         postRepository.addCommentCount(comment.getPost().getId(), -1);
     }
 
-    private Comment getOwnComment(Long userId, Long commentId) {
-        Comment comment = commentRepository.findById(commentId)
+    private Comment getComment(Long commentId) {
+        return commentRepository.findById(commentId)
                 .filter(c -> !c.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+    }
+
+    private Comment getOwnComment(Long userId, Long commentId) {
+        Comment comment = getComment(commentId);
         if (!comment.isWrittenBy(userId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }

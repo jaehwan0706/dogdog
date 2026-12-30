@@ -33,8 +33,8 @@ public class KmaWeatherProvider implements WeatherProvider {
     private static final int[] FORECAST_BASE_HOURS = {2, 5, 8, 11, 14, 17, 20, 23};
     private static final Duration FORECAST_DELAY = Duration.ofMinutes(15);
     private static final Duration NOWCAST_DELAY = Duration.ofMinutes(45);
-    // 단기예보는 한 시간에 12개 안팎 항목 → 약 30시간치
-    private static final int FORECAST_ROWS = 400;
+    // 단기예보는 한 시간에 12개 안팎 항목, 발표 시각부터 최대 3일치 → 넉넉히 1000개
+    private static final int FORECAST_ROWS = 1000;
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 

@@ -16,6 +16,7 @@ import { CourseScreen } from '../screens/course/CourseScreen';
 import { CourseMapScreen } from '../screens/course/CourseMapScreen';
 import type { CourseType } from '../types/course';
 import { CommunityNavigator, type CommunityStackParamList } from './CommunityNavigator';
+import { navigationRef, openPendingPost } from './navigationRef';
 import { ShopNavigator } from './ShopNavigator';
 import { ProfileNavigator, type ProfileStackParamList } from './ProfileNavigator';
 import { colors, radius, typography } from '../theme';
@@ -108,7 +109,7 @@ function MainTabs() {
 
 export function RootNavigator() {
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer ref={navigationRef} onReady={openPendingPost} theme={navigationTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={MainTabs} />
         {/* 산책 중에는 옆으로 밀어서 닫히지 않게 함 (나가기는 화면 안의 버튼으로만) */}

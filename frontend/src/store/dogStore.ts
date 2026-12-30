@@ -68,12 +68,7 @@ export function useDogs() {
   return useSyncExternalStore(dogStore.subscribe, dogStore.getState, dogStore.getState);
 }
 
-// 첫 번째로 등록한 반려견을 대표 반려견으로 쓴다
-export function useMainDog() {
-  return useDogs().dogs?.[0] ?? null;
-}
-
-// 홈에서 선택한 반려견. 산책 시작·건강 기록·맞춤 추천에 사용한다.
+// 홈에서 선택한 반려견. 앱 전체에서 "지금 다루는 반려견" 기준으로 쓴다 (산책 시작·건강 기록·맞춤 추천·알림 등)
 export function useSelectedDog() {
   const { dogs, selectedDogId } = useDogs();
   return dogs?.find(dog => dog.id === selectedDogId) ?? dogs?.[0] ?? null;

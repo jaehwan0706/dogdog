@@ -78,11 +78,21 @@ public final class AuthDtos {
     ) {
     }
 
-    /** 서버 웹 로그인이 앱 주소에 붙여 준 1회용 ticket */
-    public record OAuthTicketRequest(@NotBlank(message = "ticket 이 필요합니다.") String ticket) {
+    /**
+     * 서버 웹 로그인이 앱 주소에 붙여 준 1회용 ticket.
+     *
+     * @param verifier 로그인을 시작할 때 만든 확인값의 원본. challenge 없이 시작한 예전 앱(1.1.0 이하)은 보내지 않는다
+     */
+    public record OAuthTicketRequest(@NotBlank(message = "ticket 이 필요합니다.") String ticket,
+                                     @Size(max = 128) String verifier) {
     }
 
     public record RefreshRequest(@NotBlank(message = "refreshToken 이 필요합니다.") String refreshToken) {
+    }
+
+    /** pushToken 을 함께 보내면 이 기기로 가는 푸시도 멈춘다. */
+    public record LogoutRequest(@NotBlank(message = "refreshToken 이 필요합니다.") String refreshToken,
+                                @Size(max = 200) String pushToken) {
     }
 
     public record TokenResponse(

@@ -4,6 +4,8 @@ import { LOCATION_TERMS_VERSION } from '../legal/locationTerms';
 import { notify } from '../utils/dialog';
 import { onAccountReset } from './accountState';
 import { lastLocationStorage } from './lastLocationStorage';
+import { walkDraft } from './walkDraft';
+import { walkTracking } from './walkTracking';
 
 // 지금 로그인한 계정의 위치정보 동의 상태. 기기 권한과 별개로, 동의해야만 위치를 쓴다.
 // unknown: 아직 서버에서 확인하지 않음 / asking: 동의 화면이 떠 있는지
@@ -83,12 +85,13 @@ export const locationConsentStore = {
     finishAsking(false);
   },
 
-  // 철회: 서버가 저장된 위치 데이터를 지우고, 기기에 남은 마지막 위치도 지운다
+  // 철회: 서버가 저장된 위치 데이터를 지우고, 기기에 남은 마지막 위치와 보내지 못한 산책 좌표도 지운다
   async withdraw() {
     const started = generation;
     await locationConsentService.withdraw();
     if (started === generation) setState({ ...state, status: 'notAgreed' });
-    await lastLocationStorage.clear();
+    walkDraft.clear();
+    await Promise.all([lastLocationStorage.clear(), walkTracking.stop()]);
   },
 
   reset() {

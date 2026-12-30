@@ -29,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * H2(MySQL 모드) + Flyway 마이그레이션 + Hibernate 스키마 검증 위에서 실제 API 흐름을 검증한다.
  */
-@SpringBootTest
+// 자체 판매를 다시 시작할 때를 위해 주문 흐름도 계속 확인한다 (운영 기본값은 주문을 받지 않음)
+@SpringBootTest(properties = "app.payment.orders-enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ApiFlowTest {

@@ -9,6 +9,13 @@ public final class Distance {
 
     private static final double EARTH_RADIUS_METERS = 6_371_000;
 
+    /**
+     * 기록이 끊긴 구간: 직전 좌표에서 60초 넘게 지나고 50m 넘게 떨어져 있으면 그 사이 어디로 갔는지 알 수 없으므로
+     * 직선거리를 더하지 않는다. 앱의 산책 중 거리(frontend/src/utils/geo.ts 의 isRouteGap)와 같은 기준이다.
+     */
+    static final long GAP_MILLIS = 60_000;
+    static final double GAP_METERS = 50;
+
     private Distance() {
     }
 
@@ -27,8 +34,15 @@ public final class Distance {
         for (int i = 1; i < route.size(); i++) {
             WalkPoint a = route.get(i - 1);
             WalkPoint b = route.get(i);
-            total += meters(a.getLatitude(), a.getLongitude(), b.getLatitude(), b.getLongitude());
+            double step = meters(a.getLatitude(), a.getLongitude(), b.getLatitude(), b.getLongitude());
+            if (!isGap(a, b, step)) total += step;
         }
         return total;
+    }
+
+    /** 측정 시각이 없는 좌표(예전 앱)는 끊겼는지 알 수 없어 그대로 더한다. */
+    private static boolean isGap(WalkPoint a, WalkPoint b, double step) {
+        return a.getRecordedAtMs() != null && b.getRecordedAtMs() != null
+                && b.getRecordedAtMs() - a.getRecordedAtMs() > GAP_MILLIS && step > GAP_METERS;
     }
 }

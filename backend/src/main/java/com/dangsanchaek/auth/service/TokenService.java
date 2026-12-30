@@ -2,6 +2,7 @@ package com.dangsanchaek.auth.service;
 
 import com.dangsanchaek.auth.domain.RefreshToken;
 import com.dangsanchaek.auth.domain.User;
+import com.dangsanchaek.auth.domain.UserSignedInEvent;
 import com.dangsanchaek.auth.dto.AuthDtos.TokenResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.UserResponse;
 import com.dangsanchaek.auth.repository.RefreshTokenRepository;
@@ -10,6 +11,7 @@ import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.config.properties.JwtProperties;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -28,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Access Token(JWT) + Refresh Token(불투명 랜덤 문자열, 서버엔 해시 저장, 사용 시 회전) 발급/재발급/폐기.
@@ -42,6 +45,7 @@ public class TokenService {
     private final JwtProperties jwtProperties;
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public TokenResponse issue(User user, boolean isNewUser) {
@@ -49,6 +53,7 @@ public class TokenService {
         String refreshToken = createRefreshToken();
         refreshTokenRepository.save(new RefreshToken(user.getId(), hash(refreshToken),
                 LocalDateTime.now().plus(jwtProperties.refreshTokenTtl())));
+        eventPublisher.publishEvent(new UserSignedInEvent(user.getId()));
         return new TokenResponse("Bearer", accessToken, jwtProperties.accessTokenTtl().toSeconds(), refreshToken,
                 isNewUser, UserResponse.from(user));
     }
@@ -68,9 +73,13 @@ public class TokenService {
         return issue(user, false);
     }
 
+    /** 폐기한 토큰의 회원 id. 이미 없는 토큰이면 비어 있다. */
     @Transactional
-    public void revoke(String rawRefreshToken) {
-        refreshTokenRepository.deleteByTokenHash(hash(rawRefreshToken));
+    public Optional<Long> revoke(String rawRefreshToken) {
+        String tokenHash = hash(rawRefreshToken);
+        Optional<Long> userId = refreshTokenRepository.findByTokenHash(tokenHash).map(RefreshToken::getUserId);
+        refreshTokenRepository.deleteByTokenHash(tokenHash);
+        return userId;
     }
 
     @Transactional

@@ -42,15 +42,16 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 |---|---|---|
 | `app.oauth.mock-enabled` | `true` | 소셜 토큰 대신 `mock:{소셜ID}:{이메일}` 허용 → 카카오/구글/네이버/Apple 키 없이 테스트 |
 | `app.payment.mode` | `mock` | 토스 호출 없이 결제 승인 (`paymentKey` 가 `fail` 로 시작하면 실패) |
+| `app.payment.orders-enabled` | 없음(`false`) | `true` 여야 주문·결제를 받음. 로컬에서 시험하려면 환경변수 `APP_PAYMENT_ORDERS_ENABLED=true` |
 | `app.admin.emails` | `admin@dangsanchaek.dev` | 이 이메일로 가입하면 ADMIN (상품·주문·신고·회원 관리). 앱 마이페이지에 관리자 메뉴가 보임 |
 
 ## 3. 인증 방식
 
 ### 소셜 로그인 (서버 웹 로그인)
 앱이 브라우저로 소셜 로그인 창을 열고, 서버가 콜백을 받아 로그인을 끝낸 뒤 1회용 `ticket` 을 붙여 앱으로 돌려보냅니다.
-1. 앱 → 🔓 `GET /auth/oauth/{kakao|naver|google}/start?redirect={앱 주소}` → 소셜 로그인 화면
+1. 앱 → 🔓 `GET /auth/oauth/{kakao|naver|google}/start?redirect={앱 주소}&challenge={확인값의 SHA-256, 16진수}` → 소셜 로그인 화면
 2. 소셜 서비스 → 🔓 `GET /auth/oauth/{provider}/callback?code=&state=` → `{앱 주소}?ticket=...` (취소·실패 시 `?error=CANCELLED` 등)
-3. 앱 → 🔓 `POST /auth/oauth/exchange {ticket}` → 로그인 응답 (ticket 은 60초, 1회용)
+3. 앱 → 🔓 `POST /auth/oauth/exchange {ticket, verifier}` → 로그인 응답 (ticket 은 60초, 1회용. `challenge` 로 시작했으면 원본 `verifier` 가 맞아야 함. 1.1.0 이하 앱은 둘 다 보내지 않음)
 
 - 앱 주소는 `app.oauth.web.allowed-redirects` 에 있어야 합니다 (다른 사이트로 결과가 새지 않도록).
 - 키가 비어 있고 `app.oauth.mock-enabled=true` 면 소셜 화면 없이 `dev-{provider}` 계정으로 바로 로그인됩니다 (로컬 테스트용).
@@ -97,7 +98,7 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 | | 🔓 `POST /auth/email/send-code` | 인증코드 메일 발송 `{email}` (5분 유효, 60초 간격, 하루 10번. 가입된 이메일이면 보내지 않고 응답만 같음) |
 | | 🔓 `POST /auth/email/verify-code` | `{email,code}` → `{verificationToken}` (30분, 1회용. 5번 틀리면 코드 무효) |
 | | `GET/POST/DELETE /users/me/location-consent` | 위치정보 동의 조회 / 동의 `{termsVersion}` / 철회(산책 경로·진행 중 산책·사진 핀 삭제) |
-| | 🔓 `POST /auth/login` | 이메일 로그인 |
+| | 🔓 `POST /auth/login` | 이메일 로그인 (10분 안에 여러 번 틀리면 429 `LOGIN_TOO_MANY_ATTEMPTS`) |
 | | 🔓 `POST /auth/social/{kakao\|google\|naver\|apple}` | 소셜 로그인/자동가입 `{token, nickname?, authorizationCode?}` (`authorizationCode` 는 Apple 만) |
 | | 🔓 `POST /auth/refresh` | 토큰 재발급 `{refreshToken}` |
 | | 🔓 `POST /auth/logout` | 로그아웃 `{refreshToken}` |
@@ -128,6 +129,7 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 | 관리자 | 👑 `GET /admin/reports?status=` · 👑 `PATCH /admin/reports/{id}` | 신고 목록, 처리 `{action: HIDE|SUSPEND|DISMISS, memo?}` (같은 대상 신고 일괄 처리) |
 | | 👑 `GET /admin/users?status=&keyword=` · 👑 `PATCH /admin/users/{id}/status` | 회원 검색, 이용정지/해제 `{status: SUSPENDED|ACTIVE}` (정지 시 로그인 불가 `USER_SUSPENDED`) |
 | | 👑 `PATCH /admin/posts/{id}/visibility` · 👑 `PATCH /admin/comments/{id}/visibility` | 게시글·댓글 숨김/해제 `{hidden}` |
+| | 👑 `DELETE /admin/posts/{id}` · 👑 `DELETE /admin/comments/{id}` | 게시글(사진·댓글 포함)·댓글 삭제. 검토 대기 신고는 조치 완료로 닫힘 |
 
 게시글 `category`: `FREE`(자유) / `WALK_MATE`(산책 친구 모집) / `CARE_SHARE`(케어 품앗이).
 모집글은 `meetAt`(미래 일시)·`maxParticipants` 필수, `placeName/latitude/longitude` 선택.

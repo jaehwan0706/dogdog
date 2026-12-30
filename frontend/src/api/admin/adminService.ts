@@ -1,4 +1,5 @@
 import { apiRequest } from '../client';
+import type { ClientErrorReport, UsageSummary } from '../insight/insightService';
 import type { AdminReport, AdminUser, ReportAction, ReportStatus, UserStatus } from '../../types/moderation';
 import type { Order, OrderStatus, PageResponse, Product, ProductCategory, ProductStatus } from '../../types/shop';
 
@@ -17,7 +18,27 @@ export type ProductInput = {
   status: ProductStatus;
 };
 
+export type PhotoCleanupResult = { checked: number; found: number; failed: number };
+
 export const adminService = {
+  getUsage: (days: number) => apiRequest<UsageSummary>('/admin/insights/usage', { query: { days } }),
+  getClientErrors: () => apiRequest<ClientErrorReport[]>('/admin/insights/errors'),
+
+  // 예전 사진의 숨은 정보(촬영 위치 등) 확인·정리. 서버가 조금씩 처리하므로 끝날 때까지 이어서 부른다
+  async cleanPhotoMetadata(apply: boolean, onProgress: (result: PhotoCleanupResult) => void): Promise<PhotoCleanupResult> {
+    const total: PhotoCleanupResult = { checked: 0, found: 0, failed: 0 };
+    let cursor: string | null = null;
+    do {
+      const batch: PhotoCleanupResult & { nextCursor: string | null } = await apiRequest('/admin/photos/metadata-cleanup', { method: 'POST', body: { apply, cursor } });
+      total.checked += batch.checked;
+      total.found += batch.found;
+      total.failed += batch.failed;
+      cursor = batch.nextCursor;
+      onProgress({ ...total });
+    } while (cursor);
+    return total;
+  },
+
   getReports: (status?: ReportStatus, page = 0) => apiRequest<PageResponse<AdminReport>>('/admin/reports', { query: { status, page, size: 20 } }),
   resolveReport: (reportId: number, action: ReportAction, memo?: string) =>
     apiRequest<AdminReport>(`/admin/reports/${reportId}`, { method: 'PATCH', body: { action, memo } }),
@@ -29,6 +50,10 @@ export const adminService = {
 
   setPostHidden: (postId: number, hidden: boolean) => apiRequest<void>(`/admin/posts/${postId}/visibility`, { method: 'PATCH', body: { hidden } }),
   setCommentHidden: (commentId: number, hidden: boolean) => apiRequest<void>(`/admin/comments/${commentId}/visibility`, { method: 'PATCH', body: { hidden } }),
+
+  // 되돌릴 수 없는 삭제. 서버가 이 글·댓글의 검토 대기 신고도 함께 닫는다
+  deletePost: (postId: number) => apiRequest<void>(`/admin/posts/${postId}`, { method: 'DELETE' }),
+  deleteComment: (commentId: number) => apiRequest<void>(`/admin/comments/${commentId}`, { method: 'DELETE' }),
 
   getProducts: (query: { status?: ProductStatus; keyword?: string; page?: number } = {}) =>
     apiRequest<PageResponse<Product>>('/admin/products', { query: { ...query, size: 50 } }),
