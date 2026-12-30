@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppButton } from '../AppButton';
+import { PhotoImage } from '../PhotoImage';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { PhotoPin, PickedPhoto } from '../../types/photoPin';
 import { formatMeetAt } from '../../utils/format';
@@ -73,7 +74,7 @@ export function PhotoPinDetailSheet({ pin, deleting, onClose, onDelete, onShowOn
     <Sheet visible={pin !== null} onClose={onClose}>
       {pin && (
         <>
-          <Image source={{ uri: pin.imageUrl }} style={styles.photo} resizeMode="cover" />
+          <PhotoImage uri={pin.imageUrl} style={styles.photo} failedText={photoFailedText(pin)} />
           {pin.memo && <Text style={styles.memo}>{pin.memo}</Text>}
           <Text style={styles.caption}>{formatMeetAt(pin.createdAt)}</Text>
           {onShowOnMap || (onShowWalk && pin.walkId !== null) ? (
@@ -102,6 +103,15 @@ export function PhotoPinDetailSheet({ pin, deleting, onClose, onDelete, onShowOn
       )}
     </Sheet>
   );
+}
+
+// 이 날 배포 전의 사진은 서버 디스크에 있어 배포할 때 지워졌다. 지금 저장소(Supabase)로 옮긴 뒤 올린 사진은 남아 있다 (#46)
+const PHOTO_STORAGE_SINCE = '2026-12-03';
+
+function photoFailedText(pin: PhotoPin) {
+  return pin.createdAt.slice(0, 10) <= PHOTO_STORAGE_SINCE
+    ? '초기에 올린 사진이라 서버를 바꾸는 과정에서 사라졌을 수 있어요. 불편을 드려 죄송해요.'
+    : '사진을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
 }
 
 const styles = StyleSheet.create({

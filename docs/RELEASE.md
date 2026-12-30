@@ -60,6 +60,7 @@
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple 개발자 Team ID, Sign in with Apple 키 ID, .p8 파일 내용 전체 (탈퇴 시 애플 연결 해제) |
 | `KAKAO_ADMIN_KEY` | 카카오 어드민 키 (탈퇴 시 연결 끊기). 앱·저장소에 넣지 않는다 |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | 지금은 쓰지 않는다. 앱에 이메일 인증을 다시 넣을 때 쓰며, 그때는 개인정보 처리방침에 메일 발송 위탁을 먼저 적는다 (#51) |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | 비밀번호 찾기 메일 발송 (Brevo 메일 API 키, Brevo 에서 확인한 보내는 주소). 둘 다 없으면 앱에 문의 안내만 나온다. 아래 순서를 마친 뒤 넣는다 |
 | `EMAIL_VERIFICATION_REQUIRED` | 반드시 `false` (또는 만들지 않음). `true` 면 앱에서 이메일 가입이 막힌다 |
 | `EXPO_ACCESS_TOKEN` | (선택) expo.dev 에서 'Enhanced Security for Push Notifications' 를 켰을 때만 넣는 푸시 발송 토큰 |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
@@ -74,6 +75,15 @@
 - Render 디스크는 재배포·재시작 때 지워지므로, 운영에서는 반드시 버킷 값을 넣는다. Render 는 Starter 요금제(잠들지 않음).
 - 공개 범위: 업로드하는 사진은 사진 핀(`photo-pins/`)과 반려견 프로필(`dog-profiles/`)뿐이고 둘 다 본인만 보므로 **비공개 버킷 하나**에
   폴더로 나눠 저장하고 1시간짜리 서명 주소로만 내려준다. 커뮤니티 글 사진 업로드 기능이 생기면 그때 공개 버킷을 따로 만든다.
+
+### 비밀번호 찾기 메일 켜기
+
+Render 무료 서버는 SMTP 포트(25·465·587)가 막혀 있어 Gmail SMTP(`MAIL_*`)로는 보낼 수 없다. HTTPS 로 보내는 Brevo 메일 API 를 쓴다.
+
+1. Brevo 에 가입해 보내는 주소를 확인받고 API 키를 만든다. 키는 Render 에만 넣는다.
+2. 개인정보 처리방침 제7조(위탁)와 제8조(국외 이전)에 메일 발송 업체를 적고, 시행 7일 전부터 앱 공지로 알린다.
+3. 시행일이 되면 Render 에 `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` 을 넣는다. 앱을 새로 낼 필요는 없다.
+4. 이메일로 가입한 시험 계정으로 코드가 오는지, 새 비밀번호로 로그인되는지 확인한다.
 
 ### 계정·사진 보호 (#92) 배포 뒤 할 일
 

@@ -8,6 +8,7 @@ import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollVie
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { AppleLoginButton } from '../../components/auth/AppleLoginButton';
 import type { LegalDocId } from '../../legal';
+import { ForgotPasswordScreen } from './ForgotPasswordScreen';
 import { SignUpScreen } from './SignUpScreen';
 import { LegalDocumentScreen } from '../legal/LegalDocumentScreen';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -88,7 +89,7 @@ export function LoginScreen() {
           </View>
 
           <Text style={styles.legal}>
-            계속하면{' '}
+            만 14세 이상만 가입할 수 있어요. 계속하면{' '}
             <Text accessibilityRole="link" onPress={() => setLegalDoc('terms')} style={styles.legalLink}>이용약관</Text>
             {' '}및{' '}
             <Text accessibilityRole="link" onPress={() => setLegalDoc('privacy')} style={styles.legalLink}>개인정보처리방침</Text>
@@ -103,6 +104,7 @@ export function LoginScreen() {
 function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [forgot, setForgot] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,12 +112,13 @@ function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: 
 
   // 이 화면은 React Navigation 바깥의 로컬 상태로 열리므로 안드로이드 뒤로가기를 직접 처리한다.
   useEffect(() => {
+    if (forgot) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
       return true;
     });
     return () => subscription.remove();
-  }, [onBack]);
+  }, [forgot, onBack]);
 
   const submit = async () => {
     setSubmitting(true);
@@ -128,6 +131,8 @@ function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: 
       setSubmitting(false);
     }
   };
+
+  if (forgot) return <ForgotPasswordScreen initialEmail={email.trim()} onBack={() => setForgot(false)} />;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -145,6 +150,9 @@ function EmailLoginScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
               <AppButton disabled={!canSubmit || submitting} label={submitting ? '잠시만요…' : '로그인'} onPress={submit} />
             </View>
+            <Pressable accessibilityRole="button" onPress={() => setForgot(true)} style={styles.forgotLink}>
+              <Text style={styles.forgotText}>비밀번호를 잊으셨나요?</Text>
+            </Pressable>
             <Pressable accessibilityRole="button" onPress={onSwitch} style={styles.switchLink}>
               <Text style={styles.signupText}>계정이 없나요? <Text style={styles.signupAccent}>회원가입</Text></Text>
             </Pressable>
@@ -191,6 +199,8 @@ const styles = StyleSheet.create({
   formFields: { gap: spacing.sm, marginTop: spacing.section },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 52, paddingHorizontal: spacing.lg },
   switchLink: { alignItems: 'center', marginTop: spacing.xl },
+  forgotLink: { alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, minHeight: 44 },
+  forgotText: { ...typography.label, color: colors.inkSoft, textDecorationLine: 'underline' },
   errorText: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   loginHint: { ...typography.caption, color: colors.inkSoft, textAlign: 'center' },
   disabled: { opacity: 0.5 },

@@ -20,7 +20,7 @@ import { useLocationPermission } from '../../hooks/useLocationPermission';
 import { FALLBACK_CENTER, useStartCamera } from '../../hooks/useStartCamera';
 import type { RootScreenProps, RootTabParamList } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import { FACILITY_GROUPS, type FacilityGroup, type FacilitySummary } from '../../types/facility';
+import { DEFAULT_FACILITY_CATEGORIES, FACILITY_GROUPS, type FacilityGroup, type FacilitySummary } from '../../types/facility';
 import type { PhotoPin } from '../../types/photoPin';
 import { confirmAction, notify } from '../../utils/dialog';
 import { formatDistance, formatDuration } from '../../utils/geo';
@@ -35,7 +35,7 @@ type MapScreenProps = CompositeScreenProps<BottomTabScreenProps<RootTabParamList
 
 export function MapScreen({ navigation, route }: MapScreenProps) {
   const isFocused = useIsFocused();
-  const { status, request } = useLocationPermission();
+  const { status, request } = useLocationPermission({ askOnce: true });
   const hasLocation = status === 'granted';
   const [locationRefresh, setLocationRefresh] = useState(0);
   const myLocation = useCurrentLocation(hasLocation && isFocused, locationRefresh);
@@ -86,7 +86,7 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const { facilities, loading: facilityLoading, notice: facilityNotice } = useFacilitiesInView({
     enabled: showFacilities,
     viewport,
-    categories: filter === 'facility' ? FACILITY_GROUPS.find((item) => item.value === group)?.categories : undefined,
+    categories: (filter === 'facility' && FACILITY_GROUPS.find((item) => item.value === group)?.categories) || DEFAULT_FACILITY_CATEGORIES,
   });
 
   // 시설 이름 검색 (지도 가운데에서 가까운 순)
@@ -131,9 +131,14 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const selectSearchResult = (facility: FacilitySummary) => {
     setSearchResults(null);
     setFollow(false);
-    if (!showFacilities) setFilter('all');
+    if (facility.category === 'PHARMACY') {
+      setFilter('facility');
+      setGroup('pharmacy');
+    } else if (!showFacilities) {
+      setFilter('all');
+    }
     // 검색 결과가 지금 분류 칩에 안 맞으면 칩을 풀어서 마커가 보이게 함
-    if (group && !FACILITY_GROUPS.find((item) => item.value === group)?.categories.includes(facility.category)) setGroup(undefined);
+    if (group && facility.category !== 'PHARMACY' && !FACILITY_GROUPS.find((item) => item.value === group)?.categories.includes(facility.category)) setGroup(undefined);
     setMoveTo({ latitude: facility.latitude, longitude: facility.longitude, zoom: 17 });
     setSelectedFacilityId(facility.id);
   };

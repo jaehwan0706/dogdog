@@ -61,6 +61,11 @@ public class EmailVerification {
         failedAttempts++;
     }
 
+    /** 확인을 마친 코드를 다시 쓸 수 없게 한다. */
+    public void used(LocalDateTime now) {
+        this.codeExpiresAt = now;
+    }
+
     /** 코드 확인 성공: 코드는 더 쓸 수 없고 가입에 쓸 토큰을 발급한다. */
     public void verified(String tokenHash, LocalDateTime now, LocalDateTime tokenExpiresAt) {
         this.codeExpiresAt = now;

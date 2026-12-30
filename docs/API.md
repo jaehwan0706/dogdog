@@ -12,6 +12,7 @@
 
 - `POST /auth/login`
 - `POST /auth/email/send-code`, `POST /auth/email/verify-code` (이메일 가입 인증, 서버에만 있고 앱은 쓰지 않음)
+- `GET /auth/password/reset` (`{available}`: 메일 설정이 없으면 false, 앱은 문의 안내를 보여준다), `POST /auth/password/send-code` `{email}` (이메일로 가입한 회원에게만 보내지만 응답은 같음), `POST /auth/password/reset` `{email, code, newPassword}` (성공하면 204, 모든 기기 로그아웃)
 - `GET /dogs`, `GET /dogs/{id}`
 - `POST /dogs`, `PATCH /dogs/{id}` (사진 없이 JSON, 사진을 추가하거나 교체할 때는 같은 입력 필드와 `image` 파일을 multipart로 전송)
   - 기본 프로필 사진으로 변경하려면 PATCH JSON에 `profileImageUrl: ""`을 전송한다. 필드를 생략하면 기존 사진을 유지한다.

@@ -5,6 +5,7 @@ import com.dangsanchaek.auth.domain.AuthProvider;
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.auth.domain.UserRole;
 import com.dangsanchaek.auth.dto.AuthDtos.LoginRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.ResetPasswordRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SignupRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SocialLoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.TokenResponse;
@@ -78,6 +79,19 @@ public class AuthService {
             throw new BusinessException(ErrorCode.USER_SUSPENDED);
         }
         return tokenService.issue(user, false);
+    }
+
+    /** 메일로 받은 코드로 비밀번호를 새로 정하고, 로그인돼 있던 모든 기기를 로그아웃한다. */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void resetPassword(ResetPasswordRequest request, String clientIp) {
+        String email = normalizeEmail(request.email());
+        emailVerificationService.consumePasswordResetCode(email, request.code());
+        User user = userRepository.findByEmail(email)
+                .filter(User::isLocal)
+                .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_CODE_EXPIRED));
+        user.resetPassword(passwordEncoder.encode(request.newPassword()));
+        tokenService.revokeAll(user.getId());
+        loginAttempts.clear(email, clientIp);
     }
 
     /**

@@ -69,11 +69,14 @@ export type DaySummary = {
   durationSeconds: number;
 };
 
+// 목록에는 산책마다 분 단위로 반올림해 보여주므로, 합계도 같은 분끼리 더해야 목록과 맞는다
+const shownSeconds = (walk: Walk) => Math.round(walk.durationSeconds / 60) * 60;
+
 export function summarize(walks: Walk[]) {
   return {
     count: walks.length,
     distanceMeters: walks.reduce((total, walk) => total + walk.distanceMeters, 0),
-    durationSeconds: walks.reduce((total, walk) => total + walk.durationSeconds, 0),
+    durationSeconds: walks.reduce((total, walk) => total + shownSeconds(walk), 0),
   };
 }
 
