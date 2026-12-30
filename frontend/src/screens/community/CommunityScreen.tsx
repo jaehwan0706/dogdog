@@ -15,7 +15,7 @@ import { useReloadOnFocus } from '../../hooks/useReloadOnFocus';
 import { useAuthSession } from '../../store/authStore';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { PostCategory, PostTopic } from '../../types/community';
+import { REGION_RADIUS_PRESETS_KM, type PostCategory, type PostTopic } from '../../types/community';
 import { confirmAction } from '../../utils/dialog';
 
 const filters: (PostCategory | undefined)[] = [undefined, 'FREE', 'WALK_MATE', 'CARE_SHARE'];
@@ -80,6 +80,9 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
 
   // 상세·글쓰기에서 돌아오면 좋아요·댓글 수가 바뀌었을 수 있어 다시 불러옴 (첫 진입은 useAsyncData 가 처리)
   useReloadOnFocus(posts.reload);
+
+  // 글이 없을 때 한 단계씩 넓혀 볼 수 있는 다음 거리. 이미 가장 넓으면 없음
+  const widerRadius = showAll || !region ? undefined : REGION_RADIUS_PRESETS_KM.find((km) => km > (myRegion.radiusKm ?? 5));
 
   const items = posts.data?.content ?? [];
 
@@ -167,7 +170,11 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         )
         : posts.loading || posts.error
           ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
-          : <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : showAll || !region ? '아직 어느 지역에도 글이 없어요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />}
+          : <>
+            <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : showAll || !region ? '아직 어느 지역에도 글이 없어요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />
+            {widerRadius ? <AppButton disabled={myRegion.radiusSaving} label={myRegion.radiusSaving ? '넓히는 중…' : `반경 ${widerRadius}km로 넓혀 보기`} onPress={() => { void myRegion.setRadius(widerRadius); }} /> : null}
+            {keyword ? null : <AppButton variant={widerRadius ? 'ghost' : 'primary'} label="첫 글 쓰기" onPress={write} />}
+          </>}
       </>
       )}
     </Screen>

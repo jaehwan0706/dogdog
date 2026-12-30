@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { adminService } from '../../api/admin/adminService';
 import { communityService } from '../../api/community/communityService';
 import { moderationService } from '../../api/moderation/moderationService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { AuthorRow, RecruitBadge, postKindLabel } from '../../components/community/PostCard';
+import { PhotoImage } from '../../components/PhotoImage';
 import { Screen } from '../../components/Screen';
 import { CARE_SHARE_LIABILITY_TEXT } from '../../constants/legal';
 import { LoadState } from '../../components/shop/ShopParts';
@@ -160,7 +161,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${postKindLabel(data)}`} />
             <Text style={styles.title}>{data.title}</Text>
             <Text style={styles.body}>{data.content}</Text>
-            {data.imageUrls.map((url, index) => <Image key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} source={{ uri: url }} style={styles.image} resizeMode="cover" />)}
+            {data.imageUrls.map((url, index) => <PhotoImage key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} uri={url} style={styles.image} />)}
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>

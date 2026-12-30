@@ -4,12 +4,10 @@ import { BackHandler, Pressable, StyleSheet, Text, TextInput, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authService } from '../../api/auth/authService';
 import { AppButton } from '../../components/AppButton';
+import { AGE_CHECK_LABEL, CheckRow } from '../../components/CheckRow';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { colors, radius, spacing, typography } from '../../theme';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// 서버 AuthDtos.PASSWORD_REGEX 와 같은 규칙
-const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)\S{8,64}$/;
+import { EMAIL_REGEX, PASSWORD_REGEX, PASSWORD_RULE_TEXT } from '../../utils/authRules';
 
 // 이메일 가입: 이메일·비밀번호·닉네임
 export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: () => void }) {
@@ -17,6 +15,7 @@ export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitc
   const [password, setPassword] = useState('');
   const [passwordAgain, setPasswordAgain] = useState('');
   const [nickname, setNickname] = useState('');
+  const [ageOk, setAgeOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +32,7 @@ export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitc
   const passwordOk = PASSWORD_REGEX.test(password);
   const mismatch = passwordAgain !== '' && password !== passwordAgain;
   const nicknameOk = nickname.trim().length >= 2 && nickname.trim().length <= 20;
-  const canSubmit = emailOk && passwordOk && password === passwordAgain && nicknameOk;
+  const canSubmit = emailOk && passwordOk && password === passwordAgain && nicknameOk && ageOk;
 
   const submit = async () => {
     setBusy(true);
@@ -74,10 +73,11 @@ export function SignUpScreen({ onBack, onSwitch }: { onBack: () => void; onSwitc
                 value={email}
               />
               <TextInput accessibilityLabel="비밀번호" onChangeText={setPassword} placeholder="비밀번호 (영문+숫자 8자 이상)" placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} textContentType="newPassword" value={password} />
-              {password !== '' && !passwordOk ? <Text style={styles.warning}>영문과 숫자를 넣어 공백 없이 8~64자로 정해 주세요.</Text> : null}
+              {password !== '' && !passwordOk ? <Text style={styles.warning}>{PASSWORD_RULE_TEXT}</Text> : null}
               <TextInput accessibilityLabel="비밀번호 확인" onChangeText={setPasswordAgain} placeholder="비밀번호 확인" placeholderTextColor={colors.inkFaint} secureTextEntry style={styles.input} textContentType="newPassword" value={passwordAgain} />
               {mismatch ? <Text style={styles.warning}>비밀번호가 서로 달라요.</Text> : null}
               <TextInput accessibilityLabel="닉네임" autoCapitalize="none" autoCorrect={false} maxLength={20} onChangeText={setNickname} placeholder="닉네임 (2~20자)" placeholderTextColor={colors.inkFaint} style={styles.input} value={nickname} />
+              <CheckRow label={AGE_CHECK_LABEL} checked={ageOk} onChange={setAgeOk} />
               <AppButton label={busy ? '잠시만요…' : '회원가입'} disabled={!canSubmit || busy} onPress={submit} />
               {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
             </View>

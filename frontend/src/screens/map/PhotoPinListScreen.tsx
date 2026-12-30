@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { photoPinService } from '../../api/map/photoPinService';
 import { PhotoPinDetailSheet } from '../../components/map/PhotoPinSheets';
+import { PhotoImage } from '../../components/PhotoImage';
 import { Screen } from '../../components/Screen';
 import { LoadState } from '../../components/shop/ShopParts';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -82,7 +83,7 @@ export function PhotoPinListScreen({ navigation }: RootScreenProps<'PhotoPins'>)
                   onPress={() => setSelectedPin(pin)}
                   style={({ pressed }) => [pressed && styles.pressed]}
                 >
-                  <Image source={{ uri: pin.imageUrl }} style={[styles.tile, { width: tileSize, height: tileSize }]} resizeMode="cover" />
+                  <PhotoImage compact uri={pin.imageUrl} style={[styles.tile, { width: tileSize, height: tileSize }]} />
                 </Pressable>
               ))}
             </View>

@@ -143,6 +143,12 @@ public class User extends BaseTimeEntity {
         this.passwordHash = passwordHash;
     }
 
+    /** 메일로 받은 코드로 비밀번호를 새로 정했다. 이메일 소유도 함께 확인된 것이다. */
+    public void resetPassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.emailVerified = true;
+    }
+
     /** Apple 로그인 시 받은 Apple refresh token 을 보관한다 (탈퇴 시 애플 쪽 연결 해제용). */
     public void linkAppleRefreshToken(String appleRefreshToken) {
         this.appleRefreshToken = appleRefreshToken;

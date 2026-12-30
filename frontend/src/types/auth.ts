@@ -25,4 +25,5 @@ export type TokenResponse = {
 };
 
 export type SignupRequest = { email: string; password: string; nickname: string };
+export type ResetPasswordRequest = { email: string; code: string; newPassword: string };
 export type LoginRequest = { email: string; password: string };

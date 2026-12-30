@@ -60,6 +60,15 @@ public final class AuthDtos {
     public record VerifyEmailCodeResponse(String verificationToken, long expiresInSeconds) {
     }
 
+    public record ResetPasswordRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.") @Size(max = 255) String email,
+            @NotBlank(message = "인증코드를 입력해 주세요.")
+            @Pattern(regexp = "\\d{6}", message = "인증코드는 숫자 6자리입니다.") String code,
+            @NotBlank(message = "새 비밀번호를 입력해 주세요.")
+            @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MESSAGE) String newPassword
+    ) {
+    }
+
     public record LoginRequest(
             @NotBlank(message = "이메일을 입력해 주세요.") String email,
             @NotBlank(message = "비밀번호를 입력해 주세요.") String password

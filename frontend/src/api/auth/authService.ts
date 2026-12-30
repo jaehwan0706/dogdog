@@ -7,7 +7,7 @@ import { deviceJson } from '../../store/deviceJson';
 import { tokenStorage } from '../../store/tokenStorage';
 import { requestAppleCredential } from './appleSignIn';
 import { takeLoginProof } from './loginProof';
-import type { AuthProvider, LoginRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
+import type { AuthProvider, LoginRequest, ResetPasswordRequest, SignupRequest, SocialProvider, TokenResponse } from '../../types/auth';
 
 // EXPO_PUBLIC_API_BASE_URL 이 없으면 서버 없이 화면만 넘어가도록 가짜 토큰을 발급한다 (마켓 mock 과 같은 기준)
 export const isMockAuth = !API_BASE_URL;
@@ -98,6 +98,18 @@ export const authService = {
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email)) : apiRequest<TokenResponse>('/auth/login', { method: 'POST', body: request, skipAuthRetry: true }))),
   signup: (request: SignupRequest) =>
     signIn(() => (isMockAuth ? Promise.resolve(mockToken(request.email, { isNewUser: true })) : apiRequest<TokenResponse>('/auth/signup', { method: 'POST', body: request, skipAuthRetry: true }))),
+  // 서버에 메일 설정이 없으면 false → 화면에서 문의 안내를 보여준다
+  isPasswordResetAvailable: async () =>
+    isMockAuth || (await apiRequest<{ available: boolean }>('/auth/password/reset', { skipAuthRetry: true })).available,
+  sendPasswordResetCode: (email: string) =>
+    isMockAuth
+      ? Promise.resolve({ expiresInSeconds: 300, resendAfterSeconds: 60 })
+      : apiRequest<{ expiresInSeconds: number; resendAfterSeconds: number }>('/auth/password/send-code', { method: 'POST', body: { email }, skipAuthRetry: true }),
+  // 새 비밀번호로 바꾼 뒤 바로 로그인까지 한다
+  async resetPassword(request: ResetPasswordRequest) {
+    if (!isMockAuth) await apiRequest<void>('/auth/password/reset', { method: 'POST', body: request, skipAuthRetry: true });
+    await authService.login({ email: request.email, password: request.newPassword });
+  },
   // 서버 웹 로그인: 브라우저로 소셜 로그인 창을 열고, 서버가 돌려준 1회용 ticket 을 토큰으로 바꾼다.
   // 취소하면 false, 실패하면 ApiError. 서버에 키가 없고 mock 이 켜져 있으면 로그인 창 없이 바로 끝난다.
   async socialLogin(provider: SocialProvider): Promise<boolean> {

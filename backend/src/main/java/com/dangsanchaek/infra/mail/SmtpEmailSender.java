@@ -47,6 +47,11 @@ public class SmtpEmailSender implements EmailSender {
     }
 
     @Override
+    public boolean configured() {
+        return properties.configured();
+    }
+
+    @Override
     public void send(String to, String subject, String html) {
         if (!properties.configured()) {
             log.warn("MAIL_* 환경변수가 없어 메일을 보내지 못했습니다.");

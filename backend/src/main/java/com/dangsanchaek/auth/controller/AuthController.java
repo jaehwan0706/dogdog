@@ -5,6 +5,7 @@ import com.dangsanchaek.auth.dto.AuthDtos.AvailabilityResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.LoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.LogoutRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.RefreshRequest;
+import com.dangsanchaek.auth.dto.AuthDtos.ResetPasswordRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.SendEmailCodeResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.SignupRequest;
@@ -64,6 +65,25 @@ public class AuthController {
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         return authService.login(request, ClientIp.of(http));
+    }
+
+    /** 비밀번호 찾기를 쓸 수 있는지. 메일 설정이 없으면 앱이 문의 안내를 보여준다 */
+    @GetMapping("/password/reset")
+    public AvailabilityResponse passwordResetAvailable() {
+        return new AvailabilityResponse(emailVerificationService.canSendMail());
+    }
+
+    /** 비밀번호 찾기 인증코드 발송. 가입하지 않은 이메일이어도 같은 응답을 준다 */
+    @PostMapping("/password/send-code")
+    public SendEmailCodeResponse sendPasswordResetCode(@Valid @RequestBody SendEmailCodeRequest request) {
+        return emailVerificationService.sendPasswordResetCode(request.email());
+    }
+
+    /** 인증코드로 비밀번호 새로 정하기 */
+    @PostMapping("/password/reset")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest http) {
+        authService.resetPassword(request, ClientIp.of(http));
+        return ResponseEntity.noContent().build();
     }
 
     /** 소셜 로그인/자동가입: provider = kakao | google | naver | apple */
