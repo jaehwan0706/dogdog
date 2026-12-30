@@ -153,6 +153,12 @@ public class Post extends BaseTimeEntity {
         return category.isRecruit();
     }
 
+    /** 작성자가 마감하지 않았어도 약속 시간(케어는 돌봄 시작)이 지나면 마감이다. 시간을 뒤로 고치면 다시 열린다 */
+    public RecruitStatus getRecruitStatus() {
+        boolean passed = meetAt != null && !meetAt.isAfter(LocalDateTime.now());
+        return recruitStatus == RecruitStatus.OPEN && passed ? RecruitStatus.CLOSED : recruitStatus;
+    }
+
     public boolean isFull() {
         return maxParticipants != null && participantCount >= maxParticipants;
     }

@@ -75,7 +75,7 @@ export function RecruitBadge({ recruit, showRemaining = false }: { recruit: Recr
           {formatMeetAt(recruit.meetAt)}{recruit.careEndAt ? ` ~ ${recruit.careEndAt.slice(0, 10) === recruit.meetAt.slice(0, 10) ? recruit.careEndAt.slice(11, 16) : formatMeetAt(recruit.careEndAt)}` : ''}{!showRemaining && recruit.placeName ? ` · ${recruit.placeName}` : ''}
         </Text>
         {showRemaining && recruit.placeName ? <Text style={styles.recruitPlace} numberOfLines={2}>{recruit.placeName}</Text> : null}
-        {recruit.placeHidden ? <Text style={styles.recruitPlace}>장소는 참여를 신청하면 볼 수 있어요</Text> : null}
+        {recruit.placeHidden && !closed ? <Text style={styles.recruitPlace}>장소는 참여를 신청하면 볼 수 있어요</Text> : null}
         {recruit.careDog ? <Text style={styles.recruitPlace}>{[recruit.careDog.name, recruit.careDog.breed, recruit.careDog.weightKg ? `${recruit.careDog.weightKg}kg` : null].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       <Text style={[styles.recruitCount, closed && styles.recruitClosed]}>
