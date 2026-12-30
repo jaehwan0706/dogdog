@@ -57,10 +57,11 @@ export function RecruitBadge({ recruit, showRemaining = false }: { recruit: Recr
     <View style={[styles.recruit, showRemaining && styles.recruitInFeed]}>
       <MaterialCommunityIcons name="calendar-clock" size={15} color={colors.inkSoft} />
       <View style={styles.recruitDetails}>
-        <Text style={styles.recruitText} numberOfLines={showRemaining ? undefined : 1}>
-          {formatMeetAt(recruit.meetAt)}{!showRemaining && recruit.placeName ? ` · ${recruit.placeName}` : ''}
+        <Text style={styles.recruitText} numberOfLines={showRemaining || recruit.careEndAt ? undefined : 1}>
+          {formatMeetAt(recruit.meetAt)}{recruit.careEndAt ? ` ~ ${recruit.careEndAt.slice(0, 10) === recruit.meetAt.slice(0, 10) ? recruit.careEndAt.slice(11, 16) : formatMeetAt(recruit.careEndAt)}` : ''}{!showRemaining && recruit.placeName ? ` · ${recruit.placeName}` : ''}
         </Text>
         {showRemaining && recruit.placeName ? <Text style={styles.recruitPlace} numberOfLines={2}>{recruit.placeName}</Text> : null}
+        {recruit.careDog ? <Text style={styles.recruitPlace}>{[recruit.careDog.name, recruit.careDog.breed, recruit.careDog.weightKg ? `${recruit.careDog.weightKg}kg` : null].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       <Text style={[styles.recruitCount, closed && styles.recruitClosed]}>
         {closed ? '모집 마감' : countLabel}

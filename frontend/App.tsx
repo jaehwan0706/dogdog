@@ -9,6 +9,7 @@ import { LoadState } from './src/components/LoadState';
 import { LocationConsentHost } from './src/components/location/LocationConsentHost';
 import { useBirthdayReminderSync } from './src/hooks/useBirthdayReminderSync';
 import { usePushNotifications } from './src/hooks/usePushNotifications';
+import { useHealthReminderSync } from './src/hooks/useHealthReminderSync';
 import { useWalkReminderSync } from './src/hooks/useWalkReminderSync';
 import { legalDocFromWebPath } from './src/legal';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -72,6 +73,7 @@ function SignedInApp({ nicknameSetupRequired }: { nicknameSetupRequired: boolean
   const { dogs, error } = useDogs();
   useWalkReminderSync();
   useBirthdayReminderSync();
+  useHealthReminderSync();
   usePushNotifications();
 
   useEffect(() => {

@@ -91,6 +91,11 @@ public class Facility {
         this.hidden = hidden;
     }
 
+    /** 화면에 보이는 분류 이름. 원본은 한강공원 같은 공원도 '여행지'로 묶어서 이름으로 구분한다 (분류 값은 예전 앱을 위해 그대로) */
+    public String getCategoryLabel() {
+        return category == FacilityCategory.TRAVEL && name.contains("공원") ? "공원" : category.getLabel();
+    }
+
     /** 도로명주소가 없으면 지번주소 */
     public String getAddress() {
         return roadAddress != null ? roadAddress : lotAddress;

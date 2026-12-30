@@ -27,6 +27,7 @@
 - `DELETE /photo-pins/{id}`
 - `GET /facilities?swLat&swLng&neLat&neLng&categories?&limit?` (로그인 불필요, 지도 범위 안 친화시설을 가운데에서 가까운 순으로 최대 300개 → `{facilities, truncated}`, 범위 한 변 최대 0.5도)
 - `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세). 관리자가 숨긴 시설은 모두 빠지고 상세는 404
+- `GET /facilities/parks?swLat&swLng&neLat&neLng` (로그인 불필요, 지도 '공원' 분류. 도시공원 데이터 최대 200곳 → `{parks: [{id, name, parkType, latitude, longitude, address}], truncated}`), `GET /facilities/parks/{id}`. 이름에 '공원'이 있는 여행지 시설은 `categoryLabel` 이 '공원'이다(`category` 는 예전 앱을 위해 `TRAVEL` 그대로)
 - `GET /users/me/favorite-facilities` (내 즐겨찾기 시설, 최근 추가순), `PUT`/`DELETE /users/me/favorite-facilities/{facilityId}` (추가·해제, 여러 번 해도 결과 같음, 최대 200곳)
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, daily, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만. `daily`: 오늘 포함 최대 10일, 앞 2~3일은 단기예보, 그 뒤는 기상청 중기예보(시/도 단위, 실패하면 그만큼 빠짐))
 - `GET /recommendations/courses?lat&lng&minutes?&expanded?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간. 기본은 가까운 공원을 우선하고, 가까운 공원이 없을 때만 사용자가 `expanded=true`를 요청하면 직선 반경 3km까지 넓혀 찾는다.)
@@ -34,8 +35,8 @@
 - `PATCH /users/me/region/radius` (`{radiusKm}`, 1~20 범위. 동네 범위 설정 — 당근마켓처럼 이 거리 안의 다른 동네 글도 `NEARBY` 목록에 섞여 보인다. 동네를 먼저 설정해야 함, 아니면 400 `REGION_REQUIRED`)
 - `GET /regions/resolve?lat&lng` (좌표 → 행정동 `{code, sido, sigungu, dong, fullName}`, 저장 안 함. 오류는 위와 같음)
 - `GET /regions?sido&sigungu` (동네 직접 선택 목록 `{level, items: [{code, name}]}`: 인자 없음 → 시/도, `sido` → 시/군/구, `sido`+`sigungu` → 행정동)
-- `GET /posts?scope=NEARBY|CITY|DONG|ALL&category?&topic?` (scope 생략 시 `NEARBY`: 내 동네 범위(반경, `radiusKm`) 안의 행정동 글. `CITY`: 내 동네가 속한 시 글(예전 버전 호환). `DONG`: 내 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `ALL` 은 관리자만: 지역 상관없이 전체 글(동네 없어도 됨, 관리자가 아니면 403 `FORBIDDEN`). 앱은 관리자에게 '전체 지역 / 내 동네' 전환을 보여 준다. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
-- `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체). 자유게시판 글은 `topic` 을 보내고(생략하면 DAILY) 수정 때 바꿀 수 있다. 글·댓글·닉네임에 금칙어(`backend/src/main/resources/moderation/banned-words.txt`, 허용 표현은 `allowed-words.txt`, 운영 중 추가는 환경변수 `CONTENT_FILTER_EXTRA_BANNED_WORDS`)가 있으면 400 `CONTENT_NOT_ALLOWED`
+- `GET /posts?scope=NEARBY|CITY|DONG|COUNTRY|ALL&category?&topic?` (scope 생략 시 `NEARBY`: 내 동네 범위(반경, `radiusKm`) 안의 행정동 글. `CITY`: 내 동네가 속한 시 글(예전 버전 호환). `DONG`: 내 행정동 글만. 동네가 없으면 400 `REGION_REQUIRED`. `COUNTRY`: 전국의 자유게시판 글만(로그인 필요). 앱은 `NEARBY` 가 비었을 때 대신 보여 준다. 그래서 자유게시판 글의 상세·댓글은 지역과 상관없이 회원이면 볼 수 있고, 모집 글은 지금처럼 동네 안에서만 보인다. `ALL` 은 관리자만: 지역 상관없이 전체 글(동네 없어도 됨, 관리자가 아니면 403 `FORBIDDEN`). 앱은 관리자에게 '전체 지역 / 내 동네' 전환을 보여 준다. `topic` 은 자유게시판 말머리 DAILY·QUESTION·INFO·BRAG)
+- `POST /posts` (작성자 동네로 등록, 동네 필수. `imageKeys` 최대 10장. 케어 품앗이는 `careEndAt`(돌봄이 끝나는 시간, 시작은 `meetAt`)과 `careDogId`(맡길 내 반려견)를 함께 보내고 응답은 `recruit.careEndAt`·`recruit.careDog {id, name, breed, weightKg}`. 예전 앱을 위해 서버에서는 선택값), `PATCH /posts/{id}` (`imageKeys` 를 보내면 사진 목록을 그 순서로 교체). 자유게시판 글은 `topic` 을 보내고(생략하면 DAILY) 수정 때 바꿀 수 있다. 글·댓글·닉네임에 금칙어(`backend/src/main/resources/moderation/banned-words.txt`, 허용 표현은 `allowed-words.txt`, 운영 중 추가는 환경변수 `CONTENT_FILTER_EXTRA_BANNED_WORDS`)가 있으면 400 `CONTENT_NOT_ALLOWED`
 - `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
 - `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
@@ -46,7 +47,7 @@
 - `POST /dogs/{dogId}/health-records/import` (`{records: [{date, record}]}` 최대 100일. 기기에만 있던 예전 기록 옮기기. 이미 있는 날짜는 덮어쓰지 않음 → `{imported}`)
 - `PUT /users/me/push-token` (`{token, comments, recruits}`. 둘 다 false 면 토큰 삭제), `POST /auth/logout` (`{refreshToken, pushToken?}`. pushToken 을 보내면 그 기기 알림도 해제)
 - `POST /client-errors` (`{errors: [{message, stack?, screen?, platform, appVersion, fatal}]}` 최대 10건, 로그인 필요. 보낸 회원은 저장하지 않음)
-- `GET /users/me/walks?from=yyyy-MM-dd&to=yyyy-MM-dd` (종료된 산책 최신순, 생략 시 최근 30일)
+- `GET /users/me/walks?from=yyyy-MM-dd&to=yyyy-MM-dd` (종료된 산책 최신순, 생략 시 최근 30일. 50m 미만 산책도 내려주지만 앱의 횟수·합계·연속 기록과 서버의 습관 계산·첫 산책 통계에는 넣지 않는다)
 - `GET /users/me/posts`
 - `GET /products`, `GET /products/{id}`
 - `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{id}`, `DELETE /cart/items/{id}`

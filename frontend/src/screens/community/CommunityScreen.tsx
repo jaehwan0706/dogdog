@@ -42,7 +42,11 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       if (showAll) return communityService.getPosts({ scope: 'ALL', category, topic, keyword });
       if (!region) return null;
       try {
-        return await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
+        const nearby = await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
+        // 가까운 글이 하나도 없으면 전국의 자유게시판 글을 대신 보여준다 (모집 글은 만날 수 있는 거리의 글만 의미가 있어 제외)
+        if (nearby.content.length > 0 || (category && category !== 'FREE')) return nearby;
+        const country = await communityService.getPosts({ scope: 'COUNTRY', category: 'FREE', topic, keyword }).catch(() => null);
+        return country?.content.length ? { ...country, fromCountry: true } : nearby;
       } catch (e) {
         // 다른 화면/기기에서 동네가 지워졌으면 오류 대신 재설정 화면으로 복귀한다.
         if (e instanceof ApiError && e.code === 'REGION_REQUIRED') void myRegion.reload();
@@ -70,7 +74,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
     }
     confirmAction({
       title: '동네를 먼저 설정해 주세요',
-      message: '글은 내 동네 이웃에게 보여요. 현재 위치로 동네를 설정할까요?',
+      message: '글은 내 동네 이웃에게 먼저 보여요. 자유게시판 글은 가까운 글이 없는 다른 지역 회원에게도 보일 수 있어요. 현재 위치로 동네를 설정할까요?',
       confirmText: '현재 위치로 설정',
       onConfirm: async () => {
         if (await setFromLocation()) navigation.navigate('PostWrite');
@@ -85,6 +89,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const widerRadius = showAll || !region ? undefined : REGION_RADIUS_PRESETS_KM.find((km) => km > (myRegion.radiusKm ?? 5));
 
   const items = posts.data?.content ?? [];
+  const fromCountry = posts.data !== null && 'fromCountry' in posts.data;
 
   return (
     <Screen
@@ -164,6 +169,11 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
+            {fromCountry && region ? (
+              <View style={styles.countryNotice}>
+                <Text style={styles.countryText}>{region.city} 반경 {myRegion.radiusKm ?? 5}km에는 {keyword ? '검색 결과가' : '아직 글이'} 없어서 전국 자유게시판 글을 보여드려요.</Text>
+              </View>
+            ) : null}
             {/* 반경 안에는 다른 동네 글도 섞여 보이므로 항상 동네(시)를 함께 보여준다 */}
             {items.map((post) => <PostCard key={post.id} post={post} showRegion onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
@@ -202,6 +212,8 @@ const styles = StyleSheet.create({
   topicText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
   topicTextActive: { color: colors.white },
   feed: { gap: spacing.sm },
+  countryNotice: { backgroundColor: colors.orangeTint, borderRadius: radius.md, padding: spacing.md },
+  countryText: { ...typography.label, color: colors.orangeDeep, fontWeight: '400' },
   write: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   writeText: { ...typography.label, color: colors.white, fontSize: 13, lineHeight: 18 },
   pressed: { opacity: 0.75 },

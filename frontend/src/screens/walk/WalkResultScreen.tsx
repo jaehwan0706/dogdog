@@ -21,7 +21,7 @@ import { withJosa } from '../../utils/format';
 import { canShareView } from '../../utils/shareView';
 import { formatClock, formatDistance, isRouteGap } from '../../utils/geo';
 import { ROUTE_UNKNOWN_SPEED_COLOR, WALK_SPEED_BANDS, walkRouteSpeedSegments } from '../../utils/walkRouteSpeed';
-import { estimateKcal, participantLabel, walkParticipants } from '../../utils/walkStats';
+import { KCAL_NOTE, estimateKcal, participantLabel, walkParticipants } from '../../utils/walkStats';
 
 // 산책 결과: 경로 지도 + 거리·시간·사진. 산책 종료 직후와 산책 기록 목록(WalkHistoryScreen)에서 함께 쓴다
 export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkResult'>) {
@@ -149,8 +149,9 @@ export function WalkResultScreen({ navigation, route }: RootScreenProps<'WalkRes
           <View style={styles.stats}>
             <Stat icon="clock-outline" label="산책 시간" value={formatClock(data.durationSeconds)} />
             <Stat icon="camera-outline" label="사진" value={photoCount} />
-            <Stat icon="fire" label="소모 칼로리" value={kcalValue} unavailable={activeKcal === null} />
+            <Stat icon="fire" label="강아지 칼로리" value={kcalValue} unavailable={activeKcal === null} />
           </View>
+          <Text style={styles.kcalNote}>{KCAL_NOTE}</Text>
         </View>
 
         <View style={styles.mapCard}>
@@ -240,7 +241,7 @@ function Stat({ icon, label, value, unavailable = false }: { icon: 'clock-outlin
     <View style={styles.stat}>
       <MaterialCommunityIcons name={icon} size={19} color={colors.inkSoft} />
       <View style={styles.statCopy}>
-        <Text style={styles.statLabel}>{label}</Text>
+        <Text numberOfLines={1} style={styles.statLabel}>{label}</Text>
         <Text numberOfLines={1} style={[styles.statValue, unavailable && styles.statUnavailable]}>{value}</Text>
       </View>
     </View>
@@ -258,11 +259,12 @@ const styles = StyleSheet.create({
   distanceValue: { ...typography.display, fontSize: 42, lineHeight: 49, fontVariant: ['tabular-nums'], color: colors.ink },
   distanceUnit: { ...typography.heading, color: colors.inkSoft },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white, minWidth: 0 },
-  statCopy: { flex: 1, minWidth: 0 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white, minWidth: 0 },
+  statCopy: { alignItems: 'center', maxWidth: '100%' },
   statValue: { ...typography.heading, fontSize: 15, fontVariant: ['tabular-nums'], color: colors.ink },
   statUnavailable: { fontSize: 13, fontWeight: '600', color: colors.inkFaint },
   statLabel: { ...typography.caption, color: colors.inkSoft },
+  kcalNote: { ...typography.caption, color: colors.inkSoft },
   kcalTabsLabel: { ...typography.caption, color: colors.inkSoft },
   kcalTabs: { flexDirection: 'row', gap: spacing.xs, paddingBottom: spacing.xs },
   kcalTab: { backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6, minHeight: 32, justifyContent: 'center' },

@@ -29,14 +29,13 @@ import type { Dog } from '../../types/dog';
 import { confirmAction, notify } from '../../utils/dialog';
 import { dogSummary, withJosa } from '../../utils/format';
 import { formatClock, formatDistance } from '../../utils/geo';
-import { participantLabel } from '../../utils/walkStats';
+import { MIN_COUNTED_WALK_METERS, participantLabel } from '../../utils/walkStats';
 import { pickPhoto, type PhotoSource } from '../../utils/pickPhoto';
 
 // 지도 확대 수준 (시작 위치는 지난번 내 위치, 없으면 서울시청 — useStartCamera)
 const MAP_ZOOM = 16;
 const KEEP_AWAKE_TAG = 'walk-recording';
 // 이보다 짧게 걸었으면 실수로 시작한 산책일 수 있어 저장할지 묻는다
-const SHORT_WALK_METERS = 50;
 // 안내선을 닫을 때 지도에서 지우려고 빈 배열을 보냄 (매번 새 배열이면 다시 그리므로 상수)
 const EMPTY_GUIDE: { latitude: number; longitude: number }[] = [];
 // 산책 중에는 지도가 내 위치를 따라 계속 움직이므로, 이만큼 이동했을 때만 친화시설을 다시 조회
@@ -127,7 +126,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   }, [leaving, navigation]);
 
   const askFinish = () => {
-    if (recorder.distanceMeters < SHORT_WALK_METERS) {
+    if (recorder.distanceMeters < MIN_COUNTED_WALK_METERS) {
       setAskingShort(true);
       return;
     }
@@ -330,7 +329,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
       <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={savingPin} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
       <Sheet visible={askingShort && recorder.phase === 'recording'} onClose={() => setAskingShort(false)}>
         <Text accessibilityRole="header" style={styles.shortTitle}>아직 {formatDistance(recorder.distanceMeters)}만 걸었어요</Text>
-        <Text style={styles.shortBody}>저장하지 않으면 이번 산책의 경로와 시간은 지워져요. 남긴 사진 핀은 지도에 그대로 남아요.</Text>
+        <Text style={styles.shortBody}>저장하지 않으면 이번 산책의 경로와 시간은 지워져요. 남긴 사진 핀은 지도에 그대로 남아요. 저장해도 {MIN_COUNTED_WALK_METERS}m보다 짧은 산책은 횟수에 넣지 않아요.</Text>
         <AppButton label="계속 걷기" onPress={() => setAskingShort(false)} />
         <AppButton label="저장하지 않고 끝내기" variant="secondary" onPress={() => { setAskingShort(false); discard(); }} />
         <AppButton label="그래도 저장하기" variant="ghost" onPress={() => { setAskingShort(false); finish(); }} />

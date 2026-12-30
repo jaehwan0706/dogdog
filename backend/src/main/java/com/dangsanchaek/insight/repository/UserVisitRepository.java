@@ -34,6 +34,7 @@ public interface UserVisitRepository extends JpaRepository<UserVisit, UserVisit.
     @Query("""
             select distinct w.owner.id from Walk w
             where w.owner.createdAt >= :from and w.status = com.dangsanchaek.walk.domain.WalkStatus.FINISHED
+              and w.distanceMeters >= 50
             """)
     Set<Long> findWalkedUserIds(LocalDateTime from);
 

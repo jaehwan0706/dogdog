@@ -23,6 +23,8 @@ import com.dangsanchaek.infra.service.FileStorage;
 import com.dangsanchaek.region.domain.Region;
 import com.dangsanchaek.region.service.RegionDirectory;
 import com.dangsanchaek.region.service.UserRegionService;
+import com.dangsanchaek.dog.domain.Dog;
+import com.dangsanchaek.dog.repository.DogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +53,7 @@ public class PostService {
     private final FileStorage fileStorage;
     private final PostAccessPolicy accessPolicy;
     private final ContentFilter contentFilter;
+    private final DogRepository dogRepository;
 
     static final String IMAGE_DIRECTORY = "post-images";
     private static final Pattern IMAGE_KEY = Pattern.compile(IMAGE_DIRECTORY + "/[0-9a-f-]{36}\\.(jpg|png|webp|heic)");
@@ -77,6 +80,9 @@ public class PostService {
         if (request.category().isRecruit()) {
             validateRecruitFields(request.meetAt(), request.maxParticipants());
         }
+        boolean careShare = request.category() == PostCategory.CARE_SHARE;
+        if (careShare) validateCareEnd(request.meetAt(), request.careEndAt());
+        Dog careDog = careShare ? findOwnDog(userId, request.careDogId()) : null;
         if (request.category() == PostCategory.CARE_SHARE && !Boolean.TRUE.equals(request.liabilityAgreed())) {
             throw new BusinessException(ErrorCode.LIABILITY_AGREEMENT_REQUIRED);
         }
@@ -93,6 +99,8 @@ public class PostService {
                 .latitude(request.latitude())
                 .longitude(request.longitude())
                 .maxParticipants(request.maxParticipants())
+                .careEndAt(careShare ? request.careEndAt() : null)
+                .careDog(careDog)
                 .build());
         postRepository.flush();
         return PostDetailResponse.of(post, false, true, false, this::imageUrl);
@@ -101,6 +109,7 @@ public class PostService {
     /**
      * 목록 조회: 로그인한 회원이 설정한 동네 기준 반경(scope 생략 시 NEARBY), 시(CITY), 행정동(DONG)의 글만.
      * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
+     * COUNTRY 는 지역 조건 없이 자유게시판 글만 (로그인 필요).
      * ALL 은 관리자만: 지역 조건 없이 전체 글 (관리자가 아니면 FORBIDDEN).
      */
     @Transactional(readOnly = true)
@@ -111,6 +120,10 @@ public class PostService {
         List<String> regionCodes = null;
         if (scope == PostRegionScope.ALL) {
             if (!accessPolicy.isAdmin(viewerId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+        } else if (scope == PostRegionScope.COUNTRY) {
+            if (viewerId == null) throw new BusinessException(ErrorCode.REGION_REQUIRED);
+            if (category != null && category != PostCategory.FREE) throw new BusinessException(ErrorCode.INVALID_INPUT);
+            category = PostCategory.FREE;
         } else {
             Region region = userRegionService.findRegion(viewerId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
@@ -169,6 +182,12 @@ public class PostService {
             if (request.meetAt() != null) {
                 validateRecruitFields(request.meetAt(), 1);
                 post.changeMeetAt(request.meetAt());
+            }
+            if (post.getCategory() == PostCategory.CARE_SHARE) {
+                if (request.careEndAt() != null) post.changeCareEndAt(request.careEndAt());
+                // 시작 시간만 바꿔도 끝나는 시간보다 늦어질 수 있어 바뀐 값끼리 비교한다
+                validateCareEnd(post.getMeetAt(), post.getCareEndAt());
+                if (request.careDogId() != null) post.changeCareDog(findOwnDog(userId, request.careDogId()));
             }
             post.changePlace(request.placeName(), request.latitude(), request.longitude());
             if (request.maxParticipants() != null) {
@@ -256,6 +275,19 @@ public class PostService {
                 action.run();
             }
         });
+    }
+
+    /** 끝나는 시간과 반려견은 이 항목이 없던 예전 앱도 글을 쓸 수 있게 선택으로 받는다 */
+    private static void validateCareEnd(LocalDateTime startAt, LocalDateTime endAt) {
+        if (endAt != null && (startAt == null || !endAt.isAfter(startAt))) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "돌봄이 끝나는 시간은 시작 시간보다 늦어야 합니다.");
+        }
+    }
+
+    private Dog findOwnDog(Long userId, Long dogId) {
+        if (dogId == null) return null;
+        return dogRepository.findById(dogId).filter(dog -> dog.isOwnedBy(userId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOG_NOT_FOUND));
     }
 
     private static void validateRecruitFields(LocalDateTime meetAt, Integer maxParticipants) {

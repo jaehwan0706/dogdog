@@ -2,6 +2,7 @@ package com.dangsanchaek.community.domain;
 
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.common.entity.BaseTimeEntity;
+import com.dangsanchaek.dog.domain.Dog;
 import com.dangsanchaek.region.domain.Region;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -83,6 +84,15 @@ public class Post extends BaseTimeEntity {
     @Column(name = "meet_at")
     private LocalDateTime meetAt;
 
+    /** 케어 품앗이: 돌봄이 끝나는 시간 (시작은 meetAt). 이 항목 이전의 글은 null */
+    @Column(name = "care_end_at")
+    private LocalDateTime careEndAt;
+
+    /** 케어 품앗이: 맡길 반려견. 반려견을 지우면 null */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "care_dog_id")
+    private Dog careDog;
+
     @Column(name = "place_name", length = 100)
     private String placeName;
 
@@ -114,7 +124,8 @@ public class Post extends BaseTimeEntity {
 
     @Builder
     private Post(User author, Region region, PostCategory category, PostTopic topic, String title, String content,
-                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
+                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants,
+                 LocalDateTime careEndAt, Dog careDog) {
         this.author = author;
         this.region = region == null ? null : region.copy();
         this.category = category;
@@ -129,6 +140,8 @@ public class Post extends BaseTimeEntity {
             this.longitude = longitude;
             this.maxParticipants = maxParticipants;
             this.recruitStatus = RecruitStatus.OPEN;
+            this.careEndAt = careEndAt;
+            this.careDog = careDog;
         }
     }
 
@@ -161,6 +174,9 @@ public class Post extends BaseTimeEntity {
     }
 
     public void changeMeetAt(LocalDateTime meetAt) { this.meetAt = meetAt; }
+
+    public void changeCareEndAt(LocalDateTime careEndAt) { this.careEndAt = careEndAt; }
+    public void changeCareDog(Dog careDog) { this.careDog = careDog; }
 
     public void changePlace(String placeName, Double latitude, Double longitude) {
         if (placeName != null) this.placeName = placeName;

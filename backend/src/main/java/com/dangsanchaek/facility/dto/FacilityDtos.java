@@ -22,7 +22,7 @@ public final class FacilityDtos {
             String address
     ) {
         public static FacilitySummaryResponse from(Facility f) {
-            return new FacilitySummaryResponse(f.getId(), f.getName(), f.getCategory(), f.getCategory().getLabel(),
+            return new FacilitySummaryResponse(f.getId(), f.getName(), f.getCategory(), f.getCategoryLabel(),
                     f.getLatitude(), f.getLongitude(), f.getAddress());
         }
     }
@@ -56,7 +56,7 @@ public final class FacilityDtos {
             LocalDate sourceUpdatedAt
     ) {
         public static FacilityDetailResponse from(Facility f) {
-            return new FacilityDetailResponse(f.getId(), f.getName(), f.getCategory(), f.getCategory().getLabel(),
+            return new FacilityDetailResponse(f.getId(), f.getName(), f.getCategory(), f.getCategoryLabel(),
                     f.getLatitude(), f.getLongitude(), f.getRoadAddress(), f.getLotAddress(), f.getPhone(),
                     f.getHomepage(), f.getClosedDays(), f.getOpeningHours(), f.getParking(), f.getIndoor(),
                     f.getOutdoor(), f.getPetSize(), f.getPetRestrictions(), f.getPetExtraFee(), f.getEntranceFee(),

@@ -7,6 +7,7 @@ import com.dangsanchaek.community.domain.PostCategory;
 import com.dangsanchaek.community.domain.PostParticipant;
 import com.dangsanchaek.community.domain.PostTopic;
 import com.dangsanchaek.community.domain.RecruitStatus;
+import com.dangsanchaek.dog.domain.Dog;
 import com.dangsanchaek.region.dto.RegionDtos.PostRegionResponse;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -16,6 +17,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -43,6 +45,10 @@ public final class PostDtos {
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
             @Min(value = 1, message = "모집 인원은 1명 이상이어야 합니다.") @Max(value = 50) Integer maxParticipants,
+            /** 케어 품앗이: 돌봄이 끝나는 시간 (시작은 meetAt) */
+            LocalDateTime careEndAt,
+            /** 케어 품앗이: 맡길 내 반려견. 글을 보는 사람에게 이름·견종·몸무게가 보인다 */
+            Long careDogId,
             /** 케어 품앗이(CARE_SHARE) 글은 면책 동의(true)가 필요 */
             Boolean liabilityAgreed
     ) {
@@ -64,7 +70,9 @@ public final class PostDtos {
             @Size(max = 100) String placeName,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
-            @Min(1) @Max(50) Integer maxParticipants
+            @Min(1) @Max(50) Integer maxParticipants,
+            LocalDateTime careEndAt,
+            Long careDogId
     ) {
     }
 
@@ -90,12 +98,21 @@ public final class PostDtos {
         }
     }
 
+    /** 맡길 반려견 소개. 생일·사진은 내려주지 않는다 */
+    public record CareDogResponse(Long id, String name, String breed, BigDecimal weightKg) {
+        static CareDogResponse from(Dog dog) {
+            return dog == null ? null : new CareDogResponse(dog.getId(), dog.getName(), dog.getBreed(), dog.getWeightKg());
+        }
+    }
+
     public record RecruitInfo(LocalDateTime meetAt, String placeName, Double latitude, Double longitude,
-                              Integer maxParticipants, int participantCount, RecruitStatus status) {
+                              Integer maxParticipants, int participantCount, RecruitStatus status,
+                              LocalDateTime careEndAt, CareDogResponse careDog) {
         static RecruitInfo from(Post post) {
             if (!post.isRecruit()) return null;
             return new RecruitInfo(post.getMeetAt(), post.getPlaceName(), post.getLatitude(), post.getLongitude(),
-                    post.getMaxParticipants(), post.getParticipantCount(), post.getRecruitStatus());
+                    post.getMaxParticipants(), post.getParticipantCount(), post.getRecruitStatus(),
+                    post.getCareEndAt(), CareDogResponse.from(post.getCareDog()));
         }
     }
 
