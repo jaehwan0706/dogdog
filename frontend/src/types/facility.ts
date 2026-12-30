@@ -62,6 +62,6 @@ export const FACILITY_GROUPS: { value: FacilityGroup; label: string; categories:
   { value: 'pharmacy', label: '동물약국', categories: ['PHARMACY'] },
 ];
 
-// 분류를 고르지 않았을 때 보여줄 시설. 동물약국은 전체 시설의 약 70%, 공원은 전국 1만 8천여 곳이라
-// 함께 보이면 다른 시설이 묻히므로 각자의 칩에서만 보여준다
-export const DEFAULT_FACILITY_CATEGORIES = FACILITY_GROUPS.filter((group) => group.value !== 'pharmacy' && group.value !== 'park').flatMap((group) => group.categories);
+// 분류를 고르지 않았을 때 보여줄 시설. 동물약국은 전체 시설의 약 70% 라
+// 함께 보이면 다른 시설이 묻히므로 동물약국 칩에서만 보여준다
+export const DEFAULT_FACILITY_CATEGORIES = FACILITY_GROUPS.filter((group) => group.value !== 'pharmacy').flatMap((group) => group.categories);

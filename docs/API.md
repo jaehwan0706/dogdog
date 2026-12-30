@@ -27,7 +27,7 @@
 - `DELETE /photo-pins/{id}`
 - `GET /facilities?swLat&swLng&neLat&neLng&categories?&limit?` (로그인 불필요, 지도 범위 안 친화시설을 가운데에서 가까운 순으로 최대 300개 → `{facilities, truncated}`, 범위 한 변 최대 0.5도)
 - `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세). 관리자가 숨긴 시설은 모두 빠지고 상세는 404
-- `GET /facilities/parks?swLat&swLng&neLat&neLng` (로그인 불필요, 지도 '공원' 분류. 도시공원 데이터 최대 200곳 → `{parks: [{id, name, parkType, latitude, longitude, address}], truncated}`), `GET /facilities/parks/{id}`. 이름에 '공원'이 있는 여행지 시설은 `categoryLabel` 이 '공원'이다(`category` 는 예전 앱을 위해 `TRAVEL` 그대로)
+- `GET /facilities/parks?swLat&swLng&neLat&neLng` (로그인 불필요, 지도 '전체'와 '공원' 분류. 도시공원 데이터 최대 200곳 → `{parks: [{id, name, parkType, latitude, longitude, address}], truncated}`), `GET /facilities/parks/{id}`. 이름에 '공원'이 있는 여행지 시설은 `categoryLabel` 이 '공원'이다(`category` 는 예전 앱을 위해 `TRAVEL` 그대로)
 - `GET /users/me/favorite-facilities` (내 즐겨찾기 시설, 최근 추가순), `PUT`/`DELETE /users/me/favorite-facilities/{facilityId}` (추가·해제, 여러 번 해도 결과 같음, 최대 200곳)
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, daily, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만. `daily`: 오늘 포함 최대 10일, 앞 2~3일은 단기예보, 그 뒤는 기상청 중기예보(시/도 단위, 실패하면 그만큼 빠짐))
 - `GET /recommendations/courses?lat&lng&minutes?&expanded?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간. 기본은 가까운 공원을 우선하고, 가까운 공원이 없을 때만 사용자가 `expanded=true`를 요청하면 직선 반경 3km까지 넓혀 찾는다.)
