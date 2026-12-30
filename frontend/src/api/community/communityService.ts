@@ -31,7 +31,7 @@ export type CommunityService = {
 };
 
 // 사진 주소는 서버가 상대 경로("/files/...")로 줄 수 있어 API 주소를 붙인다
-function withAbsoluteThumbnail(page: PageResponse<PostSummary>): PageResponse<PostSummary> {
+export function withAbsoluteThumbnail(page: PageResponse<PostSummary>): PageResponse<PostSummary> {
   return { ...page, content: page.content.map((post) => (post.thumbnailUrl ? { ...post, thumbnailUrl: toAbsoluteUrl(post.thumbnailUrl) } : post)) };
 }
 

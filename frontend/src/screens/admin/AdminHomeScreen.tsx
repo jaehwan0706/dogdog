@@ -7,7 +7,7 @@ import { colors, radius, spacing, typography } from '../../theme';
 
 const menus: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; body: string; screen: 'AdminInsights' | 'AdminReports' | 'AdminUsers' | 'AdminProducts' }[] = [
   { icon: 'chart-box-outline', title: '사용 현황', body: '가입 뒤 어디까지 이용하는지와 앱 오류를 봐요', screen: 'AdminInsights' },
-  { icon: 'alarm-light-outline', title: '신고 처리', body: '신고된 글·댓글·사용자를 검토하고 숨김·정지해요', screen: 'AdminReports' },
+  { icon: 'alarm-light-outline', title: '신고·게시글 관리', body: '신고를 검토하고 전체 게시글을 숨기거나 삭제해요', screen: 'AdminReports' },
   { icon: 'account-multiple-outline', title: '회원 관리', body: '회원을 검색하고 이용정지·해제해요', screen: 'AdminUsers' },
   { icon: 'package-variant', title: '상품 관리', body: '마켓 상품의 사진과 쿠팡 링크를 등록·수정해요', screen: 'AdminProducts' },
 ];

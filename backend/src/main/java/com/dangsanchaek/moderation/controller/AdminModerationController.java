@@ -3,6 +3,8 @@ package com.dangsanchaek.moderation.controller;
 import com.dangsanchaek.auth.domain.UserStatus;
 import com.dangsanchaek.common.response.PageResponse;
 import com.dangsanchaek.common.security.LoginUser;
+import com.dangsanchaek.community.dto.PostDtos.PostSummaryResponse;
+import com.dangsanchaek.community.service.PostService;
 import com.dangsanchaek.moderation.domain.ReportStatus;
 import com.dangsanchaek.moderation.dto.ModerationDtos.AdminReportResponse;
 import com.dangsanchaek.moderation.dto.ModerationDtos.AdminUserResponse;
@@ -34,6 +36,7 @@ public class AdminModerationController {
 
     private final ReportService reportService;
     private final ModerationService moderationService;
+    private final PostService postService;
 
     @GetMapping("/reports")
     public PageResponse<AdminReportResponse> reports(@RequestParam(required = false) ReportStatus status,
@@ -61,6 +64,15 @@ public class AdminModerationController {
     @PatchMapping("/users/{userId}/status")
     public AdminUserResponse changeUserStatus(@PathVariable Long userId, @Valid @RequestBody UserStatusRequest request) {
         return moderationService.changeUserStatus(userId, request.status());
+    }
+
+    /** 전체 게시글: 지역 상관없이, 숨긴 글까지 최신순 */
+    @GetMapping("/posts")
+    public PageResponse<PostSummaryResponse> posts(@LoginUser Long adminId,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "20") int size) {
+        return postService.searchForAdmin(adminId, keyword, pageable(page, size));
     }
 
     @PatchMapping("/posts/{postId}/visibility")

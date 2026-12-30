@@ -8,8 +8,11 @@ export type RecommendationService = {
 };
 
 const httpRecommendationService: RecommendationService = {
-  getWalkTimes: ({ latitude, longitude }, dogId) =>
-    apiRequest<WalkTimeRecommendation>('/recommendations/walk-times', { query: { lat: latitude, lng: longitude, dogId } }),
+  async getWalkTimes({ latitude, longitude }, dogId) {
+    const result = await apiRequest<WalkTimeRecommendation>('/recommendations/walk-times', { query: { lat: latitude, lng: longitude, dogId } });
+    // 웹이 서버보다 먼저 배포되는 몇 분 동안은 예전 서버가 daily 없이 응답한다
+    return { ...result, daily: result.daily ?? [] };
+  },
 };
 
 // 서버 없이 실행할 때: 정해진 하루 기온 곡선의 예시 값
