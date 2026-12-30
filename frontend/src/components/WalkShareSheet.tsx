@@ -7,6 +7,7 @@ import { notify } from '../utils/dialog';
 import { fitRoute, formatClock, formatDistance, shareableRoute } from '../utils/geo';
 import { shareView } from '../utils/shareView';
 import { AppButton } from './AppButton';
+import { HomeDog } from './dog/HomeDog';
 
 type Props = {
   title: string;
@@ -75,7 +76,10 @@ export function WalkShareSheet({ title, dateText, distanceMeters, durationSecond
               <View style={styles.cardStats}>
                 <CardStat label="거리" value={formatDistance(distanceMeters)} />
                 <CardStat label="시간" value={formatClock(durationSeconds)} />
-                <Text allowFontScaling={false} style={styles.brand}>댕산책</Text>
+                <View style={styles.brandBox}>
+                  <HomeDog mood="happy" active={false} size={64} />
+                  <Text allowFontScaling={false} style={styles.brand}>댕산책</Text>
+                </View>
               </View>
             </View>
             <View style={styles.options}>
@@ -128,7 +132,8 @@ const styles = StyleSheet.create({
   cardMeta: { ...typography.caption, color: colors.inkSoft },
   cardValue: { ...typography.title, color: colors.ink, fontVariant: ['tabular-nums'] },
   cardStats: { alignItems: 'flex-end', flexDirection: 'row', gap: spacing.xl },
-  brand: { ...typography.label, color: colors.inkSoft, marginLeft: 'auto' },
+  brandBox: { alignItems: 'center', marginLeft: 'auto' },
+  brand: { ...typography.label, color: colors.inkSoft },
   route: { height: ROUTE_HEIGHT },
   line: { backgroundColor: colors.orange, borderRadius: LINE_WIDTH / 2, height: LINE_WIDTH, position: 'absolute' },
   options: { gap: spacing.md },

@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dogService } from '../../api/dog/dogService';
 import { AppButton } from '../../components/AppButton';
+import { DatePickerField } from '../../components/DatePickerField';
 import { BreedAutocomplete } from '../../components/dog/BreedAutocomplete';
 import { DogAvatar } from '../../components/dog/DogAvatar';
 import { ProfilePhotoEditor } from '../../components/dog/ProfilePhotoEditor';
@@ -10,8 +11,9 @@ import { dogStore } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { Dog, DogGender, DogInput } from '../../types/dog';
 import type { PickedPhoto } from '../../types/photoPin';
-import { formatDateInput, isValidDate } from '../../utils/format';
+import { dogWeightError } from '../../utils/dogRules';
 import { pickProfilePhoto } from '../../utils/pickPhoto';
+import { toDateKey } from '../../utils/walkStats';
 import type { PhotoCrop, ProfilePhotoSource } from '../../utils/profilePhotoCrop';
 
 const profilePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
@@ -41,6 +43,7 @@ export function DogForm({ dog, submitLabel, onSaved, additionalSubmit, skip }: D
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const weightError = dogWeightError(weight);
   const busy = saving || selectingPhoto || Boolean(editingPhoto);
   const hasSavedPhoto = Boolean(dog?.profileImageUrl);
   const photoLabel = photo || (hasSavedPhoto && !useDefaultPhoto) ? '사진 변경' : '사진 추가';
@@ -67,15 +70,8 @@ export function DogForm({ dog, submitLabel, onSaved, additionalSubmit, skip }: D
 
   const save = async (afterSave: (dog: Dog) => void) => {
     if (busy || savingRef.current || !name.trim()) return;
-    if (birthDate && !isValidDate(birthDate)) {
-      setError('생일을 다시 확인해 주세요. 숫자 8자리로 입력하면 돼요. (예: 20230501)');
-      return;
-    }
-    const weightKg = weight ? Number(weight) : undefined;
-    if (weightKg !== undefined && !(weightKg > 0)) {
-      setError('몸무게는 숫자로 입력해 주세요.');
-      return;
-    }
+    if (weightError) return;
+    const weightKg = weight.trim() ? Number(weight) : undefined;
     const input: DogInput = { name: name.trim(), breed: breed.trim() || undefined, gender, birthDate: birthDate || undefined, weightKg, neutered };
     savingRef.current = true;
     setSaving(true);
@@ -135,8 +131,12 @@ export function DogForm({ dog, submitLabel, onSaved, additionalSubmit, skip }: D
           <Choice label="여아" active={gender === 'FEMALE'} onPress={() => setGender('FEMALE')} />
         </View>
       </Field>
-      <Field label="생일"><TextInput keyboardType="number-pad" maxLength={10} onChangeText={(text) => setBirthDate(formatDateInput(text))} placeholder="YYYY-MM-DD" placeholderTextColor={colors.inkFaint} style={styles.input} value={birthDate} /></Field>
-      <Field label="몸무게 (kg)"><TextInput keyboardType="decimal-pad" onChangeText={setWeight} placeholder="예: 8.5" placeholderTextColor={colors.inkFaint} style={styles.input} value={weight} /></Field>
+      <Field label="생일">
+        <DatePickerField label="생일" value={birthDate} onChange={setBirthDate} placeholder="달력에서 골라 주세요" min={`${new Date().getFullYear() - 40}-01-01`} max={toDateKey(new Date())} startWithYear clearable={!dog?.birthDate} />
+      </Field>
+      <Field label="몸무게 (kg)"><TextInput keyboardType="decimal-pad" onChangeText={setWeight} placeholder="예: 8.5" placeholderTextColor={colors.inkFaint} style={[styles.input, weightError && styles.inputError]} value={weight} />
+        {weightError ? <Text accessibilityRole="alert" style={styles.fieldError}>{weightError}</Text> : null}
+      </Field>
       <Field label="중성화">
         <View style={styles.choices}>
           <Choice label="했어요" active={neutered === true} onPress={() => setNeutered(true)} />
@@ -145,9 +145,9 @@ export function DogForm({ dog, submitLabel, onSaved, additionalSubmit, skip }: D
       </Field>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.submitActions}>
-        <AppButton disabled={!name.trim() || busy} label={saving ? '저장 중…' : submitLabel} onPress={() => save(onSaved)} />
+        <AppButton disabled={!name.trim() || weightError !== null || busy} label={saving ? '저장 중…' : submitLabel} onPress={() => save(onSaved)} />
         {additionalSubmit ? (
-          <AppButton disabled={!name.trim() || busy} icon="add-outline" variant="outline" label={additionalSubmit.label} onPress={() => save(additionalSubmit.onSaved)} />
+          <AppButton disabled={!name.trim() || weightError !== null || busy} icon="add-outline" variant="outline" label={additionalSubmit.label} onPress={() => save(additionalSubmit.onSaved)} />
         ) : null}
         {skip ? <AppButton disabled={busy} label={skip.label} variant="ghost" onPress={skip.onPress} /> : null}
       </View>
@@ -194,6 +194,8 @@ const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   label: { ...typography.label, color: colors.inkSoft },
   input: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 50, paddingHorizontal: spacing.lg },
+  inputError: { borderColor: colors.danger },
+  fieldError: { ...typography.caption, color: colors.danger },
   choices: { flexDirection: 'row', gap: spacing.sm },
   choice: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flex: 1, minHeight: 46, justifyContent: 'center' },
   choiceActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },

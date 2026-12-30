@@ -4,13 +4,13 @@ import { walkService } from '../api/walk/walkService';
 import { authStore } from '../store/authStore';
 import { useSelectedDog } from '../store/dogStore';
 import { walkReminder } from '../store/walkReminder';
-import { toDateKey, walkIncludesDog } from '../utils/walkStats';
+import { isCountedWalk, toDateKey, walkIncludesDog } from '../utils/walkStats';
 
 // dogId 를 주면 그 반려견이 산책했는지만 본다. 반려견이 여럿이면 다른 아이를 산책시켰다고
 // 이 아이 알림까지 건너뛰면 안 되기 때문 (dogId 가 없으면 예전처럼 계정 전체 기준)
 async function hasWalkedToday(dogId: number | undefined) {
   const today = toDateKey(new Date());
-  const walks = await walkService.getMyWalks({ from: today, to: today });
+  const walks = (await walkService.getMyWalks({ from: today, to: today })).filter(isCountedWalk);
   return dogId === undefined ? walks.length > 0 : walks.some((walk) => walkIncludesDog(walk, dogId));
 }
 

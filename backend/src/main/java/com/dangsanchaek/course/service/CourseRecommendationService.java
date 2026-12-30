@@ -109,7 +109,7 @@ public class CourseRecommendationService {
         LocalDateTime now = LocalDateTime.now(clock);
         // 최신순
         List<Walk> walks = walkRepository.findAllInRange(userId, WalkStatus.FINISHED,
-                now.minusDays(WalkHabit.LOOKBACK_DAYS), now.plusDays(1));
+                now.minusDays(WalkHabit.LOOKBACK_DAYS), now.plusDays(1)).stream().filter(Walk::isCounted).toList();
         WalkHabit habit = WalkHabit.from(walks, now);
         int targetMinutes = minutes != null ? minutes : habit.usualMinutes();
         double pace = pace(walks);

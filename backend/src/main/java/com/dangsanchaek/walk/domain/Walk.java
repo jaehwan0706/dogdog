@@ -38,6 +38,9 @@ import java.util.Set;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Walk extends BaseTimeEntity {
 
+    /** 이보다 짧으면 산책 횟수에 넣지 않는다. 앱의 MIN_COUNTED_WALK_METERS 와 같은 값 */
+    public static final int MIN_COUNTED_METERS = 50;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -113,6 +116,11 @@ public class Walk extends BaseTimeEntity {
 
     public boolean isOwnedBy(Long userId) {
         return owner.getId().equals(userId);
+    }
+
+    /** 산책 횟수·습관 계산에 넣는 산책인지. 시작하자마자 끝낸 기록(0m 등)은 남겨 두되 세지 않는다 */
+    public boolean isCounted() {
+        return distanceMeters >= MIN_COUNTED_METERS;
     }
 
     public boolean isInProgress() {

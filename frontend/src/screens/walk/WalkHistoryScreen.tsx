@@ -12,7 +12,7 @@ import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { Walk } from '../../types/walk';
 import { formatDistance, formatDuration } from '../../utils/geo';
-import { participantLabel, summarize, toDateKey, walkDateKey, walkIncludesDog, walkParticipants } from '../../utils/walkStats';
+import { MIN_COUNTED_WALK_METERS, isCountedWalk, participantLabel, summarize, toDateKey, walkDateKey, walkIncludesDog, walkParticipants } from '../../utils/walkStats';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -66,6 +66,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
           <SummaryItem value={formatDistance(total.distanceMeters)} label="총 거리" />
           <SummaryItem value={formatDuration(total.durationSeconds)} label="총 시간" />
         </View>
+        {total.count < list.length ? <Text style={styles.excluded}>{MIN_COUNTED_WALK_METERS}m보다 짧은 산책 {list.length - total.count}개는 횟수와 합계에 넣지 않았어요.</Text> : null}
       </AppCard>
 
       {walks.loading || walks.error || list.length === 0 ? (
@@ -83,7 +84,7 @@ export function WalkHistoryScreen({ navigation, route }: RootScreenProps<'WalkHi
               >
                 <View style={styles.itemIcon}><MaterialCommunityIcons name="walk" size={20} color={colors.inkSoft} /></View>
                 <View style={styles.itemCopy}>
-                  <Text style={styles.itemTitle}>{formatDistance(walk.distanceMeters)} · {formatDuration(walk.durationSeconds)}</Text>
+                  <Text style={styles.itemTitle}>{formatDistance(walk.distanceMeters)} · {formatDuration(walk.durationSeconds)}{isCountedWalk(walk) ? '' : ' · 횟수 제외'}</Text>
                   <Text style={styles.itemBody}>{walk.startedAt.slice(11, 16)} 시작{participantLabel(walkParticipants(walk), dogs) ? ` · ${participantLabel(walkParticipants(walk), dogs)}` : ''}</Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={20} color={colors.inkFaint} />
@@ -123,6 +124,7 @@ function SummaryItem({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  excluded: { ...typography.caption, color: colors.inkSoft, marginTop: spacing.sm, textAlign: 'center' },
   monthBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   monthTitle: { ...typography.heading, color: colors.ink },
   summaryCard: { backgroundColor: colors.orangeSoft, borderColor: colors.orangeLine },

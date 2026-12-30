@@ -20,6 +20,10 @@ export function startOfWeek(date: Date) {
 // 서버 startedAt 은 시간대 없는 현지 시각이라 앞 10자리가 곧 현지 날짜
 export const walkDateKey = (walk: Walk) => walk.startedAt.slice(0, 10);
 
+// 시작하자마자 끝낸 기록(0m 등)은 목록에는 남기되 횟수·합계·연속 기록에 넣지 않는다. 서버 Walk.MIN_COUNTED_METERS 와 같은 값
+export const MIN_COUNTED_WALK_METERS = 50;
+export const isCountedWalk = (walk: Pick<Walk, 'distanceMeters'>) => walk.distanceMeters >= MIN_COUNTED_WALK_METERS;
+
 export function walkParticipants(walk: Pick<Walk, 'dogId' | 'dogName' | 'dogs'>): WalkDog[] {
   return walk.dogs?.length ? walk.dogs : walk.dogId == null ? [] : [{ id: walk.dogId, name: walk.dogName }];
 }
@@ -40,7 +44,7 @@ export function homeWalkStatus(walks: Walk[] | null, dogId: number | undefined, 
   const todayKey = toDateKey(today);
   const walkedDays = new Set<string>();
   for (const walk of walks) {
-    if (!walkIncludesDog(walk, dogId) || walk.status !== 'FINISHED') continue;
+    if (!walkIncludesDog(walk, dogId) || walk.status !== 'FINISHED' || !isCountedWalk(walk)) continue;
     const day = walkDateKey(walk);
     if (day <= todayKey) walkedDays.add(day);
   }
@@ -55,6 +59,7 @@ export function homeWalkStatus(walks: Walk[] | null, dogId: number | undefined, 
 }
 
 // 반려견 산책 소모 칼로리 추정: 체중(kg) × 거리(km) × 0.8. 체중을 모르면 null
+export const KCAL_NOTE = '칼로리는 강아지 몸무게와 걸은 거리로 어림한 값이에요.';
 export function estimateKcal(distanceMeters: number, weightKg: number | null | undefined) {
   if (!weightKg) return null;
   return Math.round(weightKg * (distanceMeters / 1000) * 0.8);
@@ -72,7 +77,8 @@ export type DaySummary = {
 // 목록에는 산책마다 분 단위로 반올림해 보여주므로, 합계도 같은 분끼리 더해야 목록과 맞는다
 const shownSeconds = (walk: Walk) => Math.round(walk.durationSeconds / 60) * 60;
 
-export function summarize(walks: Walk[]) {
+export function summarize(allWalks: Walk[]) {
+  const walks = allWalks.filter(isCountedWalk);
   return {
     count: walks.length,
     distanceMeters: walks.reduce((total, walk) => total + walk.distanceMeters, 0),
@@ -92,7 +98,7 @@ export function weekSummaries(walks: Walk[], today: Date): DaySummary[] {
 
 // 오늘(오늘 아직 안 걸었으면 어제)부터 거꾸로 하루도 빠짐없이 산책한 날 수
 export function walkStreak(walks: Walk[], today: Date) {
-  const walked = new Set(walks.map(walkDateKey));
+  const walked = new Set(walks.filter(isCountedWalk).map(walkDateKey));
   let date = walked.has(toDateKey(today)) ? today : addDays(today, -1);
   let streak = 0;
   while (walked.has(toDateKey(date))) {

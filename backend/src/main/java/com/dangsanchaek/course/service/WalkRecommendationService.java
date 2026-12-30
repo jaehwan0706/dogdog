@@ -69,7 +69,7 @@ public class WalkRecommendationService {
         LocalDateTime now = LocalDateTime.now(clock);
         Double dogWeightKg = dogWeight(userId, dogId);
         List<Walk> walks = walkRepository.findAllInRange(userId, WalkStatus.FINISHED,
-                now.minusDays(WalkHabit.LOOKBACK_DAYS), now.plusDays(1));
+                now.minusDays(WalkHabit.LOOKBACK_DAYS), now.plusDays(1)).stream().filter(Walk::isCounted).toList();
         if (dogId != null && dogRepository.countByOwnerId(userId) > 1) {
             walks = walks.stream().filter(walk -> walk.includesDog(dogId)).toList();
         }
