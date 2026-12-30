@@ -5,7 +5,7 @@ import type { LegalDocument } from './types';
 // 기능이 추가되면(알림, 자체 결제, 외부 AI 등) 수집 항목·위탁·국외 이전을 먼저 고친다.
 export const privacyPolicy: LegalDocument = {
   title: '개인정보 처리방침',
-  meta: '시행일 2027년 1월 12일',
+  meta: '시행일 2026년 12월 30일',
   blocks: [
     {
       type: 'p',
@@ -201,6 +201,6 @@ export const privacyPolicy: LegalDocument = {
     },
 
     { type: 'h2', text: '제15조 (개인정보 처리방침의 변경)' },
-    { type: 'p', text: '이 개인정보 처리방침은 **2027년 1월 12일**부터 적용됩니다. 내용이 추가·삭제·수정되는 경우 시행 7일 전(이용자 권리에 중대한 변경이 있으면 30일 전)부터 앱 공지로 알립니다.' },
+    { type: 'p', text: '이 개인정보 처리방침은 **2026년 12월 30일**부터 적용됩니다. 내용이 추가·삭제·수정되는 경우 시행 7일 전(이용자 권리에 중대한 변경이 있으면 30일 전)부터 앱 공지로 알립니다.' },
   ],
 };
