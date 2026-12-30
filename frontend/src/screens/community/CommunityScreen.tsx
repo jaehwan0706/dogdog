@@ -1,16 +1,17 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { communityService } from '../../api/community/communityService';
 import { ApiError } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
+import { NoticeBanner } from '../../components/community/NoticeBanner';
 import { PostCard, categoryLabel, topicLabel, topics } from '../../components/community/PostCard';
 import { Screen } from '../../components/Screen';
 import { FilterChips } from '../../components/FilterChips';
 import { LoadState } from '../../components/LoadState';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useMyRegion } from '../../hooks/useMyRegion';
+import { useReloadOnFocus } from '../../hooks/useReloadOnFocus';
 import { useAuthSession } from '../../store/authStore';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -78,15 +79,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   };
 
   // 상세·글쓰기에서 돌아오면 좋아요·댓글 수가 바뀌었을 수 있어 다시 불러옴 (첫 진입은 useAsyncData 가 처리)
-  const focusedOnce = useRef(false);
-  const reloadPostsRef = useRef(posts.reload);
-  reloadPostsRef.current = posts.reload;
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedOnce.current) void reloadPostsRef.current();
-      focusedOnce.current = true;
-    }, []),
-  );
+  useReloadOnFocus(posts.reload);
 
   const items = posts.data?.content ?? [];
 
@@ -102,6 +95,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         </Pressable>
       )}
     >
+      <NoticeBanner isAdmin={isAdmin} onPress={() => navigation.navigate('NoticeList')} />
       {isAdmin ? (
         <View style={styles.adminScope}>
           <Text style={styles.adminLabel}>관리자</Text>

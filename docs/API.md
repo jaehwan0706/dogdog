@@ -38,6 +38,7 @@
 - `POST /posts/images` (multipart `image` 1장 → `{key, url}`)
 - `GET /posts/{id}` (`imageUrls` 서명 URL + 수정용 `imageKeys`)
 - `POST /posts/{id}/comments`
+- `GET /notices?page=&size=` (운영자 공지, 최신순), `GET /notices/{id}`. 쓰기·수정·삭제는 관리자만: `POST /admin/notices`, `PUT`/`DELETE /admin/notices/{id}` (`{title, content}`)
 - `GET /users/me`
 - `GET/POST/DELETE /users/me/location-consent` (계정별 위치정보 동의. 철회하면 경로·사진 핀 삭제)
 - `GET /dogs/{dogId}/health-records?month=yyyy-MM` (건강 기록 → `[{date, vomiting, vomitType, vomitCount, appetite, stool, energy, treatment, memo}]`), `PUT`/`DELETE /dogs/{dogId}/health-records/{yyyy-MM-dd}` (하루 저장·삭제)
