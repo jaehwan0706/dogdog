@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 @Service
@@ -91,7 +92,6 @@ public class PostService {
                 .region(region)
                 .category(request.category())
                 .topic(request.topic())
-                .nationwide(Boolean.TRUE.equals(request.nationwide()))
                 .title(request.title().strip())
                 .content(request.content())
                 .imageKeys(imageKeys)
@@ -104,14 +104,13 @@ public class PostService {
                 .careDog(careDog)
                 .build());
         postRepository.flush();
-        return PostDetailResponse.of(post, false, true, false, this::imageUrl);
+        return PostDetailResponse.of(post, false, true, false, accessPolicy.nearby(userId).test(post), true, this::imageUrl);
     }
 
     /**
      * 목록 조회: 로그인한 회원이 설정한 동네 기준 반경(scope 생략 시 NEARBY), 시(CITY), 행정동(DONG)의 글만.
      * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
-     * COUNTRY 는 지역 조건 없이 전국 공개 자유게시판 글만 (로그인 필요).
-     * ALL 은 관리자만: 지역 조건 없이 전체 글 (관리자가 아니면 FORBIDDEN).
+     * COUNTRY 는 지역 조건 없이 전체 글 (로그인 필요). ALL 은 같은 목록이지만 관리자만 쓸 수 있다 (아니면 FORBIDDEN).
      */
     @Transactional(readOnly = true)
     public PageResponse<PostSummaryResponse> search(Long viewerId, PostRegionScope scope, PostCategory category,
@@ -123,8 +122,6 @@ public class PostService {
             if (!accessPolicy.isAdmin(viewerId)) throw new BusinessException(ErrorCode.FORBIDDEN);
         } else if (scope == PostRegionScope.COUNTRY) {
             if (viewerId == null) throw new BusinessException(ErrorCode.REGION_REQUIRED);
-            if (category != null && category != PostCategory.FREE) throw new BusinessException(ErrorCode.INVALID_INPUT);
-            category = PostCategory.FREE;
         } else {
             Region region = userRegionService.findRegion(viewerId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.REGION_REQUIRED));
@@ -133,7 +130,7 @@ public class PostService {
             else regionCodes = regionDirectory.nearbyCodes(region.getCode(), userRegionService.findRadiusKm(viewerId));
         }
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, regionCodes, scope == PostRegionScope.COUNTRY, category, topic, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, regionCodes, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 
@@ -155,12 +152,14 @@ public class PostService {
                 // 관리자가 숨긴 글은 작성자 본인만 볼 수 있다
                 .filter(p -> !p.isHidden() || p.isWrittenBy(viewerId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        // 다른 시의 글은 볼 수 없다 (작성자 본인·관리자 제외)
         accessPolicy.check(viewerId, post);
+        boolean mine = post.isWrittenBy(viewerId);
+        boolean participating = post.isRecruit() && participantRepository.existsByPostIdAndUserId(postId, viewerId);
+        boolean nearby = accessPolicy.nearby(viewerId).test(post);
         return PostDetailResponse.of(post,
                 postLikeRepository.existsByPostIdAndUserId(postId, viewerId),
-                post.isWrittenBy(viewerId),
-                post.isRecruit() && participantRepository.existsByPostIdAndUserId(postId, viewerId),
+                mine, participating, nearby,
+                nearby || mine || participating || accessPolicy.isAdmin(viewerId),
                 this::imageUrl);
     }
 
@@ -169,7 +168,6 @@ public class PostService {
         Post post = getOwnPost(userId, postId);
         contentFilter.check(request.title(), request.content(), request.placeName());
         post.changeTopic(request.topic());
-        post.changeNationwide(request.nationwide());
         if (request.title() != null) post.changeTitle(request.title().strip());
         if (request.content() != null) post.changeContent(request.content());
         if (request.imageKeys() != null) {
@@ -201,7 +199,7 @@ public class PostService {
         }
         postRepository.flush();
         return PostDetailResponse.of(post, postLikeRepository.existsByPostIdAndUserId(postId, userId), true, false,
-                this::imageUrl);
+                accessPolicy.nearby(userId).test(post), true, this::imageUrl);
     }
 
     @Transactional
@@ -233,13 +231,17 @@ public class PostService {
     }
 
     private PageResponse<PostSummaryResponse> toSummaryPage(Long viewerId, Page<Post> page) {
-        Set<Long> liked = Set.of();
-        if (viewerId != null && page.hasContent()) {
-            List<Long> ids = page.getContent().stream().map(Post::getId).toList();
-            liked = postLikeRepository.findLikedPostIds(viewerId, ids);
-        }
-        Set<Long> likedIds = liked;
-        return PageResponse.of(page, post -> PostSummaryResponse.of(post, likedIds.contains(post.getId()), this::imageUrl));
+        // 목록은 로그인한 회원만 볼 수 있다 (비로그인은 위에서 REGION_REQUIRED)
+        List<Long> ids = page.getContent().stream().map(Post::getId).toList();
+        Set<Long> likedIds = ids.isEmpty() ? Set.of() : postLikeRepository.findLikedPostIds(viewerId, ids);
+        Set<Long> joinedIds = ids.isEmpty() ? Set.of() : participantRepository.findJoinedPostIds(viewerId, ids);
+        Predicate<Post> isNearby = accessPolicy.nearby(viewerId);
+        boolean admin = accessPolicy.isAdmin(viewerId);
+        return PageResponse.of(page, post -> {
+            boolean nearby = isNearby.test(post);
+            boolean placeVisible = nearby || admin || post.isWrittenBy(viewerId) || joinedIds.contains(post.getId());
+            return PostSummaryResponse.of(post, likedIds.contains(post.getId()), nearby, placeVisible, this::imageUrl);
+        });
     }
 
     /** 저장소 key 는 서명 URL 로, 예전에 URL 로 저장된 값은 그대로 */

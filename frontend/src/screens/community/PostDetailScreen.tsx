@@ -7,7 +7,7 @@ import { communityService } from '../../api/community/communityService';
 import { moderationService } from '../../api/moderation/moderationService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
-import { AuthorRow, RecruitBadge, postKindLabel } from '../../components/community/PostCard';
+import { AuthorRow, PostKind, RecruitBadge } from '../../components/community/PostCard';
 import { PhotoImage } from '../../components/PhotoImage';
 import { Screen } from '../../components/Screen';
 import { CARE_SHARE_LIABILITY_TEXT } from '../../constants/legal';
@@ -56,6 +56,8 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
       run(async () => {
         const result = current.participating ? await communityService.leave(postId) : await communityService.join(postId, liabilityAgreed);
         post.setData({ ...current, participating: result.participating, recruit: { ...current.recruit!, participantCount: result.participantCount, status: result.status } });
+        // 다른 지역 글은 참여하면 장소가 보이고 취소하면 다시 가려지므로 새로 불러온다
+        if (!current.nearby) await post.reload();
       });
     // 케어 품앗이 참여 신청은 면책 안내에 동의해야 한다
     if (!current.participating && current.category === 'CARE_SHARE') {
@@ -158,11 +160,13 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             </View>
           ) : null}
           <AppCard>
-            <AuthorRow nickname={data.author.nickname} meta={`${timeAgo(data.createdAt)} · ${postKindLabel(data)}`} />
+            <AuthorRow nickname={data.author.nickname} meta={timeAgo(data.createdAt)} />
+            <View style={styles.kind}><PostKind post={data} /></View>
             <Text style={styles.title}>{data.title}</Text>
             <Text style={styles.body}>{data.content}</Text>
             {data.imageUrls.map((url, index) => <PhotoImage key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} uri={url} style={styles.image} />)}
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
+            {data.recruit && !data.nearby && !data.mine && data.region ? <Text style={styles.farNotice}>{data.region.city} 글이에요. 만날 수 있는 거리인지 확인해 주세요.</Text> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>
                 <MaterialCommunityIcons name={data.likedByMe ? 'heart' : 'heart-outline'} size={20} color={data.likedByMe ? colors.orange : colors.inkSoft} />
@@ -232,7 +236,9 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", gap: spacing.lg },
   hiddenBanner: { alignItems: "center", backgroundColor: colors.dangerSoft, borderRadius: radius.md, flexDirection: "row", gap: spacing.sm, padding: spacing.md },
   hiddenText: { color: colors.danger, flex: 1, ...typography.label },
-  title: { color: colors.ink, marginTop: spacing.lg, ...typography.title },
+  kind: { marginTop: spacing.lg },
+  farNotice: { backgroundColor: colors.infoSoft, borderRadius: radius.md, color: colors.info, marginTop: spacing.md, padding: spacing.md, ...typography.label },
+  title: { color: colors.ink, marginTop: spacing.sm, ...typography.title },
   body: { color: colors.ink, marginTop: spacing.sm, ...typography.body },
   image: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, height: 200, marginTop: spacing.md, width: '100%' },
   actions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.lg },

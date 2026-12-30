@@ -27,40 +27,59 @@ class UsabilityFlowTest extends PostLaunchTestSupport {
     private static final String SINAN = "{\"latitude\":36.8190,\"longitude\":127.1560}";
 
     @Test
-    void 전국_목록에는_전국_공개로_쓴_자유게시판_글만_나온다() throws Exception {
+    void 전체_목록에는_모든_지역의_글이_나오고_장소는_가까운_회원과_참여자만_본다() throws Exception {
         Member author = signup();
+        Member near = signup();
         Member far = signup();
         call(put("/users/me/region"), author, SINAN).andExpect(status().isOk());
+        call(put("/users/me/region"), near, SINAN).andExpect(status().isOk());
         call(put("/users/me/region"), far, SEONGSU).andExpect(status().isOk());
-        int free = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"nationwide\":true,\"title\":\"먼 동네 글\",\"content\":\"안녕하세요\"}")
+        int free = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"title\":\"먼 동네 글\",\"content\":\"안녕하세요\"}")
                 .andExpect(status().isCreated()));
-        // 공개 범위를 모르는 예전 앱의 글은 동네에만
-        int local = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"title\":\"우리 동네 글\",\"content\":\"안녕하세요\"}")
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.nationwide").value(false)));
         int mate = id(call(post("/posts"), author, """
-                {"category":"WALK_MATE","nationwide":true,"title":"모집","content":"같이 걸어요","meetAt":"%s","maxParticipants":2}"""
-                .formatted(at(1))).andExpect(status().isCreated()));
+                {"category":"WALK_MATE","title":"모집","content":"같이 걸어요","meetAt":"%s","maxParticipants":2,
+                 "placeName":"천안역 1번 출구","latitude":36.81,"longitude":127.14}"""
+                .formatted(at(1))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nearby").value(true)).andExpect(jsonPath("$.recruit.placeName").value("천안역 1번 출구")));
+        String inList = "$.content[?(@.id == " + mate + ")]";
 
-        fetch("/posts?size=50", far).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(0)));
-        fetch("/posts?scope=COUNTRY&size=50", far).andExpect(status().isOk())
+        // 내 지역 목록에는 먼 글이 없고, 전체 목록에는 자유·모집 글이 모두 나온다
+        fetch("/posts?size=100", far).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(0)))
+                .andExpect(jsonPath(inList, hasSize(0)));
+        fetch("/posts?scope=COUNTRY&size=100", far).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(1)))
-                .andExpect(jsonPath("$.content[?(@.category != 'FREE')]", hasSize(0)));
+                .andExpect(jsonPath(inList + ".nearby").value(false))
+                .andExpect(jsonPath(inList + ".recruit.placeHidden").value(true))
+                .andExpect(jsonPath("$.content[?(@.recruit.placeName == '천안역 1번 출구' && @.id == " + mate + ")]", hasSize(0)));
+        fetch("/posts?scope=COUNTRY&category=WALK_MATE&size=100", far).andExpect(jsonPath(inList, hasSize(1)));
         fetch("/posts/" + free, far).andExpect(status().isOk());
-        fetch("/posts/" + mate, far).andExpect(status().isNotFound());
-        fetch("/posts?scope=COUNTRY&size=50", far).andExpect(jsonPath("$.content[?(@.id == " + local + ")]", hasSize(0)));
-        fetch("/posts/" + local, far).andExpect(status().isNotFound());
-        // 전국 공개 글도 동네 목록에 함께 나온다
-        fetch("/posts?size=50", author).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(1)));
-        // 동네를 정하지 않은 회원도 전국 글은 볼 수 있다
-        fetch("/posts?scope=COUNTRY&size=50", signup()).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(1)));
 
-        // 작성자가 범위를 바꾸면 바로 반영된다
-        call(patch("/posts/" + local), author, "{\"nationwide\":true}").andExpect(jsonPath("$.nationwide").value(true));
-        fetch("/posts/" + local, far).andExpect(status().isOk());
-        call(patch("/posts/" + local), author, "{\"title\":\"제목만\"}").andExpect(jsonPath("$.nationwide").value(true));
-        call(patch("/posts/" + local), author, "{\"nationwide\":false}").andExpect(status().isOk());
-        fetch("/posts/" + local, far).andExpect(status().isNotFound());
-        fetch("/posts?scope=COUNTRY&category=WALK_MATE", far).andExpect(status().isBadRequest());
+        // 다른 지역 회원과 동네를 정하지 않은 회원에게는 장소 이름과 좌표를 모두 가린다
+        for (Member viewer : java.util.List.of(far, signup())) {
+            fetch("/posts/" + mate, viewer).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.nearby").value(false))
+                    .andExpect(jsonPath("$.recruit.placeHidden").value(true))
+                    .andExpect(jsonPath("$.recruit.placeName").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.recruit.latitude").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.recruit.longitude").value(org.hamcrest.Matchers.nullValue()));
+        }
+        fetch("/posts/" + mate, near).andExpect(jsonPath("$.nearby").value(true))
+                .andExpect(jsonPath("$.recruit.placeHidden").value(false))
+                .andExpect(jsonPath("$.recruit.placeName").value("천안역 1번 출구"));
+
+        // 참여를 신청하면 보이고, 취소하면 다시 가려진다
+        call(post("/posts/" + mate + "/participants"), far, null).andExpect(status().isOk());
+        fetch("/posts/" + mate, far).andExpect(jsonPath("$.recruit.placeName").value("천안역 1번 출구"));
+        fetch("/posts?scope=COUNTRY&size=100", far).andExpect(jsonPath(inList + ".recruit.placeName").value("천안역 1번 출구"));
+        call(delete("/posts/" + mate + "/participants"), far, null).andExpect(status().isOk());
+        fetch("/posts/" + mate, far).andExpect(jsonPath("$.recruit.placeHidden").value(true));
+
+        // 작성자는 동네를 옮겨도 자기 글의 장소를 본다
+        call(put("/users/me/region"), author, SEONGSU).andExpect(status().isOk());
+        fetch("/posts/" + mate, author).andExpect(jsonPath("$.nearby").value(false))
+                .andExpect(jsonPath("$.recruit.placeName").value("천안역 1번 출구"));
+
+        // 비로그인은 목록도 상세도 볼 수 없다
         fetch("/posts?scope=COUNTRY", null).andExpect(status().isBadRequest());
         fetch("/posts/" + free, null).andExpect(status().isNotFound());
     }
