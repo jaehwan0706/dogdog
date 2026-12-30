@@ -4,6 +4,8 @@ import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -14,11 +16,6 @@ import java.util.regex.Pattern;
  */
 final class ImageFiles {
 
-    private static final Map<String, String> IMAGE_EXTENSIONS = Map.of(
-            "image/jpeg", "jpg",
-            "image/png", "png",
-            "image/webp", "webp",
-            "image/heic", "heic");
     private static final Map<String, String> CONTENT_TYPES = Map.of(
             "jpg", "image/jpeg",
             "png", "image/png",
@@ -29,16 +26,26 @@ final class ImageFiles {
     private ImageFiles() {
     }
 
-    /** 업로드 파일을 검사하고 새 key 를 만든다. 비었거나 이미지가 아니면 BusinessException. */
-    static String newKey(String directory, MultipartFile file) {
+    record NewImage(String key, byte[] bytes) {
+    }
+
+    /** 업로드 파일을 내용으로 검사하고 숨은 정보를 지워 새 key 와 함께 돌려준다. 비었거나 사진이 아니면 BusinessException. */
+    static NewImage prepare(String directory, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.IMAGE_REQUIRED);
         }
-        String extension = IMAGE_EXTENSIONS.get(String.valueOf(file.getContentType()).toLowerCase());
-        if (extension == null) {
+        // 사진이라고 보낸 파일만 받고, 실제 형식은 내용으로 다시 판단한다
+        if (!String.valueOf(file.getContentType()).toLowerCase().startsWith("image/")) {
             throw new BusinessException(ErrorCode.UNSUPPORTED_IMAGE_TYPE);
         }
-        return directory + "/" + UUID.randomUUID() + "." + extension;
+        try {
+            ImageSanitizer.CleanImage image = ImageSanitizer.sanitize(file.getBytes());
+            return new NewImage(directory + "/" + UUID.randomUUID() + "." + image.extension(), image.bytes());
+        } catch (ImageSanitizer.InvalidImageException e) {
+            throw new BusinessException(ErrorCode.UNSUPPORTED_IMAGE_TYPE);
+        } catch (IOException e) {
+            throw new UncheckedIOException("업로드한 사진을 읽지 못함", e);
+        }
     }
 
     static boolean isValidKey(String key) {

@@ -12,15 +12,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.EnumMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * 서버 웹 로그인 흐름.
@@ -29,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>소셜 서비스가 /auth/oauth/{provider}/callback 으로 code 를 보낸다 → 서버가 로그인 처리 후 1회용 ticket 을 붙여 앱 주소로 이동</li>
  *   <li>앱이 POST /auth/oauth/exchange 로 ticket 을 토큰으로 바꾼다 (토큰을 URL 에 싣지 않기 위해)</li>
  * </ol>
+ * 앱은 시작할 때 확인값의 SHA-256(challenge)을, 교환할 때 원본(verifier)을 보낸다. 앱 주소를 다른 앱이 가로채
+ * ticket 을 얻어도 원본이 없으면 토큰으로 바꿀 수 없다. challenge 없이 시작하는 예전 앱(1.1.0 이하)도 당분간 받는다.
  * state·ticket 은 메모리에 둔다. 서버를 여러 대로 늘리면 Redis 등 공용 저장소로 옮겨야 한다.
  */
 @Slf4j
@@ -37,6 +44,7 @@ public class OAuthWebLoginService {
 
     private static final Duration STATE_TTL = Duration.ofMinutes(10);
     private static final Duration TICKET_TTL = Duration.ofSeconds(60);
+    private static final Pattern CHALLENGE = Pattern.compile("[0-9a-f]{64}");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Map<AuthProvider, OAuthWebClient> clients = new EnumMap<>(AuthProvider.class);
@@ -55,15 +63,18 @@ public class OAuthWebLoginService {
     }
 
     /** 로그인 시작: 소셜 로그인 화면 주소를 돌려준다. 키가 없고 mock 이 켜져 있으면 바로 콜백으로 보낸다 (로컬 테스트용) */
-    public URI start(String providerPath, String appRedirect) {
+    public URI start(String providerPath, String appRedirect, String challenge) {
         removeExpired();
         AuthProvider provider = AuthProvider.fromSocialPath(providerPath);
         if (!isAllowedRedirect(appRedirect)) {
             throw new BusinessException(ErrorCode.INVALID_REDIRECT_URI);
         }
+        if (challenge != null && !CHALLENGE.matcher(challenge).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
         OAuthWebClient client = clients.get(provider);
         String state = randomToken();
-        states.put(state, new PendingLogin(provider, appRedirect, Instant.now().plus(STATE_TTL)));
+        states.put(state, new PendingLogin(provider, appRedirect, challenge, Instant.now().plus(STATE_TTL)));
         String callback = callbackUrl(provider);
 
         if (client != null && client.configured()) {
@@ -100,7 +111,7 @@ public class OAuthWebLoginService {
                     : requireClient(provider).exchangeCode(code, callbackUrl(provider), state);
             TokenResponse tokens = authService.loginWithSocialToken(provider, exchanged.token(), exchanged.refreshToken());
             String ticket = randomToken();
-            tickets.put(ticket, new IssuedTicket(tokens, Instant.now().plus(TICKET_TTL)));
+            tickets.put(ticket, new IssuedTicket(tokens, pending.challenge(), Instant.now().plus(TICKET_TTL)));
             return withParam(pending.appRedirect(), "ticket", ticket);
         } catch (BusinessException e) {
             log.info("소셜 웹 로그인 실패 provider={} code={}", provider, e.getErrorCode());
@@ -108,11 +119,11 @@ public class OAuthWebLoginService {
         }
     }
 
-    /** 1회용 ticket 을 토큰으로 교환 (재사용·만료 시 401) */
-    public TokenResponse exchange(String ticket) {
+    /** 1회용 ticket 을 토큰으로 교환 (재사용·만료·확인값 불일치 시 401) */
+    public TokenResponse exchange(String ticket, String verifier) {
         removeExpired();
         IssuedTicket issued = ticket == null ? null : tickets.remove(ticket);
-        if (issued == null || issued.expired()) {
+        if (issued == null || issued.expired() || !issued.startedWith(verifier)) {
             throw new BusinessException(ErrorCode.INVALID_OAUTH_TICKET);
         }
         return issued.tokens();
@@ -174,19 +185,33 @@ public class OAuthWebLoginService {
         tickets.values().removeIf(IssuedTicket::expired);
     }
 
+    private static String sha256Hex(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static String randomToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private record PendingLogin(AuthProvider provider, String appRedirect, Instant expiresAt) {
+    private record PendingLogin(AuthProvider provider, String appRedirect, String challenge, Instant expiresAt) {
         boolean expired() {
             return Instant.now().isAfter(expiresAt);
         }
     }
 
-    private record IssuedTicket(TokenResponse tokens, Instant expiresAt) {
+    private record IssuedTicket(TokenResponse tokens, String challenge, Instant expiresAt) {
+        boolean startedWith(String verifier) {
+            if (challenge == null) return true;
+            return verifier != null && MessageDigest.isEqual(
+                    sha256Hex(verifier).getBytes(StandardCharsets.US_ASCII), challenge.getBytes(StandardCharsets.US_ASCII));
+        }
+
         boolean expired() {
             return Instant.now().isAfter(expiresAt);
         }

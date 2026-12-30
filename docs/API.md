@@ -48,18 +48,22 @@
 - `GET /users/me/posts`
 - `GET /products`, `GET /products/{id}`
 - `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{id}`, `DELETE /cart/items/{id}`
-- `POST /orders`, `GET /orders`, `GET /orders/{orderNo}`
+- `POST /orders`, `GET /orders`, `GET /orders/{orderNo}` (자체 판매를 하지 않는 동안 주문 생성과 결제 승인은 403 `ORDERS_NOT_AVAILABLE`)
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
 - `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
-- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건)
+- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `/admin/posts|comments/{id}/visibility`, `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건), `POST /admin/photos/metadata-cleanup`(`{cursor, apply}` → `{checked, found, failed, nextCursor}`. 예전 사진의 숨은 정보 확인·정리를 10장씩, `nextCursor` 가 null 일 때까지 이어서 호출)
 
 커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 위치 권한이 없거나 동네를 못 찾으면(404) 동네 설정 화면(`RegionPickerScreen`)에서 시/도 → 시/군/구 → 동을 직접 고른다. 직접 고른 동네는 '직접 선택'으로 표시된다. 서버는 PostGIS 행정동 경계 테이블 `admin_dong`(Flyway V22, 데이터는 `scripts/import_admin_dong.sh`)에서 `ST_Contains` 로 행정동을 찾는다. PostgreSQL 이 아닌 테스트(H2)에서는 예시 동네를 쓴다. 앱은 좌표를 URL 에 싣지 않도록 동네 저장에 `PUT` 본문을 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하면 위치로 인증한 동네가 지워지고(직접 고른 동네는 남음), 탈퇴하면 동네도 지워진다.
+
+사진을 올리면 서버가 파일 내용으로 실제 사진(JPEG·PNG·WebP·HEIC)인지 확인하고, 촬영 위치·기기 같은 숨은 정보를 지운 뒤 저장한다(방향은 유지, 다시 압축하지 않음, `ImageSanitizer`). 사진이 아니면 400 `UNSUPPORTED_IMAGE_TYPE` 이다. 그 전에 올라온 사진은 설정 → 운영 관리 → 사용 현황 → 사진 속 숨은 정보에서 확인하고 정리한다.
+
+이메일 로그인을 여러 번 틀리면 429 `LOGIN_TOO_MANY_ATTEMPTS` 와 남은 시간(최대 10분)을 돌려준다. 로그인을 시도한 곳과 이메일을 함께 세므로 다른 사람이 틀려도 본인은 보통 막히지 않는다.
 
 게시글 사진은 글쓰기 화면에서 고른 사진을 등록할 때 `POST /posts/images` 로 한 장씩 올리고, 받은 `key` 를 순서대로 `imageKeys` 에 넣어 글을 등록·수정한다. 응답의 `imageUrls`·`thumbnailUrl` 은 1시간 유효한 서명 URL 이고, 수정 화면은 상세의 `imageKeys` 를 그대로 돌려보내 기존 사진을 유지한다. 다른 글에 이미 붙은 key 나 형식이 틀린 key 는 `INVALID_POST_IMAGE` 로 거부하며, 사진을 빼거나 글을 지우면 파일은 DB 변경이 확정된 뒤 정리한다.
 
 반려견 사진을 업로드하면 서버가 파일 키를 보관하고 `profileImageUrl`에 유효 기간이 있는 서명 URL을 반환한다. 사진을 교체하거나 반려견을 삭제하면 기존 파일은 DB 변경이 확정된 뒤 정리한다.
 
-소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
+소셜 로그인(카카오·구글)은 서버 웹 로그인 방식이다. `authService.socialLogin` 이 `expo-web-browser` 로 `/auth/oauth/{provider}/start` 를 열고, 서버가 앱 주소(`dangsanchaek://auth/callback`, Expo Go 는 `exp://…/--/auth/callback`, 웹은 `/auth/callback`)로 붙여 준 1회용 `ticket` 을 `POST /auth/oauth/exchange` 로 토큰과 바꾼다. 시작할 때 확인값의 해시(`challenge`)를, 교환할 때 원본(`verifier`)을 보내 로그인을 시작한 앱만 끝낼 수 있다(`loginProof.ts`). 확인값이 없는 1.1.0 이하 앱도 당분간 받는다. 자세한 흐름과 콘솔 설정은 `backend/README.md` 참고.
 
 Apple 로그인은 iOS 에서만 보이며 웹 로그인 창을 쓰지 않는다. `authService.appleLogin` 이 `expo-apple-authentication` 으로 받은 값을 `POST /auth/social/apple` 에 `{ token: identityToken, nickname, authorizationCode }` 로 보낸다. iOS 전용 코드는 `appleSignIn.ios.ts`, `AppleLoginButton.ios.tsx` 에만 두고, 다른 플랫폼 파일은 아무것도 하지 않는다.
 

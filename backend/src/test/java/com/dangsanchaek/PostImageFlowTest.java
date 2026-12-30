@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.support.TestImages;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PostImageFlowTest {
 
     private static final String SEONGSU = "{\"latitude\":37.5446,\"longitude\":127.0447}";
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 4, 5, 6};
+    private static final byte[] JPEG = TestImages.plain("jpg", 0x00AA00);
 
     @Autowired
     MockMvc mvc;

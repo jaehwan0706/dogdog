@@ -1,5 +1,6 @@
 package com.dangsanchaek.auth.controller;
 
+import com.dangsanchaek.common.ClientIp;
 import com.dangsanchaek.auth.dto.AuthDtos.AvailabilityResponse;
 import com.dangsanchaek.auth.dto.AuthDtos.LoginRequest;
 import com.dangsanchaek.auth.dto.AuthDtos.LogoutRequest;
@@ -15,6 +16,7 @@ import com.dangsanchaek.auth.service.AuthService;
 import com.dangsanchaek.auth.service.EmailVerificationService;
 import com.dangsanchaek.auth.service.TokenService;
 import com.dangsanchaek.push.service.PushService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -60,8 +62,8 @@ public class AuthController {
 
     /** 이메일 로그인 */
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, ClientIp.of(http));
     }
 
     /** 소셜 로그인/자동가입: provider = kakao | google | naver | apple */

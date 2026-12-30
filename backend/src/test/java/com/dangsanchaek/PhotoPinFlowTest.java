@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.support.TestImages;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class PhotoPinFlowTest {
 
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
+    private static final byte[] JPEG = TestImages.plain("jpg", 0xAA0000);
 
     @Autowired
     MockMvc mvc;

@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.support.TestImages;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class DogProfilePhotoFlowTest {
 
-    private static final byte[] FIRST_IMAGE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1};
-    private static final byte[] SECOND_IMAGE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 2};
+    private static final byte[] FIRST_IMAGE = TestImages.plain("jpg", 0xAA0000);
+    private static final byte[] SECOND_IMAGE = TestImages.plain("jpg", 0x00AA00);
 
     @Autowired
     MockMvc mvc;

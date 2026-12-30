@@ -23,10 +23,11 @@ public class OAuthWebController {
 
     private final OAuthWebLoginService webLoginService;
 
-    /** provider = kakao | naver | google, redirect = 로그인 후 돌아갈 앱 주소 */
+    /** provider = kakao | naver | google, redirect = 로그인 후 돌아갈 앱 주소, challenge = 앱이 만든 확인값의 SHA-256 */
     @GetMapping("/{provider}/start")
-    public ResponseEntity<Void> start(@PathVariable String provider, @RequestParam String redirect) {
-        return ResponseEntity.status(HttpStatus.FOUND).location(webLoginService.start(provider, redirect)).build();
+    public ResponseEntity<Void> start(@PathVariable String provider, @RequestParam String redirect,
+                                      @RequestParam(required = false) String challenge) {
+        return ResponseEntity.status(HttpStatus.FOUND).location(webLoginService.start(provider, redirect, challenge)).build();
     }
 
     @GetMapping("/{provider}/callback")
@@ -40,6 +41,6 @@ public class OAuthWebController {
 
     @PostMapping("/exchange")
     public TokenResponse exchange(@Valid @RequestBody OAuthTicketRequest request) {
-        return webLoginService.exchange(request.ticket());
+        return webLoginService.exchange(request.ticket(), request.verifier());
     }
 }
