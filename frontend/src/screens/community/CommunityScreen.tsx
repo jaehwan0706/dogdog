@@ -23,10 +23,10 @@ const filters: (PostCategory | undefined)[] = [undefined, 'FREE', 'WALK_MATE', '
 export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityHome'>) {
   const myRegion = useMyRegion();
   const region = myRegion.region;
-  // 관리자는 지역 상관없이 전체 글을 볼 수 있다 (기본: 전체 지역). 일반 회원은 내 동네가 속한 시만
   const isAdmin = useAuthSession()?.user.role === 'ADMIN';
-  const [allRegions, setAllRegions] = useState(true);
-  const showAll = isAdmin && allRegions;
+  // 내 동네 글과 전국 글을 나눠 본다. 회원의 전국은 전국 공개로 쓴 자유게시판 글, 관리자는 모든 지역의 모든 글 (기본)
+  const [countryWide, setCountryWide] = useState(isAdmin);
+  const freeOnly = countryWide && !isAdmin;
   const [category, setCategory] = useState<PostCategory | undefined>();
   // 자유게시판을 골랐을 때만 말머리로 한 번 더 고를 수 있다
   const [topic, setTopic] = useState<PostTopic | undefined>();
@@ -34,26 +34,27 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
     setCategory(value);
     setTopic(undefined);
   };
+  const selectScope = (value: boolean) => {
+    if (value === countryWide) return;
+    setCountryWide(value);
+    selectCategory(undefined);
+  };
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   // 동네를 설정해야 목록을 불러온다 (서버는 내 동네 범위(반경) 안의 글을 준다. 당근마켓처럼 가까운 다른 동네 글도 섞여 보인다)
   const posts = useAsyncData(
     async () => {
-      if (showAll) return communityService.getPosts({ scope: 'ALL', category, topic, keyword });
+      if (countryWide) return communityService.getPosts({ scope: isAdmin ? 'ALL' : 'COUNTRY', category: isAdmin ? category : 'FREE', topic, keyword });
       if (!region) return null;
       try {
-        const nearby = await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
-        // 가까운 글이 하나도 없으면 전국의 자유게시판 글을 대신 보여준다 (모집 글은 만날 수 있는 거리의 글만 의미가 있어 제외)
-        if (nearby.content.length > 0 || (category && category !== 'FREE')) return nearby;
-        const country = await communityService.getPosts({ scope: 'COUNTRY', category: 'FREE', topic, keyword }).catch(() => null);
-        return country?.content.length ? { ...country, fromCountry: true } : nearby;
+        return await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
       } catch (e) {
         // 다른 화면/기기에서 동네가 지워졌으면 오류 대신 재설정 화면으로 복귀한다.
         if (e instanceof ApiError && e.code === 'REGION_REQUIRED') void myRegion.reload();
         throw e;
       }
     },
-    [showAll, region?.code, myRegion.radiusKm, category, topic, keyword],
+    [countryWide, isAdmin, countryWide ? null : region?.code, countryWide ? null : myRegion.radiusKm, category, topic, keyword],
   );
 
   // 현재 위치로 다시 설정하거나 직접 고르는 화면
@@ -74,7 +75,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
     }
     confirmAction({
       title: '동네를 먼저 설정해 주세요',
-      message: '글은 내 동네 이웃에게 먼저 보여요. 자유게시판 글은 가까운 글이 없는 다른 지역 회원에게도 보일 수 있어요. 현재 위치로 동네를 설정할까요?',
+      message: '글에는 내 동네(시·구) 이름이 함께 표시돼요. 현재 위치로 동네를 설정할까요?',
       confirmText: '현재 위치로 설정',
       onConfirm: async () => {
         if (await setFromLocation()) navigation.navigate('PostWrite');
@@ -86,10 +87,12 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   useReloadOnFocus(posts.reload);
 
   // 글이 없을 때 한 단계씩 넓혀 볼 수 있는 다음 거리. 이미 가장 넓으면 없음
-  const widerRadius = showAll || !region ? undefined : REGION_RADIUS_PRESETS_KM.find((km) => km > (myRegion.radiusKm ?? 5));
+  const widerRadius = countryWide || !region ? undefined : REGION_RADIUS_PRESETS_KM.find((km) => km > (myRegion.radiusKm ?? 5));
 
   const items = posts.data?.content ?? [];
-  const fromCountry = posts.data !== null && 'fromCountry' in posts.data;
+  // 내 동네에 자유게시판 글이 없으면 전국 글로 바로 갈 수 있게 한다 (모집 글은 전국에 없다)
+  const canSeeCountry = !countryWide && (category === undefined || category === 'FREE');
+  const countryLabel = isAdmin ? '전체 지역' : '전국';
 
   return (
     <Screen
@@ -104,19 +107,28 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       )}
     >
       <NoticeBanner isAdmin={isAdmin} onPress={() => navigation.navigate('NoticeList')} />
-      {isAdmin ? (
-        <View style={styles.adminScope}>
-          <Text style={styles.adminLabel}>관리자</Text>
-          {([true, false] as const).map((all) => (
-            <Pressable key={String(all)} accessibilityLabel={all ? '전체 지역 글 보기' : '내 동네 글 보기'} accessibilityRole="button" accessibilityState={{ selected: allRegions === all }} onPress={() => setAllRegions(all)} style={[styles.topic, allRegions === all && styles.topicActive]}>
-              <Text style={[styles.topicText, allRegions === all && styles.topicTextActive]}>{all ? '전체 지역' : '내 동네'}</Text>
-            </Pressable>
-          ))}
+      <View style={styles.scopeRow}>
+        <View accessibilityRole="tablist" style={styles.scope}>
+          {[false, true].map((value) => {
+            const selected = countryWide === value;
+            const label = value ? countryLabel : region ? `${region.city} ${myRegion.radiusKm ?? 5}km` : '내 동네';
+            return (
+              <Pressable key={String(value)} accessibilityLabel={value ? `${countryLabel} 글 보기` : `내 동네 글 보기 (${label})`} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => selectScope(value)} style={[styles.scopeItem, selected && styles.scopeActive]}>
+                <Text numberOfLines={1} style={[styles.scopeText, selected && styles.scopeTextActive]}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
-      ) : null}
-      {myRegion.loading || myRegion.loadError ? (
+        {region ? (
+          <Pressable accessibilityLabel={`동네 설정. 지금은 ${region.city} 반경 ${myRegion.radiusKm ?? 5}km${myRegion.verified ? '' : ' (직접 선택)'}`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionAction, pressed && styles.pressed]}>
+            {/* 지도 앱의 '내 위치' 버튼과 같은 모양 (가운데가 채워진 조준선) */}
+            <MaterialCommunityIcons name="crosshairs-gps" size={20} color={colors.orange} />
+          </Pressable>
+        ) : null}
+      </View>
+      {!countryWide && (myRegion.loading || myRegion.loadError) ? (
         <LoadState loading={myRegion.loading} error={myRegion.loadError} onRetry={myRegion.reload} />
-      ) : !region && !showAll ? (
+      ) : !region && !countryWide ? (
         <View style={styles.regionSetup}>
           <View style={styles.emptyIcon}>
             <Ionicons name="location-outline" size={24} color={colors.orange} />
@@ -126,22 +138,10 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           {myRegion.settingError ? <Text style={styles.error}>{myRegion.settingError}</Text> : null}
           <AppButton icon="navigate-outline" disabled={myRegion.setting} label={myRegion.setting ? '동네 확인 중…' : '현재 위치로 동네 설정'} onPress={() => { void setFromLocation(); }} />
           <AppButton variant="ghost" icon="list-outline" disabled={myRegion.setting} label="동네 직접 선택" onPress={changeRegion} />
+          <AppButton variant="ghost" label={`동네 설정 없이 ${countryLabel} 글 보기`} onPress={() => selectScope(true)} />
         </View>
       ) : (
       <>
-      {/* 목록은 시 단위(동은 사용자가 적을 때 작성자가 특정될 수 있어 표시하지 않음). 누르면 동네 설정 화면 */}
-      {region && !showAll ? (
-      <Pressable accessibilityLabel={`내 동네 ${region.city} 반경 ${myRegion.radiusKm ?? 5}km${myRegion.verified ? '' : ' (직접 선택)'}, 눌러서 동네 다시 설정`} accessibilityRole="button" disabled={myRegion.setting} onPress={changeRegion} style={({ pressed }) => [styles.regionName, pressed && styles.pressed]}>
-        <Ionicons name="location" size={17} color={colors.orange} />
-        <Text style={styles.regionText} numberOfLines={1}>{myRegion.setting ? '동네 확인 중…' : region.city}</Text>
-        {myRegion.radiusKm ? <Text style={styles.radiusTag}>반경 {myRegion.radiusKm}km</Text> : null}
-        {myRegion.verified ? null : <Text style={styles.unverified}>직접 선택</Text>}
-        <View style={styles.regionAction}>
-          {/* 지도 앱의 '내 위치' 버튼과 같은 모양 (가운데가 채워진 조준선) */}
-          <MaterialCommunityIcons name="crosshairs-gps" size={15} color={colors.orange} />
-        </View>
-      </Pressable>
-      ) : null}
       {myRegion.settingError ? <Text style={styles.error}>{myRegion.settingError}</Text> : null}
       <View style={styles.search}>
         <Ionicons name="search-outline" size={19} color={colors.inkSoft} />
@@ -156,8 +156,9 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           value={keywordInput}
         />
       </View>
-      <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={selectCategory} />
-      {category === 'FREE' ? (
+      {/* 산책메이트·케어 품앗이는 직접 만나는 글이라 내 동네에서만 보인다 */}
+      {freeOnly ? null : <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={selectCategory} />}
+      {freeOnly || category === 'FREE' ? (
         <View style={styles.filters}>
           {[undefined, ...topics].map((value) => (
             <Pressable key={value ?? 'ALL'} accessibilityLabel={`말머리 ${value ? topicLabel[value] : '전체'}`} accessibilityRole="button" accessibilityState={{ selected: topic === value }} onPress={() => setTopic(value)} style={[styles.topic, topic === value && styles.topicActive]}>
@@ -169,11 +170,6 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
-            {fromCountry && region ? (
-              <View style={styles.countryNotice}>
-                <Text style={styles.countryText}>{region.city} 반경 {myRegion.radiusKm ?? 5}km에는 {keyword ? '검색 결과가' : '아직 글이'} 없어서 전국 자유게시판 글을 보여드려요.</Text>
-              </View>
-            ) : null}
             {/* 반경 안에는 다른 동네 글도 섞여 보이므로 항상 동네(시)를 함께 보여준다 */}
             {items.map((post) => <PostCard key={post.id} post={post} showRegion onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
@@ -181,9 +177,10 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         : posts.loading || posts.error
           ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
           : <>
-            <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : showAll || !region ? '아직 어느 지역에도 글이 없어요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />
-            {widerRadius ? <AppButton disabled={myRegion.radiusSaving} label={myRegion.radiusSaving ? '넓히는 중…' : `반경 ${widerRadius}km로 넓혀 보기`} onPress={() => { void myRegion.setRadius(widerRadius); }} /> : null}
-            {keyword ? null : <AppButton variant={widerRadius ? 'ghost' : 'primary'} label="첫 글 쓰기" onPress={write} />}
+            <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : countryWide || !region ? (isAdmin ? '아직 어느 지역에도 글이 없어요.' : '전국 보호자에게 첫 이야기를 들려주세요.') : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />
+            {canSeeCountry ? <AppButton label={`${countryLabel} 글 보기`} onPress={() => selectScope(true)} /> : null}
+            {widerRadius ? <AppButton variant={canSeeCountry ? 'ghost' : 'primary'} disabled={myRegion.radiusSaving} label={myRegion.radiusSaving ? '넓히는 중…' : `반경 ${widerRadius}km로 넓혀 보기`} onPress={() => { void myRegion.setRadius(widerRadius); }} /> : null}
+            {keyword ? null : <AppButton variant={canSeeCountry || widerRadius ? 'ghost' : 'primary'} label="첫 글 쓰기" onPress={write} />}
           </>}
       </>
       )}
@@ -196,13 +193,13 @@ const styles = StyleSheet.create({
   emptyIcon: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 50, justifyContent: 'center', width: 50 },
   emptyTitle: { ...typography.heading, color: colors.ink, textAlign: 'center' },
   emptyText: { ...typography.body, color: colors.inkSoft, textAlign: 'center' },
-  regionName: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 4, maxWidth: '100%', minHeight: 40 },
-  regionText: { ...typography.heading, color: colors.ink, flexShrink: 1 },
-  adminScope: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  adminLabel: { ...typography.caption, backgroundColor: colors.ink, borderRadius: radius.sm, color: colors.white, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
-  unverified: { ...typography.caption, backgroundColor: colors.ivorySoft, borderRadius: radius.sm, color: colors.inkSoft, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
-  radiusTag: { ...typography.caption, backgroundColor: colors.orangeTint, borderRadius: radius.sm, color: colors.orangeDeep, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
-  regionAction: { alignItems: 'center', backgroundColor: colors.ivorySoft, borderRadius: radius.pill, height: 26, justifyContent: 'center', marginLeft: 2, width: 26 },
+  scopeRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
+  scope: { backgroundColor: colors.orangeTint, borderRadius: radius.pill, flex: 1, flexDirection: 'row', padding: 3 },
+  scopeItem: { alignItems: 'center', borderRadius: radius.pill, flex: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.sm },
+  scopeActive: { backgroundColor: colors.orange },
+  scopeText: { ...typography.label, color: colors.orangeDeep },
+  scopeTextActive: { color: colors.white, fontWeight: '700' },
+  regionAction: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
   search: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
   searchInput: { ...typography.body, color: colors.ink, flex: 1, minHeight: 44, paddingVertical: spacing.sm },
@@ -212,8 +209,6 @@ const styles = StyleSheet.create({
   topicText: { ...typography.label, color: colors.inkSoft, fontSize: 13, lineHeight: 18 },
   topicTextActive: { color: colors.white },
   feed: { gap: spacing.sm },
-  countryNotice: { backgroundColor: colors.orangeTint, borderRadius: radius.md, padding: spacing.md },
-  countryText: { ...typography.label, color: colors.orangeDeep, fontWeight: '400' },
   write: { alignItems: 'center', backgroundColor: colors.orange, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   writeText: { ...typography.label, color: colors.white, fontSize: 13, lineHeight: 18 },
   pressed: { opacity: 0.75 },

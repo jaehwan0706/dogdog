@@ -91,6 +91,7 @@ public class PostService {
                 .region(region)
                 .category(request.category())
                 .topic(request.topic())
+                .nationwide(Boolean.TRUE.equals(request.nationwide()))
                 .title(request.title().strip())
                 .content(request.content())
                 .imageKeys(imageKeys)
@@ -109,7 +110,7 @@ public class PostService {
     /**
      * 목록 조회: 로그인한 회원이 설정한 동네 기준 반경(scope 생략 시 NEARBY), 시(CITY), 행정동(DONG)의 글만.
      * 비로그인이거나 동네가 없으면 REGION_REQUIRED (동네 설정 화면이 없는 예전 앱은 업데이트 안내를 보게 된다).
-     * COUNTRY 는 지역 조건 없이 자유게시판 글만 (로그인 필요).
+     * COUNTRY 는 지역 조건 없이 전국 공개 자유게시판 글만 (로그인 필요).
      * ALL 은 관리자만: 지역 조건 없이 전체 글 (관리자가 아니면 FORBIDDEN).
      */
     @Transactional(readOnly = true)
@@ -132,7 +133,7 @@ public class PostService {
             else regionCodes = regionDirectory.nearbyCodes(region.getCode(), userRegionService.findRadiusKm(viewerId));
         }
         String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, regionCodes, category, topic, recruitStatus, kw, pageable);
+        Page<Post> page = postRepository.search(viewerId, regionCode, cityCode, regionCodes, scope == PostRegionScope.COUNTRY, category, topic, recruitStatus, kw, pageable);
         return toSummaryPage(viewerId, page);
     }
 
@@ -168,6 +169,7 @@ public class PostService {
         Post post = getOwnPost(userId, postId);
         contentFilter.check(request.title(), request.content(), request.placeName());
         post.changeTopic(request.topic());
+        post.changeNationwide(request.nationwide());
         if (request.title() != null) post.changeTitle(request.title().strip());
         if (request.content() != null) post.changeContent(request.content());
         if (request.imageKeys() != null) {

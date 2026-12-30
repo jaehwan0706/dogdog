@@ -27,15 +27,18 @@ class UsabilityFlowTest extends PostLaunchTestSupport {
     private static final String SINAN = "{\"latitude\":36.8190,\"longitude\":127.1560}";
 
     @Test
-    void 전국_목록에는_자유게시판_글만_나온다() throws Exception {
+    void 전국_목록에는_전국_공개로_쓴_자유게시판_글만_나온다() throws Exception {
         Member author = signup();
         Member far = signup();
         call(put("/users/me/region"), author, SINAN).andExpect(status().isOk());
         call(put("/users/me/region"), far, SEONGSU).andExpect(status().isOk());
-        int free = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"title\":\"먼 동네 글\",\"content\":\"안녕하세요\"}")
+        int free = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"nationwide\":true,\"title\":\"먼 동네 글\",\"content\":\"안녕하세요\"}")
                 .andExpect(status().isCreated()));
+        // 공개 범위를 모르는 예전 앱의 글은 동네에만
+        int local = id(call(post("/posts"), author, "{\"category\":\"FREE\",\"title\":\"우리 동네 글\",\"content\":\"안녕하세요\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.nationwide").value(false)));
         int mate = id(call(post("/posts"), author, """
-                {"category":"WALK_MATE","title":"모집","content":"같이 걸어요","meetAt":"%s","maxParticipants":2}"""
+                {"category":"WALK_MATE","nationwide":true,"title":"모집","content":"같이 걸어요","meetAt":"%s","maxParticipants":2}"""
                 .formatted(at(1))).andExpect(status().isCreated()));
 
         fetch("/posts?size=50", far).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(0)));
@@ -44,6 +47,19 @@ class UsabilityFlowTest extends PostLaunchTestSupport {
                 .andExpect(jsonPath("$.content[?(@.category != 'FREE')]", hasSize(0)));
         fetch("/posts/" + free, far).andExpect(status().isOk());
         fetch("/posts/" + mate, far).andExpect(status().isNotFound());
+        fetch("/posts?scope=COUNTRY&size=50", far).andExpect(jsonPath("$.content[?(@.id == " + local + ")]", hasSize(0)));
+        fetch("/posts/" + local, far).andExpect(status().isNotFound());
+        // 전국 공개 글도 동네 목록에 함께 나온다
+        fetch("/posts?size=50", author).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(1)));
+        // 동네를 정하지 않은 회원도 전국 글은 볼 수 있다
+        fetch("/posts?scope=COUNTRY&size=50", signup()).andExpect(jsonPath("$.content[?(@.id == " + free + ")]", hasSize(1)));
+
+        // 작성자가 범위를 바꾸면 바로 반영된다
+        call(patch("/posts/" + local), author, "{\"nationwide\":true}").andExpect(jsonPath("$.nationwide").value(true));
+        fetch("/posts/" + local, far).andExpect(status().isOk());
+        call(patch("/posts/" + local), author, "{\"title\":\"제목만\"}").andExpect(jsonPath("$.nationwide").value(true));
+        call(patch("/posts/" + local), author, "{\"nationwide\":false}").andExpect(status().isOk());
+        fetch("/posts/" + local, far).andExpect(status().isNotFound());
         fetch("/posts?scope=COUNTRY&category=WALK_MATE", far).andExpect(status().isBadRequest());
         fetch("/posts?scope=COUNTRY", null).andExpect(status().isBadRequest());
         fetch("/posts/" + free, null).andExpect(status().isNotFound());
