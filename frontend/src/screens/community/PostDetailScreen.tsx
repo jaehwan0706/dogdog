@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { adminService } from '../../api/admin/adminService';
 import { communityService } from '../../api/community/communityService';
 import { moderationService } from '../../api/moderation/moderationService';
 import { AppButton } from '../../components/AppButton';
@@ -24,7 +25,9 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
   const comments = useAsyncData(() => communityService.getComments(postId), [postId]);
   const [commentInput, setCommentInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const myId = authStore.getSession()?.user.id;
+  const me = authStore.getSession()?.user;
+  const myId = me?.id;
+  const isAdmin = me?.role === 'ADMIN';
 
   // 버튼 연타로 같은 요청이 겹치지 않게 하고, 실패하면 서버 메시지를 띄움
   const run = async (action: () => Promise<void>) => {
@@ -81,6 +84,18 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
       await comments.reload();
     }) });
 
+  const adminDeletePost = () =>
+    confirmAction({ title: '관리자 권한으로 게시글을 삭제할까요?', message: '사진과 댓글도 함께 삭제되고 되돌릴 수 없어요.', confirmText: '삭제', destructive: true, onConfirm: () => run(async () => {
+      await adminService.deletePost(postId);
+      navigation.goBack();
+    }) });
+
+  const adminDeleteComment = (commentId: number) =>
+    confirmAction({ title: '관리자 권한으로 댓글을 삭제할까요?', message: '되돌릴 수 없어요.', confirmText: '삭제', destructive: true, onConfirm: () => run(async () => {
+      await adminService.deleteComment(commentId);
+      await comments.reload();
+    }) });
+
   // 작성자 차단: 이후 서버가 이 사용자의 글·댓글을 빼고 내려주므로 목록으로 돌아간다
   const blockAuthor = () =>
     confirmAction({
@@ -126,6 +141,11 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
         <Pressable accessibilityRole="button" accessibilityLabel="작성자 차단" hitSlop={8} onPress={blockAuthor}>
           <MaterialCommunityIcons name="account-cancel-outline" size={22} color={colors.inkSoft} />
         </Pressable>
+        {isAdmin ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="관리자 권한으로 게시글 삭제" hitSlop={8} onPress={adminDeletePost}>
+            <MaterialCommunityIcons name="trash-can-outline" size={22} color={colors.danger} />
+          </Pressable>
+        ) : null}
       </View>
     ) : undefined}>
       {!data ? <LoadState fill loading={post.loading} error={post.error} notFound={post.notFound} empty={!post.loading && !post.error} onBack={navigation.goBack} onRetry={post.reload} /> : (
@@ -161,7 +181,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
 
           <Text style={styles.sectionTitle}>댓글</Text>
           {comments.data && comments.data.length > 0
-            ? comments.data.map((comment) => <CommentItem key={comment.id} comment={comment} myId={myId} onDelete={deleteComment} onReport={reportComment} />)
+            ? comments.data.map((comment) => <CommentItem key={comment.id} comment={comment} myId={myId} onDelete={deleteComment} onAdminDelete={isAdmin ? adminDeleteComment : undefined} onReport={reportComment} />)
             : <LoadState loading={comments.loading} error={comments.error} empty emptyText="첫 댓글을 남겨보세요." onRetry={comments.reload} />}
           <View style={styles.commentBox}>
             <TextInput maxLength={500} multiline onChangeText={setCommentInput} placeholder="댓글을 입력하세요" placeholderTextColor={colors.inkFaint} style={styles.commentInput} value={commentInput} />
@@ -175,7 +195,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
   );
 }
 
-function CommentItem({ comment, myId, onDelete, onReport, reply = false }: { comment: Comment; myId?: number; onDelete: (id: number) => void; onReport: (comment: Comment) => void; reply?: boolean }) {
+function CommentItem({ comment, myId, onDelete, onAdminDelete, onReport, reply = false }: { comment: Comment; myId?: number; onDelete: (id: number) => void; onAdminDelete?: (id: number) => void; onReport: (comment: Comment) => void; reply?: boolean }) {
   const canReport = !comment.deleted && !comment.hidden && comment.author !== null && comment.author.id !== myId;
   return (
     <View style={reply && styles.reply}>
@@ -193,10 +213,16 @@ function CommentItem({ comment, myId, onDelete, onReport, reply = false }: { com
               <Text style={styles.commentDeleteText}>신고</Text>
             </Pressable>
           ) : null}
+          {/* 숨긴 댓글은 작성자가 비어 있어 신고 버튼이 없지만 관리자는 지울 수 있다 */}
+          {onAdminDelete && !comment.deleted && comment.author?.id !== myId ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="관리자 권한으로 댓글 삭제" hitSlop={8} onPress={() => onAdminDelete(comment.id)} style={!canReport && styles.commentDelete}>
+              <Text style={[styles.commentDeleteText, styles.adminDeleteText]}>삭제</Text>
+            </Pressable>
+          ) : null}
         </View>
         <Text style={[styles.commentBody, (comment.deleted || comment.hidden) && styles.commentDeleted]}>{comment.content}</Text>
       </AppCard>
-      {comment.replies.map((item) => <CommentItem key={item.id} comment={item} myId={myId} onDelete={onDelete} onReport={onReport} reply />)}
+      {comment.replies.map((item) => <CommentItem key={item.id} comment={item} myId={myId} onDelete={onDelete} onAdminDelete={onAdminDelete} onReport={onReport} reply />)}
     </View>
   );
 }
@@ -219,6 +245,7 @@ const styles = StyleSheet.create({
   commentTime: { color: colors.inkFaint, ...typography.caption },
   commentDelete: { marginLeft: 'auto' },
   commentDeleteText: { color: colors.inkFaint, ...typography.caption },
+  adminDeleteText: { color: colors.danger },
   commentBody: { color: colors.ink, marginTop: spacing.xs, ...typography.body },
   commentDeleted: { color: colors.inkFaint },
   commentBox: { alignItems: 'flex-end', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },

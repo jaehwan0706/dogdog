@@ -129,6 +129,7 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 | 관리자 | 👑 `GET /admin/reports?status=` · 👑 `PATCH /admin/reports/{id}` | 신고 목록, 처리 `{action: HIDE|SUSPEND|DISMISS, memo?}` (같은 대상 신고 일괄 처리) |
 | | 👑 `GET /admin/users?status=&keyword=` · 👑 `PATCH /admin/users/{id}/status` | 회원 검색, 이용정지/해제 `{status: SUSPENDED|ACTIVE}` (정지 시 로그인 불가 `USER_SUSPENDED`) |
 | | 👑 `PATCH /admin/posts/{id}/visibility` · 👑 `PATCH /admin/comments/{id}/visibility` | 게시글·댓글 숨김/해제 `{hidden}` |
+| | 👑 `DELETE /admin/posts/{id}` · 👑 `DELETE /admin/comments/{id}` | 게시글(사진·댓글 포함)·댓글 삭제. 검토 대기 신고는 조치 완료로 닫힘 |
 
 게시글 `category`: `FREE`(자유) / `WALK_MATE`(산책 친구 모집) / `CARE_SHARE`(케어 품앗이).
 모집글은 `meetAt`(미래 일시)·`maxParticipants` 필수, `placeName/latitude/longitude` 선택.

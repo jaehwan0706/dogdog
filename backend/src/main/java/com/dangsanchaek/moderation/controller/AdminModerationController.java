@@ -17,6 +17,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 관리자 신고 처리 · 회원 이용정지 · 게시글/댓글 숨김 (/admin/** 는 ADMIN 만 허용) */
+/** 관리자 신고 처리 · 회원 이용정지 · 게시글/댓글 숨김·삭제 (/admin/** 는 ADMIN 만 허용) */
 @RestController
 @RequestMapping("/admin")
 @RequiredArgsConstructor
@@ -65,6 +66,19 @@ public class AdminModerationController {
     @PatchMapping("/posts/{postId}/visibility")
     public ResponseEntity<Void> postVisibility(@PathVariable Long postId, @Valid @RequestBody VisibilityRequest request) {
         moderationService.setPostHidden(postId, request.hidden());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 되돌릴 수 없는 삭제. 되돌릴 수 있어야 하면 visibility 로 숨긴다 */
+    @DeleteMapping("/posts/{postId}")
+    public ResponseEntity<Void> deletePost(@LoginUser Long adminId, @PathVariable Long postId) {
+        reportService.deletePost(adminId, postId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/comments/{commentId}")
+    public ResponseEntity<Void> deleteComment(@LoginUser Long adminId, @PathVariable Long commentId) {
+        reportService.deleteComment(adminId, commentId);
         return ResponseEntity.noContent().build();
     }
 

@@ -178,8 +178,18 @@ public class PostService {
 
     @Transactional
     public void delete(Long userId, Long postId) {
-        // 댓글/좋아요/참여 내역/사진 목록은 DB FK(ON DELETE CASCADE)로 함께 삭제된다. 사진 파일은 커밋 뒤에 지운다
-        Post post = getOwnPost(userId, postId);
+        delete(getOwnPost(userId, postId));
+    }
+
+    /** 관리자 삭제: 작성자가 아니어도, 숨긴 글이어도 지운다. 권한은 /admin/** 에서 확인한다 */
+    @Transactional
+    public void deleteByAdmin(Long postId) {
+        delete(postRepository.findWithAuthorById(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND)));
+    }
+
+    // 댓글/좋아요/참여 내역/사진 목록은 DB FK(ON DELETE CASCADE)로 함께 삭제된다. 사진 파일은 커밋 뒤에 지운다
+    private void delete(Post post) {
         List<String> imageKeys = List.copyOf(post.getImageKeys());
         postRepository.delete(post);
         afterCommit(() -> deleteImageFiles(imageKeys));
