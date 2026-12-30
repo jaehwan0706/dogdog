@@ -82,7 +82,8 @@ export function SettingsScreen({ navigation, showAdmin }: ProfileScreenProps<'Se
       </Section>
 
       <Section title="정보">
-        <SettingsRow icon="shield-outline" title="개인정보처리방침" onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} />
+        <SettingsRow icon="document-outline" title="이용약관" onPress={() => navigation.navigate('LegalDocument', { doc: 'terms' })} />
+        <SettingsRow icon="shield-outline" title="개인정보처리방침" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} />
         <SettingsRow icon="map-outline" title="위치기반서비스 이용약관" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'location-terms' })} />
         <SettingsRow icon="information-circle-outline" title="계정 삭제 안내" separated onPress={() => navigation.navigate('LegalDocument', { doc: 'account-deletion' })} />
         <SettingsRow icon="mail-outline" title="문의하기" description={CONTACT_EMAIL} separated onPress={contact} />

@@ -13,7 +13,7 @@ import { Screen } from '../../components/Screen';
 import { FacilityDetailSheet } from '../../components/map/FacilitySheets';
 import { NaverWebMap } from '../../components/map/NaverWebMap';
 import type { MapMoveTo, MapViewport } from '../../components/map/naverMapCommon';
-import { PhotoPinCreateSheet } from '../../components/map/PhotoPinSheets';
+import { PhotoPinCreateSheet, Sheet } from '../../components/map/PhotoPinSheets';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { FACILITY_NOTICE_TEXT, useFacilitiesInView } from '../../hooks/useFacilitiesInView';
 import { syncWalkReminder } from '../../hooks/useWalkReminderSync';
@@ -34,6 +34,8 @@ import { pickPhoto, type PhotoSource } from '../../utils/pickPhoto';
 // 지도 확대 수준 (시작 위치는 지난번 내 위치, 없으면 서울시청 — useStartCamera)
 const MAP_ZOOM = 16;
 const KEEP_AWAKE_TAG = 'walk-recording';
+// 이보다 짧게 걸었으면 실수로 시작한 산책일 수 있어 저장할지 묻는다
+const SHORT_WALK_METERS = 50;
 // 안내선을 닫을 때 지도에서 지우려고 빈 배열을 보냄 (매번 새 배열이면 다시 그리므로 상수)
 const EMPTY_GUIDE: { latitude: number; longitude: number }[] = [];
 // 산책 중에는 지도가 내 위치를 따라 계속 움직이므로, 이만큼 이동했을 때만 친화시설을 다시 조회
@@ -88,6 +90,8 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
 
   // 종료(→ 결과 화면)·취소(→ 이전 화면)가 끝나 화면을 떠나는 중이면 뒤로가기를 막지 않는다
   const [leaving, setLeaving] = useState<{ to: 'result'; walkId: number } | { to: 'back' } | null>(null);
+  // 거의 걷지 않고 끝내려 할 때 저장할지 묻는 창
+  const [askingShort, setAskingShort] = useState(false);
   const busy = recorder.phase === 'ending';
   const cancelBeforeStart = () => {
     if (recorder.cancelStart()) setLeaving({ to: 'back' });
@@ -120,7 +124,11 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
     else navigation.goBack();
   }, [leaving, navigation]);
 
-  const askFinish = () =>
+  const askFinish = () => {
+    if (recorder.distanceMeters < SHORT_WALK_METERS) {
+      setAskingShort(true);
+      return;
+    }
     confirmAction({
       title: '산책을 마칠까요?',
       message: `${formatDistance(recorder.distanceMeters)} · ${formatClock(recorder.elapsedSeconds)} 걸었어요.`,
@@ -128,6 +136,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
       cancelText: '계속 걷기',
       onConfirm: finish,
     });
+  };
 
   const askDiscard = () =>
     confirmAction({
@@ -317,6 +326,13 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
       )}
 
       <PhotoPinCreateSheet photo={draft?.photo ?? null} saving={savingPin} onCancel={() => setDraft(null)} onSave={savePhotoPin} />
+      <Sheet visible={askingShort && recorder.phase === 'recording'} onClose={() => setAskingShort(false)}>
+        <Text accessibilityRole="header" style={styles.shortTitle}>아직 {formatDistance(recorder.distanceMeters)}만 걸었어요</Text>
+        <Text style={styles.shortBody}>저장하지 않으면 이번 산책의 경로와 시간은 지워져요. 남긴 사진 핀은 지도에 그대로 남아요.</Text>
+        <AppButton label="계속 걷기" onPress={() => setAskingShort(false)} />
+        <AppButton label="저장하지 않고 끝내기" variant="secondary" onPress={() => { setAskingShort(false); discard(); }} />
+        <AppButton label="그래도 저장하기" variant="ghost" onPress={() => { setAskingShort(false); finish(); }} />
+      </Sheet>
       <FacilityDetailSheet facilityId={selectedFacilityId} onClose={() => setSelectedFacilityId(null)} />
     </Screen>
     </View>
@@ -481,6 +497,8 @@ function CountdownFrame({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  shortTitle: { ...typography.heading, color: colors.ink },
+  shortBody: { ...typography.body, color: colors.inkSoft },
   trackingNotice: { ...typography.caption, color: colors.inkSoft, textAlign: 'center' },
   page: { flex: 1, backgroundColor: colors.ivory },
   selectionScreen: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, backgroundColor: colors.ivory },

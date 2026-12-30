@@ -67,7 +67,7 @@ public class FacilityService {
     }
 
     public FacilityDetailResponse getDetail(Long id) {
-        return facilityRepository.findById(id)
+        return facilityRepository.findByIdAndHiddenFalse(id)
                 .map(FacilityDetailResponse::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FACILITY_NOT_FOUND));
     }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { adminService } from '../../api/admin/adminService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
@@ -46,13 +46,27 @@ function ReportList({ status }: { status: ReportStatus }) {
 
   const resolve = (report: AdminReport, action: ReportAction) =>
     confirmAction({
-      title: actionText[action].confirm,
+      title: report.targetType === 'FACILITY' && action === 'HIDE' ? '이 시설을 숨길까요? 지도와 검색에 나오지 않게 돼요.' : actionText[action].confirm,
       message: report.targetReportCount > 1 ? `같은 대상의 신고 ${report.targetReportCount}건이 함께 처리돼요.` : undefined,
       confirmText: actionText[action].label,
       destructive: action !== 'DISMISS',
       onConfirm: async () => {
         try {
           await adminService.resolveReport(report.id, action);
+          await reports.reload();
+        } catch (e) {
+          notify('처리하지 못했어요', e instanceof Error ? e.message : undefined);
+        }
+      },
+    });
+
+  const showFacility = (report: AdminReport) =>
+    confirmAction({
+      title: '이 시설을 지도에 다시 보이게 할까요?',
+      confirmText: '다시 보이기',
+      onConfirm: async () => {
+        try {
+          await adminService.setFacilityHidden(report.targetId, false);
           await reports.reload();
         } catch (e) {
           notify('처리하지 못했어요', e instanceof Error ? e.message : undefined);
@@ -91,7 +105,7 @@ function ReportList({ status }: { status: ReportStatus }) {
                 <>
                   <Text style={styles.preview} numberOfLines={3}>{report.target.preview}</Text>
                   <Text style={styles.meta}>
-                    작성자 {report.target.authorNickname}
+                    {report.targetType === 'FACILITY' ? '친화시설' : `작성자 ${report.target.authorNickname}`}
                     {report.target.authorStatus === 'SUSPENDED' ? ' · 이용정지됨' : ''}
                     {report.target.hidden ? ' · 숨김 처리됨' : ''}
                   </Text>
@@ -108,7 +122,13 @@ function ReportList({ status }: { status: ReportStatus }) {
                   <View style={styles.flex}><AppButton label="문제 없음" variant="ghost" onPress={() => resolve(report, 'DISMISS')} /></View>
                 </View>
               ) : report.adminMemo ? <Text style={styles.meta}>메모: {report.adminMemo}</Text> : null}
-              {report.targetType !== 'USER' && report.target.exists ? (
+              {report.targetType === 'FACILITY' && report.target.exists ? (
+                <View style={styles.actions}>
+                  <View style={styles.flex}><AppButton label="네이버 지도에서 확인" variant="ghost" onPress={() => Linking.openURL(`https://map.naver.com/p/search/${encodeURIComponent((report.target.preview ?? '').replace(' · ', ' '))}`)} /></View>
+                  {report.target.hidden ? <View style={styles.flex}><AppButton label="다시 보이기" variant="ghost" onPress={() => showFacility(report)} /></View> : null}
+                </View>
+              ) : null}
+              {(report.targetType === 'POST' || report.targetType === 'COMMENT') && report.target.exists ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={`${reportTargetLabel[report.targetType]} 삭제`} hitSlop={8} onPress={() => remove(report)} style={styles.remove}>
                   <Text style={styles.removeText}>삭제</Text>
                 </Pressable>

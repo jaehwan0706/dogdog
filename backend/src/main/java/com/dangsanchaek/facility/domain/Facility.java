@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 
 /**
- * 반려동물 동반 가능 시설 (공공데이터, 읽기 전용).
+ * 반려동물 동반 가능 시설 (공공데이터, 숨김 여부만 바뀐다).
  * 데이터는 FacilityDataLoader 가 JDBC 로 한꺼번에 넣으므로 엔티티에는 생성 메서드를 두지 않는다.
  */
 @Getter
@@ -82,6 +82,14 @@ public class Facility {
 
     @Column(name = "source_updated_at")
     private LocalDate sourceUpdatedAt;
+
+    /** 폐업 등으로 신고돼 관리자가 숨긴 시설. 지도·검색·즐겨찾기·코스 안내에서 뺀다 */
+    @Column(nullable = false)
+    private boolean hidden;
+
+    public void changeHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
 
     /** 도로명주소가 없으면 지번주소 */
     public String getAddress() {

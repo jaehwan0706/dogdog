@@ -24,7 +24,7 @@ public final class ModerationDtos {
     // ===================== 사용자: 신고 =====================
 
     public record ReportCreateRequest(
-            @NotNull(message = "신고 대상 종류를 선택해 주세요. (POST, COMMENT, USER)") ReportTargetType targetType,
+            @NotNull(message = "신고 대상 종류를 선택해 주세요. (POST, COMMENT, USER, FACILITY)") ReportTargetType targetType,
             @NotNull(message = "신고 대상이 필요합니다.") Long targetId,
             @NotNull(message = "신고 사유를 선택해 주세요.") ReportReason reason,
             @Size(max = 500, message = "상세 사유는 500자 이하여야 합니다.") String detail
@@ -47,9 +47,9 @@ public final class ModerationDtos {
     // ===================== 관리자: 신고 처리 =====================
 
     public enum ReportAction {
-        /** 게시글·댓글 숨김 (USER 신고에는 사용 불가) */
+        /** 게시글·댓글·시설 숨김 (USER 신고에는 사용 불가) */
         HIDE,
-        /** 대상 작성자(또는 신고된 사용자) 이용정지 */
+        /** 대상 작성자(또는 신고된 사용자) 이용정지 (FACILITY 신고에는 사용 불가) */
         SUSPEND,
         /** 문제 없음 */
         DISMISS
@@ -63,7 +63,7 @@ public final class ModerationDtos {
 
     /**
      * 신고 대상 요약. 대상이 지워졌으면 exists=false.
-     * preview: 게시글 제목/댓글 내용/사용자 닉네임, hidden: 관리자 숨김 여부, authorStatus: 작성자 계정 상태
+     * preview: 게시글 제목/댓글 내용/사용자 닉네임/시설 이름과 주소, hidden: 관리자 숨김 여부, authorStatus: 작성자 계정 상태
      */
     public record ReportTarget(boolean exists, Long authorId, String authorNickname, UserStatus authorStatus,
                                String preview, boolean hidden, Long postId) {

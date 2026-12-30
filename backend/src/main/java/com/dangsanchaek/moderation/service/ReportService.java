@@ -12,6 +12,7 @@ import com.dangsanchaek.community.repository.CommentRepository;
 import com.dangsanchaek.community.repository.PostRepository;
 import com.dangsanchaek.community.service.CommentService;
 import com.dangsanchaek.community.service.PostService;
+import com.dangsanchaek.facility.repository.FacilityRepository;
 import com.dangsanchaek.moderation.domain.Report;
 import com.dangsanchaek.moderation.domain.ReportStatus;
 import com.dangsanchaek.moderation.domain.ReportTargetType;
@@ -28,6 +29,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -40,6 +44,7 @@ public class ReportService {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
+    private final FacilityRepository facilityRepository;
     private final UserReader userReader;
     private final ModerationService moderationService;
     private final PostService postService;
@@ -48,6 +53,9 @@ public class ReportService {
     @Transactional
     public ReportResponse create(Long userId, ReportCreateRequest request) {
         userReader.getActiveUser(userId);
+        if (!request.reason().fits(request.targetType())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "신고 사유를 다시 선택해 주세요.");
+        }
         ReportTarget target = findTarget(request.targetType(), request.targetId());
         if (!target.exists()) {
             throw new BusinessException(ErrorCode.REPORT_TARGET_NOT_FOUND);
@@ -86,12 +94,14 @@ public class ReportService {
                 switch (report.getTargetType()) {
                     case POST -> moderationService.setPostHidden(report.getTargetId(), true);
                     case COMMENT -> moderationService.setCommentHidden(report.getTargetId(), true);
+                    case FACILITY -> moderationService.setFacilityHidden(report.getTargetId(), true);
                     case USER -> throw new BusinessException(ErrorCode.INVALID_INPUT);
                 }
                 yield ReportStatus.ACTION_TAKEN;
             }
             case SUSPEND -> {
                 if (!target.exists()) throw new BusinessException(ErrorCode.REPORT_TARGET_NOT_FOUND);
+                if (target.authorId() == null) throw new BusinessException(ErrorCode.INVALID_INPUT);
                 moderationService.changeUserStatus(target.authorId(), UserStatus.SUSPENDED);
                 yield ReportStatus.ACTION_TAKEN;
             }
@@ -149,6 +159,10 @@ public class ReportService {
                     .filter(c -> !c.isDeleted())
                     .map(c -> new ReportTarget(true, c.getAuthor().getId(), c.getAuthor().getNickname(),
                             c.getAuthor().getStatus(), preview(c.getContent()), c.isHidden(), c.getPost().getId()))
+                    .orElseGet(ReportTarget::missing);
+            case FACILITY -> facilityRepository.findById(targetId)
+                    .map(f -> new ReportTarget(true, null, null, null, Stream.of(f.getName(), f.getAddress())
+                            .filter(Objects::nonNull).collect(Collectors.joining(" · ")), f.isHidden(), null))
                     .orElseGet(ReportTarget::missing);
             case USER -> userRepository.findById(targetId)
                     .filter(u -> u.getStatus() != UserStatus.DELETED)

@@ -1,10 +1,14 @@
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { ApiError } from '../../api/client';
 import { facilityService } from '../../api/facility/facilityService';
+import { moderationService } from '../../api/moderation/moderationService';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useFacilityFavorite } from '../../hooks/useFacilityFavorite';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { FacilityDetail } from '../../types/facility';
+import { facilityReportReasons, reportReasonLabel, type ReportReason } from '../../types/moderation';
 import { AppButton } from '../AppButton';
 import { FACILITY_MARKER_STYLE } from './naverMapHtml';
 import { Sheet } from './PhotoPinSheets';
@@ -24,6 +28,8 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
   const detail = useAsyncData(() => facilityService.getDetail(facilityId), [facilityId]);
   const facility = detail.data;
   const favorite = useFacilityFavorite(facilityId);
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
 
   if (!facility) {
     return (
@@ -36,6 +42,10 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
         ) : <ActivityIndicator color={colors.inkSoft} />}
       </View>
     );
+  }
+
+  if (reporting) {
+    return <FacilityReportForm facility={facility} onBack={() => setReporting(false)} onSent={() => { setReporting(false); setReported(true); }} />;
   }
 
   const look = FACILITY_MARKER_STYLE[facility.category];
@@ -62,6 +72,13 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
         </Pressable>
       </View>
 
+      <View style={styles.notice}>
+        <Ionicons name="information-circle" size={20} color={colors.orangeDeep} />
+        <Text style={styles.noticeText}>
+          {facility.sourceUpdatedAt ? `${sourceMonth(facility.sourceUpdatedAt)} 기준 정보예요. ` : ''}방문 전에 영업 여부와 동반 조건을 확인해 주세요.
+        </Text>
+      </View>
+
       <ScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
         <Row icon="map-marker-outline" text={facility.roadAddress ?? facility.lotAddress} />
         <Row icon="clock-outline" text={joinText(facility.openingHours, facility.closedDays && `휴무 ${facility.closedDays}`)} />
@@ -78,15 +95,64 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
         </View>
 
         <Text style={styles.source}>
-          출처: 한국문화정보원 반려동물 동반 가능 문화시설 데이터{facility.sourceUpdatedAt ? ` (${facility.sourceUpdatedAt} 기준)` : ''}.{'\n'}
-          방문 전 운영 정보와 동반 조건을 시설에 확인해 주세요.
+          출처: 한국문화정보원 반려동물 동반 가능 문화시설 데이터{facility.sourceUpdatedAt ? ` (${facility.sourceUpdatedAt} 기준)` : ''}
         </Text>
       </ScrollView>
+
+      {reported ? (
+        <Text style={styles.reported}>알려 주셔서 고마워요. 확인한 뒤 반영할게요.</Text>
+      ) : (
+        <AppButton label="정보가 달라요" icon="flag-outline" variant="ghost" onPress={() => setReporting(true)} />
+      )}
 
       <AppButton label="닫기" onPress={onClose} />
     </>
   );
 }
+
+// 폐업이나 바뀐 내용을 알려 주면 관리자가 확인해 지도에서 뺀다
+function FacilityReportForm({ facility, onBack, onSent }: { facility: FacilityDetail; onBack: () => void; onSent: () => void }) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [detail, setDetail] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!reason) return;
+    setSending(true);
+    setError(null);
+    try {
+      await moderationService.report({ targetType: 'FACILITY', targetId: facility.id, reason, detail: detail.trim() || undefined });
+      onSent();
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'ALREADY_REPORTED' ? '이미 알려 주신 시설이에요. 확인하고 있어요.' : e instanceof Error ? e.message : '보내지 못했어요.');
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <View>
+        <Text accessibilityRole="header" style={styles.name}>어떤 점이 다른가요?</Text>
+        <Text style={styles.caption}>{facility.name}</Text>
+      </View>
+      <View style={styles.rows}>
+        {facilityReportReasons.map((value) => (
+          <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: reason === value }} onPress={() => setReason(value)} style={[styles.reason, reason === value && styles.reasonActive]}>
+            <Text style={styles.body}>{reportReasonLabel[value]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput accessibilityLabel="바뀐 내용" maxLength={500} multiline onChangeText={setDetail} placeholder="바뀐 내용을 알려 주세요 (선택)" placeholderTextColor={colors.inkFaint} style={styles.detail} textAlignVertical="top" value={detail} />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <AppButton disabled={!reason || sending} label={sending ? '보내는 중…' : '알려 주기'} onPress={submit} />
+      <AppButton disabled={sending} label="뒤로" variant="ghost" onPress={onBack} />
+    </>
+  );
+}
+
+// 2022-11-30 → 2022년 11월
+const sourceMonth = (date: string) => `${date.slice(0, 4)}년 ${Number(date.slice(5, 7))}월`;
 
 function Row({ icon, text, onPress }: { icon: IconName; text: string | null | undefined; onPress?: () => void }) {
   if (!text) return null;
@@ -131,6 +197,13 @@ const styles = StyleSheet.create({
   rowText: { flex: 1 },
   body: { color: colors.ink, ...typography.body },
   link: { color: colors.inkSoft, textDecorationLine: 'underline' },
+  notice: { alignItems: 'center', backgroundColor: colors.orangeTint, borderRadius: radius.md, flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  noticeText: { color: colors.orangeDeep, flex: 1, ...typography.label },
+  reported: { color: colors.inkSoft, paddingVertical: spacing.sm, textAlign: 'center', ...typography.label },
+  reason: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, padding: spacing.md },
+  reasonActive: { backgroundColor: colors.orangeSoft, borderColor: colors.orange },
+  detail: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.md, borderWidth: 1, color: colors.ink, minHeight: 88, padding: spacing.md, ...typography.body },
+  error: { color: colors.danger, textAlign: 'center', ...typography.caption },
   petBox: { backgroundColor: colors.ivory, borderRadius: radius.md, gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md },
   petTitle: { color: colors.inkSoft, ...typography.label },
   source: { color: colors.inkFaint, marginTop: spacing.xs, ...typography.caption },
