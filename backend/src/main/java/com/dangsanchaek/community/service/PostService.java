@@ -123,6 +123,13 @@ public class PostService {
         return toSummaryPage(viewerId, page);
     }
 
+    /** 관리자 전체 게시글: 지역 상관없이, 숨긴 글까지. 권한은 /admin/** 에서 확인한다 */
+    @Transactional(readOnly = true)
+    public PageResponse<PostSummaryResponse> searchForAdmin(Long adminId, String keyword, Pageable pageable) {
+        String kw = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        return toSummaryPage(adminId, postRepository.searchForAdmin(kw, pageable));
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<PostSummaryResponse> getMyPosts(Long userId, Pageable pageable) {
         return toSummaryPage(userId, postRepository.findByAuthorId(userId, pageable));
