@@ -2,6 +2,7 @@ import { ApiError, apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
 import type { FacilityCategory, FacilityDetail, FacilityMapResult, FacilitySummary, MapBounds } from '../../types/facility';
 import { distanceMeters } from '../../utils/geo';
+import { mergeParks, type ParkSummary } from '../../utils/parks';
 
 // 한 번에 지도에 그릴 최대 시설 수 (서버 최대 300)
 export const FACILITY_MAP_LIMIT = 200;
@@ -21,28 +22,20 @@ export type FacilityService = {
 
 const joinCategories = (categories?: FacilityCategory[]) => (categories?.length ? categories.join(',') : undefined);
 
-type ParkSummary = { id: number; name: string; parkType: string; latitude: number; longitude: number; address: string | null };
 type ParkDetail = Omit<ParkSummary, 'address'> & { roadAddress: string | null; lotAddress: string | null; convenience: string | null; sourceUpdatedAt: string | null };
 
 const getFacilities = (bounds: MapBounds, categories?: FacilityCategory[]) =>
   apiRequest<FacilityMapResult>('/facilities', { query: { ...bounds, categories: joinCategories(categories), limit: FACILITY_MAP_LIMIT } });
 
 // '공원' 칩: 도시공원 + 친화시설 가운데 이름이 공원인 곳(한강공원 등). 같은 공원이 겹치면 동반 정보가 있는 친화시설만 남긴다
-async function getParks(bounds: MapBounds): Promise<FacilityMapResult> {
-  const [cityParks, travel] = await Promise.all([
+// 다른 분류와 함께 조회하면 그 시설에 도시공원을 더한다
+async function getWithParks(bounds: MapBounds, categories: FacilityCategory[]): Promise<FacilityMapResult> {
+  const others = categories.filter((category) => category !== 'PARK');
+  const [cityParks, places] = await Promise.all([
     apiRequest<{ parks: ParkSummary[]; truncated: boolean }>('/facilities/parks', { query: { ...bounds } }),
-    getFacilities(bounds, ['TRAVEL']),
+    getFacilities(bounds, others.length ? others : ['TRAVEL']),
   ]);
-  const petParks = travel.facilities.filter((facility) => facility.categoryLabel === '공원');
-  const names = new Set(petParks.map((facility) => facility.name.replace(/\s/g, '')));
-  return {
-    facilities: [
-      ...petParks,
-      ...cityParks.parks.filter((park) => !names.has(park.name.replace(/\s/g, '')))
-        .map(({ id, parkType, ...park }): FacilitySummary => ({ ...park, id: -id, category: 'PARK', categoryLabel: parkType })),
-    ],
-    truncated: cityParks.truncated || travel.truncated,
-  };
+  return mergeParks(cityParks, places, others.length === 0);
 }
 
 async function getParkDetail(id: number): Promise<FacilityDetail> {
@@ -56,7 +49,7 @@ async function getParkDetail(id: number): Promise<FacilityDetail> {
 }
 
 const httpFacilityService: FacilityService = {
-  getInBounds: (bounds, categories) => (categories?.includes('PARK') ? getParks(bounds) : getFacilities(bounds, categories)),
+  getInBounds: (bounds, categories) => (categories?.includes('PARK') ? getWithParks(bounds, categories) : getFacilities(bounds, categories)),
   search: (keyword, center, categories) =>
     apiRequest<FacilitySummary[]>('/facilities/search', {
       query: { q: keyword, lat: center.latitude, lng: center.longitude, categories: joinCategories(categories) },

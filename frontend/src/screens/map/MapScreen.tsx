@@ -242,12 +242,12 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
           <Filter label="과거 산책" active={showWalk} onPress={() => navigation.navigate('WalkHistory', { pickForMap: true })} />
         </View>
         {filter === 'facility' && (
-          <View style={styles.groups}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.groups} contentContainerStyle={styles.groupRow}>
             <GroupChip label="전체" active={group === undefined} onPress={() => setGroup(undefined)} />
             {FACILITY_GROUPS.map((item) => (
               <GroupChip key={item.value} label={item.label} active={group === item.value} onPress={() => setGroup(item.value)} />
             ))}
-          </View>
+          </ScrollView>
         )}
         {showWalk && (
           <View style={styles.walkSummary}>
@@ -380,7 +380,9 @@ const styles = StyleSheet.create({
   resultEmpty: { color: colors.inkSoft, padding: spacing.md, ...typography.body },
   resultClose: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
   resultCloseText: { color: colors.inkSoft, ...typography.label },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, backgroundColor: colors.ivorySoft, borderRadius: radius.md, paddingHorizontal: spacing.xs },
+  // 화면이 좁으면 줄을 바꾸지 않고 옆으로 민다 (한 개만 둘째 줄로 밀리지 않게)
+  groups: { backgroundColor: colors.ivorySoft, borderRadius: radius.md, flexGrow: 0, flexShrink: 0 },
+  groupRow: { flexGrow: 1, paddingHorizontal: 2 },
   groupChip: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
   groupChipActive: { backgroundColor: colors.orangeTint },
   groupChipText: { color: colors.inkSoft, ...typography.label },
