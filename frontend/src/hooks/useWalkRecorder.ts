@@ -7,7 +7,7 @@ import { walkDraft } from '../store/walkDraft';
 import { walkTracking } from '../store/walkTracking';
 import { restoreRoute } from '../utils/walkPoints';
 import type { WalkDetail, WalkDog, WalkPoint } from '../types/walk';
-import { distanceMeters, routeMeters } from '../utils/geo';
+import { createRouteFilter, routeMeters } from '../utils/geo';
 import { walkParticipants } from '../utils/walkStats';
 import type { Coordinate } from './useCurrentLocation';
 
@@ -17,13 +17,6 @@ const FLUSH_INTERVAL_MS = 30_000;
 const DRAFT_INTERVAL_MS = 5_000;
 // 서버가 한 번에 받는 최대 좌표 수 (WalkDtos.MAX_POINTS_PER_REQUEST)
 const MAX_POINTS_PER_REQUEST = 500;
-// 오차가 이보다 큰 위치는 경로가 튀므로 버린다 (실내·건물 사이 등)
-const MAX_ACCURACY_METERS = 30;
-// 직전 위치에서 이만큼, 그리고 이번 위치의 오차 반경 이상 떨어져야 실제 이동으로 본다.
-// GPS 는 가만히 있어도 오차 반경 안에서 계속 흔들리므로, 이보다 작은 이동을 더하면 거리가 부풀려진다
-const MIN_STEP_METERS = 5;
-// 직전 위치에서 이보다 빠르게 이동한 것으로 나오면 GPS 튐으로 보고 버린다 (뛰는 속도 ≈ 3~4 m/s)
-const MAX_SPEED_METERS_PER_SECOND = 6;
 
 export type RecorderPhase = 'preparing' | 'countdown' | 'starting' | 'recording' | 'ending' | 'failed';
 type StartupState = 'idle' | 'checking' | 'ready' | 'starting' | 'recording' | 'cancelled';
@@ -49,11 +42,8 @@ export function useWalkRecorder({ enabled, location, dogIds }: { enabled: boolea
   // 화면에 그릴 필요 없는 값은 ref 로 (바뀔 때마다 다시 그리지 않도록)
   const pending = useRef<WalkPoint[]>([]);
   const nextSeq = useRef(0);
-  const lastPoint = useRef<WalkPoint | null>(null);
-  // 마지막으로 경로에 넣은 위치의 측정 시각 (예전 버전이 저장한 좌표는 시각이 없어 null)
-  const lastPointTime = useRef<number | null>(null);
-  // 마지막으로 확인한 위치의 측정 시각. 두 곳에서 온 같은 위치나 늦게 도착한 위치를 거른다
-  const lastSeenTime = useRef(0);
+  // 튀거나 겹친 위치를 거른다
+  const filter = useRef(createRouteFilter(null));
   const lastFlushAt = useRef(0);
   const lastDraftAt = useRef(0);
   const flushing = useRef<Promise<void> | null>(null);
@@ -79,10 +69,9 @@ export function useWalkRecorder({ enabled, location, dogIds }: { enabled: boolea
     const { points, unsent } = restoreRoute(walk.points, userId === undefined ? [] : walkDraft.load(userId, walk.id));
     setRoute(points);
     setResumed(isResumed);
-    lastPoint.current = points.at(-1) ?? null;
-    lastPointTime.current = lastPoint.current?.recordedAtMs ?? null;
-    lastSeenTime.current = lastPointTime.current ?? 0;
-    nextSeq.current = (lastPoint.current?.seq ?? -1) + 1;
+    const lastPoint = points.at(-1) ?? null;
+    filter.current = createRouteFilter(lastPoint);
+    nextSeq.current = (lastPoint?.seq ?? -1) + 1;
     pending.current = unsent;
     lastFlushAt.current = Date.now();
     setPhase('recording');
@@ -163,25 +152,13 @@ export function useWalkRecorder({ enabled, location, dogIds }: { enabled: boolea
 
   // 새 위치를 경로에 추가
   const accept = useCallback((location: Coordinate) => {
-    if (location.timestamp <= lastSeenTime.current) return;
-    lastSeenTime.current = location.timestamp;
-    if (location.accuracy !== null && location.accuracy > MAX_ACCURACY_METERS) return;
-    if (lastPoint.current) {
-      const step = distanceMeters(lastPoint.current, location);
-      if (step < Math.max(MIN_STEP_METERS, location.accuracy ?? 0)) return;
-      if (lastPointTime.current !== null) {
-        const seconds = (location.timestamp - lastPointTime.current) / 1000;
-        if (seconds > 0 && step / seconds > MAX_SPEED_METERS_PER_SECOND) return;
-      }
-    }
+    if (!filter.current.accept(location)) return;
     const point: WalkPoint = {
       seq: nextSeq.current++,
       latitude: location.latitude,
       longitude: location.longitude,
       recordedAtMs: Math.round(location.timestamp),
     };
-    lastPoint.current = point;
-    lastPointTime.current = location.timestamp;
     pending.current.push(point);
     setRoute((current) => [...current, point]);
     saveDraft();

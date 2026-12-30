@@ -25,7 +25,7 @@
 - `GET /photo-pins` (내 핀 최신순)
 - `DELETE /photo-pins/{id}`
 - `GET /facilities?swLat&swLng&neLat&neLng&categories?&limit?` (로그인 불필요, 지도 범위 안 친화시설을 가운데에서 가까운 순으로 최대 300개 → `{facilities, truncated}`, 범위 한 변 최대 0.5도)
-- `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세)
+- `GET /facilities/search?q&lat&lng&categories?` (이름 검색, 가까운 순 최대 30개), `GET /facilities/{id}` (상세). 관리자가 숨긴 시설은 모두 빠지고 상세는 404
 - `GET /users/me/favorite-facilities` (내 즐겨찾기 시설, 최근 추가순), `PUT`/`DELETE /users/me/favorite-facilities/{facilityId}` (추가·해제, 여러 번 해도 결과 같음, 최대 200곳)
 - `GET /recommendations/walk-times?lat&lng&dogId?` (지금부터 24시간 중 산책하기 좋은 시간 → `{current, bestSlots, hourly, daily, habit, sample, weatherAvailable, airAvailable}`, 국외 위치는 날씨 없이 습관·시간대만. `daily`: 오늘 포함 최대 10일, 앞 2~3일은 단기예보, 그 뒤는 기상청 중기예보(시/도 단위, 실패하면 그만큼 빠짐))
 - `GET /recommendations/courses?lat&lng&minutes?&expanded?` (주변 공원·내가 걸었던 길 중 목표 시간에 맞는 코스 → `{targetMinutes, targetMeters, paceMetersPerMinute, courses}`, minutes 생략 시 평소 산책 시간. 기본은 가까운 공원을 우선하고, 가까운 공원이 없을 때만 사용자가 `expanded=true`를 요청하면 직선 반경 3km까지 넓혀 찾는다.)
@@ -50,8 +50,8 @@
 - `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{id}`, `DELETE /cart/items/{id}`
 - `POST /orders`, `GET /orders`, `GET /orders/{orderNo}` (자체 판매를 하지 않는 동안 주문 생성과 결제 승인은 403 `ORDERS_NOT_AVAILABLE`)
 - `POST /orders/{orderNo}/payments/confirm`, `POST /orders/{orderNo}/cancel`
-- `POST /reports`, `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
-- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `GET /admin/posts?keyword=&page=`(모든 지역, 숨긴 글 포함), `/admin/posts|comments/{id}/visibility`(숨김·해제), `DELETE /admin/posts|comments/{id}`(되돌릴 수 없는 삭제. 검토 대기 신고는 조치 완료로 닫힘), `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건), `POST /admin/photos/metadata-cleanup`(`{cursor, apply}` → `{checked, found, failed, nextCursor}`. 예전 사진의 숨은 정보 확인·정리를 10장씩, `nextCursor` 가 null 일 때까지 이어서 호출)
+- `POST /reports`(시설은 `targetType: FACILITY`, 사유 `CLOSED`·`WRONG_INFO`·`ETC`), `POST/DELETE /users/{id}/block`, `GET /users/me/blocks`
+- 관리자(ADMIN): `/admin/reports`, `/admin/users`, `PATCH /admin/facilities/{id}/visibility`(폐업 시설 숨김·해제 `{hidden}`), `GET /admin/posts?keyword=&page=`(모든 지역, 숨긴 글 포함), `/admin/posts|comments/{id}/visibility`(숨김·해제), `DELETE /admin/posts|comments/{id}`(되돌릴 수 없는 삭제. 검토 대기 신고는 조치 완료로 닫힘), `/admin/products`, `/admin/orders`, `/admin/insights/usage?days=7~90`(가입 → 반려견 등록 → 첫 산책 → 재방문 숫자), `/admin/insights/errors`(앱 오류 최근 50건), `POST /admin/photos/metadata-cleanup`(`{cursor, apply}` → `{checked, found, failed, nextCursor}`. 예전 사진의 숨은 정보 확인·정리를 10장씩, `nextCursor` 가 null 일 때까지 이어서 호출)
 
 커뮤니티는 동네(시) 단위다. 커뮤니티 화면은 `src/hooks/useMyRegion.ts` 로 내 동네를 확인하고, 없으면 "현재 위치로 동네 설정" 카드를 보여준다(위치정보 동의 → 기기 권한 → 현재 위치 → `PUT /users/me/region`, `src/api/region/regionService.ts`). 위치 권한이 없거나 동네를 못 찾으면(404) 동네 설정 화면(`RegionPickerScreen`)에서 시/도 → 시/군/구 → 동을 직접 고른다. 직접 고른 동네는 '직접 선택'으로 표시된다. 서버는 PostGIS 행정동 경계 테이블 `admin_dong`(Flyway V22, 데이터는 `scripts/import_admin_dong.sh`)에서 `ST_Contains` 로 행정동을 찾는다. PostgreSQL 이 아닌 테스트(H2)에서는 예시 동네를 쓴다. 앱은 좌표를 URL 에 싣지 않도록 동네 저장에 `PUT` 본문을 쓴다. 목록 단위인 시(`region.city`)는 일반구가 있는 시는 시 전체(천안시 동남구·서북구 → 천안시), 그 밖에는 시·군·자치구다. 게시글 상세·댓글·좋아요·모집 참여도 같은 시 글만 가능하고 다른 시 글은 404 `POST_NOT_FOUND` 다(작성자 본인·관리자 예외, 동네를 옮겨도 '내가 쓴 글'에서 자기 글 관리 가능). 게시글 응답의 `region` 에는 시 이름만 있다(작성자 특정 방지). 위치정보 동의를 철회하면 위치로 인증한 동네가 지워지고(직접 고른 동네는 남음), 탈퇴하면 동네도 지워진다.
 

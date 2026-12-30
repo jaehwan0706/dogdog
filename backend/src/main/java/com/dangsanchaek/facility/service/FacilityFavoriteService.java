@@ -31,7 +31,7 @@ public class FacilityFavoriteService {
     @Transactional
     public void add(Long userId, Long facilityId) {
         userReader.getActiveUser(userId);
-        Facility facility = facilityRepository.findById(facilityId)
+        Facility facility = facilityRepository.findByIdAndHiddenFalse(facilityId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FACILITY_NOT_FOUND));
         if (favoriteRepository.existsByUserIdAndFacilityId(userId, facilityId)) return;
         if (favoriteRepository.countByUserId(userId) >= MAX_FAVORITES) {
@@ -48,7 +48,9 @@ public class FacilityFavoriteService {
     @Transactional(readOnly = true)
     public List<FacilitySummaryResponse> getMyFavorites(Long userId) {
         return favoriteRepository.findAllByUserIdOrderByIdDesc(userId).stream()
-                .map(favorite -> FacilitySummaryResponse.from(favorite.getFacility()))
+                .map(FacilityFavorite::getFacility)
+                .filter(facility -> !facility.isHidden())
+                .map(FacilitySummaryResponse::from)
                 .toList();
     }
 

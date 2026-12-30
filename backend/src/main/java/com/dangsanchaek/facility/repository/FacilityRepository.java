@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface FacilityRepository extends JpaRepository<Facility, Long> {
 
@@ -20,7 +21,7 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
             select f from Facility f
             where f.latitude between :minLat and :maxLat
               and f.longitude between :minLng and :maxLng
-              and f.category in :categories
+              and f.category in :categories and f.hidden = false
             order by (f.latitude - :lat) * (f.latitude - :lat)
                    + (f.longitude - :lng) * (f.longitude - :lng) * :lngScale
             """)
@@ -34,7 +35,7 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
     @Query("""
             select f from Facility f
             where lower(f.name) like lower(concat('%', cast(:keyword as String), '%'))
-              and f.category in :categories
+              and f.category in :categories and f.hidden = false
             order by (f.latitude - :lat) * (f.latitude - :lat)
                    + (f.longitude - :lng) * (f.longitude - :lng) * :lngScale
             """)
@@ -42,4 +43,6 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
                                 @Param("categories") Collection<FacilityCategory> categories,
                                 @Param("lat") double lat, @Param("lng") double lng,
                                 @Param("lngScale") double lngScale, Pageable pageable);
+
+    Optional<Facility> findByIdAndHiddenFalse(Long id);
 }

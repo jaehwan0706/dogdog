@@ -112,7 +112,7 @@ export function HomeScreen() {
     if (!mainDog) return;
     navigation.navigate('Tabs', {
       screen: '설정',
-      params: { screen: 'DogEdit', params: { dogId: mainDog.id }, initial: false },
+      params: { screen: 'DogEdit', params: { dogId: mainDog.id, fromHome: true }, initial: false },
     });
   };
   const addDog = () => navigation.navigate('Tabs', {
@@ -121,7 +121,7 @@ export function HomeScreen() {
   });
   const openHealth = () => navigation.navigate('Tabs', {
     screen: '설정',
-    params: { screen: 'DogHealth', params: { dogId: mainDog?.id }, initial: false },
+    params: { screen: 'DogHealth', params: { dogId: mainDog?.id, fromHome: true }, initial: false },
   });
   const coursePath = topCourse && topCourse.path.length > 1 ? topCourse.path : null;
   const weather = weatherCopy();

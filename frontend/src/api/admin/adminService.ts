@@ -54,6 +54,7 @@ export const adminService = {
   getPosts: async (query: { keyword?: string; page?: number } = {}) =>
     withAbsoluteThumbnail(await apiRequest<PageResponse<PostSummary>>('/admin/posts', { query: { ...query, size: 20 } })),
   setPostHidden: (postId: number, hidden: boolean) => apiRequest<void>(`/admin/posts/${postId}/visibility`, { method: 'PATCH', body: { hidden } }),
+  setFacilityHidden: (facilityId: number, hidden: boolean) => apiRequest<void>(`/admin/facilities/${facilityId}/visibility`, { method: 'PATCH', body: { hidden } }),
   setCommentHidden: (commentId: number, hidden: boolean) => apiRequest<void>(`/admin/comments/${commentId}/visibility`, { method: 'PATCH', body: { hidden } }),
 
   // 되돌릴 수 없는 삭제. 서버가 이 글·댓글의 검토 대기 신고도 함께 닫는다
