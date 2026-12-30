@@ -11,11 +11,12 @@ import com.dangsanchaek.region.service.UserRegionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+import java.util.function.Predicate;
+
 /**
- * 동네 커뮤니티 접근 규칙: 게시글(상세·댓글·좋아요·모집 참여)은 같은 시의 글이거나, 내 동네 범위(반경) 안의 글만 볼 수 있다.
- * 작성자가 전국 공개로 쓴 자유게시판 글은 로그인한 회원이면 볼 수 있다.
- * 예외: 작성자 본인(동네를 옮겨도 "내가 쓴 글"에서 자기 글을 관리), 관리자.
- * 범위 밖 글은 존재 여부도 드러내지 않도록 POST_NOT_FOUND 로 응답한다.
+ * 커뮤니티 접근 규칙: 로그인한 회원은 모든 지역의 글(상세·댓글·좋아요·모집 참여)을 볼 수 있다. 비로그인은 POST_NOT_FOUND.
+ * 모집 글의 약속 장소는 가까운 회원(같은 시 또는 내 동네 범위 안)·참여한 회원·작성자·관리자에게만 보인다.
  */
 @Component
 @RequiredArgsConstructor
@@ -32,23 +33,22 @@ public class PostAccessPolicy {
     }
 
     public boolean canAccess(Long viewerId, Post post) {
-        if (viewerId == null) return false;
-        if (post.isWrittenBy(viewerId)) return true;
-        if (post.isNationwide()) return true;
-        Region postRegion = post.getRegion();
-        if (postRegion != null) {
-            Region viewerRegion = userRegionService.findRegion(viewerId).orElse(null);
-            if (viewerRegion != null) {
-                boolean sameCity = postRegion.getCityCode() != null && postRegion.getCityCode().equals(viewerRegion.getCityCode());
-                if (sameCity) return true;
-                double radiusKm = userRegionService.findRadiusKm(viewerId);
-                if (regionDirectory.nearbyCodes(viewerRegion.getCode(), radiusKm).contains(postRegion.getCode())) return true;
-            }
-        }
-        return isAdmin(viewerId);
+        return viewerId != null;
     }
 
-    /** 활성 관리자. 다른 지역 글 상세·전체 지역 목록을 볼 수 있다 */
+    /** 글이 이 회원의 동네와 가까운지(같은 시 또는 동네 범위 안). 목록에서 글마다 다시 조회하지 않도록 조건을 만들어 돌려준다 */
+    public Predicate<Post> nearby(Long viewerId) {
+        Region mine = viewerId == null ? null : userRegionService.findRegion(viewerId).orElse(null);
+        if (mine == null) return post -> false;
+        Set<String> codes = Set.copyOf(regionDirectory.nearbyCodes(mine.getCode(), userRegionService.findRadiusKm(viewerId)));
+        return post -> {
+            Region region = post.getRegion();
+            if (region == null) return false;
+            return (region.getCityCode() != null && region.getCityCode().equals(mine.getCityCode())) || codes.contains(region.getCode());
+        };
+    }
+
+    /** 활성 관리자 */
     public boolean isAdmin(Long viewerId) {
         if (viewerId == null) return false;
         return userRepository.findById(viewerId).filter(User::isActive).map(User::isAdmin).orElse(false);

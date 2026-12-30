@@ -24,9 +24,8 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const myRegion = useMyRegion();
   const region = myRegion.region;
   const isAdmin = useAuthSession()?.user.role === 'ADMIN';
-  // 내 동네 글과 전국 글을 나눠 본다. 회원의 전국은 전국 공개로 쓴 자유게시판 글, 관리자는 모든 지역의 모든 글 (기본)
+  // 내 지역(가까운 글)과 전체(모든 지역의 모든 글)를 나눠 본다. 관리자는 전체가 기본
   const [countryWide, setCountryWide] = useState(isAdmin);
-  const freeOnly = countryWide && !isAdmin;
   const [category, setCategory] = useState<PostCategory | undefined>();
   // 자유게시판을 골랐을 때만 말머리로 한 번 더 고를 수 있다
   const [topic, setTopic] = useState<PostTopic | undefined>();
@@ -37,14 +36,13 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const selectScope = (value: boolean) => {
     if (value === countryWide) return;
     setCountryWide(value);
-    selectCategory(undefined);
   };
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   // 동네를 설정해야 목록을 불러온다 (서버는 내 동네 범위(반경) 안의 글을 준다. 당근마켓처럼 가까운 다른 동네 글도 섞여 보인다)
   const posts = useAsyncData(
     async () => {
-      if (countryWide) return communityService.getPosts({ scope: isAdmin ? 'ALL' : 'COUNTRY', category: isAdmin ? category : 'FREE', topic, keyword });
+      if (countryWide) return communityService.getPosts({ scope: 'COUNTRY', category, topic, keyword });
       if (!region) return null;
       try {
         return await communityService.getPosts({ scope: 'NEARBY', category, topic, keyword });
@@ -54,7 +52,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         throw e;
       }
     },
-    [countryWide, isAdmin, countryWide ? null : region?.code, countryWide ? null : myRegion.radiusKm, category, topic, keyword],
+    [countryWide, countryWide ? null : region?.code, countryWide ? null : myRegion.radiusKm, category, topic, keyword],
   );
 
   // 현재 위치로 다시 설정하거나 직접 고르는 화면
@@ -90,9 +88,6 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
   const widerRadius = countryWide || !region ? undefined : REGION_RADIUS_PRESETS_KM.find((km) => km > (myRegion.radiusKm ?? 5));
 
   const items = posts.data?.content ?? [];
-  // 내 동네에 자유게시판 글이 없으면 전국 글로 바로 갈 수 있게 한다 (모집 글은 전국에 없다)
-  const canSeeCountry = !countryWide && (category === undefined || category === 'FREE');
-  const countryLabel = isAdmin ? '전체 지역' : '전국';
 
   return (
     <Screen
@@ -111,9 +106,9 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
         <View accessibilityRole="tablist" style={styles.scope}>
           {[false, true].map((value) => {
             const selected = countryWide === value;
-            const label = value ? countryLabel : region ? `${region.city} ${myRegion.radiusKm ?? 5}km` : '내 동네';
+            const label = value ? '전체' : region ? `${region.city} ${myRegion.radiusKm ?? 5}km` : '내 지역';
             return (
-              <Pressable key={String(value)} accessibilityLabel={value ? `${countryLabel} 글 보기` : `내 동네 글 보기 (${label})`} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => selectScope(value)} style={[styles.scopeItem, selected && styles.scopeActive]}>
+              <Pressable key={String(value)} accessibilityLabel={value ? '모든 지역 글 보기' : `내 지역 글 보기 (${label})`} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => selectScope(value)} style={[styles.scopeItem, selected && styles.scopeActive]}>
                 <Text numberOfLines={1} style={[styles.scopeText, selected && styles.scopeTextActive]}>{label}</Text>
               </Pressable>
             );
@@ -138,7 +133,7 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           {myRegion.settingError ? <Text style={styles.error}>{myRegion.settingError}</Text> : null}
           <AppButton icon="navigate-outline" disabled={myRegion.setting} label={myRegion.setting ? '동네 확인 중…' : '현재 위치로 동네 설정'} onPress={() => { void setFromLocation(); }} />
           <AppButton variant="ghost" icon="list-outline" disabled={myRegion.setting} label="동네 직접 선택" onPress={changeRegion} />
-          <AppButton variant="ghost" label={`동네 설정 없이 ${countryLabel} 글 보기`} onPress={() => selectScope(true)} />
+          <AppButton variant="ghost" label="동네 설정 없이 전체 글 보기" onPress={() => selectScope(true)} />
         </View>
       ) : (
       <>
@@ -156,9 +151,8 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
           value={keywordInput}
         />
       </View>
-      {/* 산책메이트·케어 품앗이는 직접 만나는 글이라 내 동네에서만 보인다 */}
-      {freeOnly ? null : <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={selectCategory} />}
-      {freeOnly || category === 'FREE' ? (
+      <FilterChips<PostCategory> options={filters.map(value => ({ value, label: value ? categoryLabel[value] : '전체' }))} value={category} onChange={selectCategory} />
+      {category === 'FREE' ? (
         <View style={styles.filters}>
           {[undefined, ...topics].map((value) => (
             <Pressable key={value ?? 'ALL'} accessibilityLabel={`말머리 ${value ? topicLabel[value] : '전체'}`} accessibilityRole="button" accessibilityState={{ selected: topic === value }} onPress={() => setTopic(value)} style={[styles.topic, topic === value && styles.topicActive]}>
@@ -170,17 +164,16 @@ export function CommunityScreen({ navigation }: CommunityScreenProps<'CommunityH
       {items.length > 0 && !posts.error && !posts.loading
         ? (
           <View style={styles.feed}>
-            {/* 반경 안에는 다른 동네 글도 섞여 보이므로 항상 동네(시)를 함께 보여준다 */}
-            {items.map((post) => <PostCard key={post.id} post={post} showRegion onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
+            {items.map((post) => <PostCard key={post.id} post={post} onPress={() => navigation.navigate('PostDetail', { postId: post.id })} />)}
           </View>
         )
         : posts.loading || posts.error
           ? <LoadState fill loading={posts.loading} error={posts.error} onRetry={posts.reload} />
           : <>
-            <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : countryWide || !region ? (isAdmin ? '아직 어느 지역에도 글이 없어요.' : '전국 보호자에게 첫 이야기를 들려주세요.') : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />
-            {canSeeCountry ? <AppButton label={`${countryLabel} 글 보기`} onPress={() => selectScope(true)} /> : null}
-            {widerRadius ? <AppButton variant={canSeeCountry ? 'ghost' : 'primary'} disabled={myRegion.radiusSaving} label={myRegion.radiusSaving ? '넓히는 중…' : `반경 ${widerRadius}km로 넓혀 보기`} onPress={() => { void myRegion.setRadius(widerRadius); }} /> : null}
-            {keyword ? null : <AppButton variant={canSeeCountry || widerRadius ? 'ghost' : 'primary'} label="첫 글 쓰기" onPress={write} />}
+            <LoadState fill empty emptyText={keyword ? '검색 결과가 없어요' : '아직 게시글이 없어요'} description={keyword ? '다른 검색어로 찾아보세요.' : countryWide || !region ? '아직 어느 지역에도 글이 없어요.' : `${region.city} 보호자에게 첫 이야기를 들려주세요.`} icon={keyword ? 'search-outline' : 'chatbubbles-outline'} />
+            {!countryWide ? <AppButton label="전체 글 보기" onPress={() => selectScope(true)} /> : null}
+            {widerRadius ? <AppButton variant="ghost" disabled={myRegion.radiusSaving} label={myRegion.radiusSaving ? '넓히는 중…' : `반경 ${widerRadius}km로 넓혀 보기`} onPress={() => { void myRegion.setRadius(widerRadius); }} /> : null}
+            {keyword ? null : <AppButton variant={!countryWide ? 'ghost' : 'primary'} label="첫 글 쓰기" onPress={write} />}
           </>}
       </>
       )}
