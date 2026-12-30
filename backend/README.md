@@ -124,6 +124,8 @@ CLI 로 돌리고 싶으면: `npx newman run postman/dangsanchaek.postman_collec
 | | `POST /orders/{orderNo}/payments/confirm` | 결제 승인 `{paymentKey, amount}` (서버 금액과 다르면 거부) → `PAID` |
 | | `POST /orders/{orderNo}/cancel` | 취소(결제됐으면 PG 취소) + 재고 복구. 배송 시작(`SHIPPING`) 후에는 불가 |
 | | 👑 `GET /admin/orders?status=` · 👑 `PATCH /admin/orders/{orderNo}/shipping` | 전체 주문 조회, 배송 상태 변경 `{status: SHIPPING|DELIVERED, courier?, trackingNumber?}` |
+| 공지 | `GET /notices?page=&size=` · `GET /notices/{id}` | 운영자 공지 목록(최신순)/상세 |
+| | 👑 `POST /admin/notices` · 👑 `PUT/DELETE /admin/notices/{id}` | 공지 작성·수정·삭제 `{title, content}` |
 | 신고·차단 | `POST /reports` | 신고 `{targetType: POST|COMMENT|USER|FACILITY, targetId, reason: SPAM|ABUSE|SEXUAL|FRAUD|ETC, detail?}` (시설은 `CLOSED`·`WRONG_INFO`·`ETC`, 중복·본인 신고 불가) |
 | | `POST /users/{id}/block` · `DELETE /users/{id}/block` · `GET /users/me/blocks` | 차단/해제/목록. 차단한 사용자의 글·댓글은 목록에서 빠짐 |
 | 관리자 | 👑 `GET /admin/reports?status=` · 👑 `PATCH /admin/reports/{id}` | 신고 목록, 처리 `{action: HIDE|SUSPEND|DISMISS, memo?}` (같은 대상 신고 일괄 처리) |
