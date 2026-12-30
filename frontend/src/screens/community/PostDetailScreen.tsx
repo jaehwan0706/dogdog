@@ -166,7 +166,7 @@ export function PostDetailScreen({ navigation, route }: CommunityScreenProps<'Po
             <Text style={styles.body}>{data.content}</Text>
             {data.imageUrls.map((url, index) => <PhotoImage key={data.imageKeys[index] ?? url} accessibilityLabel={`첨부 사진 ${index + 1}`} uri={url} style={styles.image} />)}
             {data.recruit ? <RecruitBadge recruit={data.recruit} /> : null}
-            {data.recruit && !data.nearby && !data.mine && data.region ? <Text style={styles.farNotice}>{data.region.city} 글이에요. 만날 수 있는 거리인지 확인해 주세요.</Text> : null}
+            {data.recruit?.status === 'OPEN' && !data.nearby && !data.mine && data.region ? <Text style={styles.farNotice}>{data.region.city} 글이에요. 만날 수 있는 거리인지 확인해 주세요.</Text> : null}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={data.likedByMe ? '좋아요 취소' : '좋아요'} disabled={busy} onPress={toggleLike} style={styles.action}>
                 <MaterialCommunityIcons name={data.likedByMe ? 'heart' : 'heart-outline'} size={20} color={data.likedByMe ? colors.orange : colors.inkSoft} />

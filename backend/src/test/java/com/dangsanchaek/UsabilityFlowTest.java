@@ -85,6 +85,34 @@ class UsabilityFlowTest extends PostLaunchTestSupport {
     }
 
     @Test
+    void 약속_시간이_지난_모집_글은_저절로_마감된다() throws Exception {
+        Member author = signup();
+        Member guest = signup();
+        call(put("/users/me/region"), author, SINAN).andExpect(status().isOk());
+        call(put("/users/me/region"), guest, SINAN).andExpect(status().isOk());
+        int mate = id(call(post("/posts"), author, """
+                {"category":"WALK_MATE","title":"모집","content":"같이 걸어요","meetAt":"%s","maxParticipants":3}"""
+                .formatted(at(1))).andExpect(status().isCreated()).andExpect(jsonPath("$.recruit.status").value("OPEN")));
+        String inList = "$.content[?(@.id == " + mate + ")]";
+        fetch("/posts?size=100&recruitStatus=OPEN", guest).andExpect(jsonPath(inList, hasSize(1)));
+        fetch("/posts?size=100&recruitStatus=CLOSED", guest).andExpect(jsonPath(inList, hasSize(0)));
+
+        jdbc.update("UPDATE posts SET meet_at = ? WHERE id = ?",
+                java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusMinutes(5)), mate);
+        fetch("/posts/" + mate, guest).andExpect(jsonPath("$.recruit.status").value("CLOSED"));
+        fetch("/posts?size=100", guest).andExpect(jsonPath(inList + ".recruit.status").value("CLOSED"));
+        fetch("/posts?size=100&recruitStatus=OPEN", guest).andExpect(jsonPath(inList, hasSize(0)));
+        fetch("/posts?size=100&recruitStatus=CLOSED", guest).andExpect(jsonPath(inList, hasSize(1)));
+        call(post("/posts/" + mate + "/participants"), guest, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RECRUIT_CLOSED"));
+
+        // 약속 시간을 뒤로 고치면 다시 참여할 수 있다
+        call(patch("/posts/" + mate), author, "{\"meetAt\":\"%s\"}".formatted(at(2)))
+                .andExpect(jsonPath("$.recruit.status").value("OPEN"));
+        call(post("/posts/" + mate + "/participants"), guest, null).andExpect(status().isOk());
+    }
+
+    @Test
     void 케어_품앗이는_돌봄_시간과_맡길_반려견을_적는다() throws Exception {
         Member author = signup();
         Member other = signup();

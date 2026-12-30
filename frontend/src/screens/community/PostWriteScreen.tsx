@@ -287,7 +287,7 @@ export function PostWriteScreen({ navigation, route }: CommunityScreenProps<'Pos
           ))}
         </View>
       ) : null}
-      <Text style={styles.hint}>모든 지역의 회원에게 보이고, 글에 시·구 이름이 함께 표시돼요.</Text>
+      <Text style={styles.hint}>모든 지역의 회원에게 보이고, 글에 시·구 이름이 함께 표시돼요.{isRecruit ? ' 상대의 성별이나 외모를 조건으로 적은 글은 숨겨질 수 있어요.' : ''}</Text>
       <TextInput maxLength={100} onChangeText={setTitle} placeholder="제목" placeholderTextColor={colors.inkFaint} style={styles.input} value={title} />
       <TextInput maxLength={5000} multiline onChangeText={setContent} placeholder={isCare ? '성격, 먹는 것, 주의할 점을 알려주세요.' : isRecruit ? '어떻게 함께할지 알려주세요.' : '산책 이야기를 나눠보세요.'} placeholderTextColor={colors.inkFaint} style={[styles.input, styles.content]} textAlignVertical="top" value={content} />
       <View style={styles.photoSection}>

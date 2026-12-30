@@ -17,6 +17,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +49,14 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
             if (regionCodes != null) filters.add(root.get("region").get("code").in(regionCodes));
             if (category != null) filters.add(cb.equal(root.get("category"), category));
             if (topic != null) filters.add(cb.equal(root.get("topic"), topic));
-            if (recruitStatus != null) filters.add(cb.equal(root.get("recruitStatus"), recruitStatus));
+            // 약속 시간이 지난 글은 마감으로 본다 (Post.getRecruitStatus 와 같은 기준)
+            if (recruitStatus == RecruitStatus.OPEN) {
+                filters.add(cb.equal(root.get("recruitStatus"), RecruitStatus.OPEN));
+                filters.add(cb.greaterThan(root.<LocalDateTime>get("meetAt"), LocalDateTime.now()));
+            } else if (recruitStatus == RecruitStatus.CLOSED) {
+                filters.add(cb.or(cb.equal(root.get("recruitStatus"), RecruitStatus.CLOSED),
+                        cb.lessThanOrEqualTo(root.<LocalDateTime>get("meetAt"), LocalDateTime.now())));
+            }
             if (keyword != null) {
                 String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
                 filters.add(cb.or(cb.like(cb.lower(root.get("title")), pattern),
