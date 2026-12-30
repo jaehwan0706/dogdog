@@ -22,7 +22,7 @@ import { dogStore, useDogs, useSelectedDog } from '../store/dogStore';
 import { dogSummary } from '../utils/format';
 import { formatDistance, formatDuration } from '../utils/geo';
 import { formatTemperature } from '../utils/recommendation';
-import { addDays, estimateKcal, homeWalkStatus, summarize, toDateKey, walkDateKey, walkIncludesDog, walkStreak, weekSummaries } from '../utils/walkStats';
+import { KCAL_NOTE, addDays, estimateKcal, homeWalkStatus, summarize, toDateKey, walkDateKey, walkIncludesDog, walkStreak, weekSummaries } from '../utils/walkStats';
 import { colors, radius, spacing, typography } from '../theme';
 
 const parkPhoto = require('../../assets/park-walk.jpg');
@@ -248,9 +248,10 @@ export function HomeScreen() {
                 <View style={styles.statDivider} />
                 <Stat icon="time-outline" value={formatDuration(stats.today.durationSeconds)} label="산책 시간" />
                 <View style={styles.statDivider} />
-                <Stat icon="flame-outline" value={todayKcal === null ? '체중 필요' : `${todayKcal} kcal`} label="소모 칼로리" unavailable={todayKcal === null} />
+                <Stat icon="flame-outline" value={todayKcal === null ? '체중 필요' : `${todayKcal} kcal`} label="강아지 칼로리" unavailable={todayKcal === null} />
               </View>
             ) : null}
+            {walks.data ? <Text style={styles.kcalNote}>{KCAL_NOTE}</Text> : null}
             {walks.error || !walks.data ? <View style={styles.stateCard}><LoadState loading={!walks.error && walks.loading} error={walks.error} empty={!walks.loading && !walks.error && !walks.data} onRetry={reload} loadingText="산책 기록을 불러오는 중이에요" /></View> : null}
           </View>
 
@@ -327,7 +328,7 @@ export function HomeScreen() {
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle}>{selectedDay.day}요일 산책 기록</Text>
                     {selectedDay.count > 0 ? (
-                      <Text style={styles.detailText}>{selectedDay.count}회 · {formatDistance(selectedDay.distanceMeters)} · {formatDuration(selectedDay.durationSeconds)}{selectedKcal === null ? '' : ` · ${selectedKcal}kcal`}</Text>
+                      <Text style={styles.detailText}>{selectedDay.count}회 · {formatDistance(selectedDay.distanceMeters)} · {formatDuration(selectedDay.durationSeconds)}{selectedKcal === null ? '' : ` · 강아지 ${selectedKcal}kcal`}</Text>
                     ) : (
                       <Text style={styles.detailText}>{selectedDay.dateKey > todayKey ? '아직 오지 않은 날이에요.' : '이날의 산책 기록이 없어요.'}</Text>
                     )}
@@ -363,7 +364,7 @@ function Stat({ icon, value, label, unavailable = false }: { icon: ComponentProp
       <View style={[styles.statValueSlot, { minHeight: Math.ceil(24 * fontScale) }]}>
         <Text accessibilityLabel={value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.statValue, value.length > 6 && styles.statValueCompact, unavailable && styles.statUnavailable]}>{value}</Text>
       </View>
-      <View style={styles.statLabelRow}><Ionicons name={icon} size={16} color={colors.inkSoft} /><Text style={styles.statLabel}>{label}</Text></View>
+      <View style={styles.statLabelRow}><Ionicons name={icon} size={16} color={colors.inkSoft} /><Text numberOfLines={1} style={styles.statLabel}>{label}</Text></View>
     </View>
   );
 }
@@ -428,6 +429,7 @@ const styles = StyleSheet.create({
   statUnavailable: { fontSize: 13, fontWeight: '600', color: colors.inkFaint },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   statLabel: { ...typography.label, color: colors.inkSoft, fontWeight: '400', textAlign: 'center' },
+  kcalNote: { ...typography.caption, color: colors.inkSoft, textAlign: 'center' },
   stateCard: { borderRadius: radius.lg, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1 },
   weekCard: { backgroundColor: colors.ivorySoft, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, gap: spacing.md, padding: spacing.lg },
   weekSummary: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },

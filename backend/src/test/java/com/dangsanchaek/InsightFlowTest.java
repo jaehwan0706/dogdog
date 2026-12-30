@@ -33,6 +33,7 @@ class InsightFlowTest extends PostLaunchTestSupport {
         createDog(returned, "콩이");
         int walk = id(call(post("/walks/start"), returned, null));
         call(patch("/walks/" + walk + "/end"), returned, null).andExpect(status().isOk());
+        jdbc.update("UPDATE walks SET distance_meters = 300 WHERE id = ?", walk); // 50m 미만은 세지 않는다
         Member lost = signup();
         createDog(lost, "보리");
         call(post("/walks/start"), lost, null).andExpect(status().isCreated()); // 끝내지 않은 산책은 세지 않는다

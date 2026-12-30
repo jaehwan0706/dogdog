@@ -2,6 +2,7 @@ package com.dangsanchaek.community.domain;
 
 import com.dangsanchaek.auth.domain.User;
 import com.dangsanchaek.common.entity.BaseTimeEntity;
+import com.dangsanchaek.dog.domain.Dog;
 import com.dangsanchaek.region.domain.Region;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -83,6 +84,15 @@ public class Post extends BaseTimeEntity {
     @Column(name = "meet_at")
     private LocalDateTime meetAt;
 
+    /** 케어 품앗이: 돌봄이 끝나는 시간 (시작은 meetAt). 이 항목 이전의 글은 null */
+    @Column(name = "care_end_at")
+    private LocalDateTime careEndAt;
+
+    /** 케어 품앗이: 맡길 반려견. 반려견을 지우면 null */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "care_dog_id")
+    private Dog careDog;
+
     @Column(name = "place_name", length = 100)
     private String placeName;
 
@@ -108,17 +118,23 @@ public class Post extends BaseTimeEntity {
     @Column(name = "comment_count", nullable = false)
     private int commentCount;
 
+    /** 전국 공개 (자유게시판만). 아니면 작성자 동네 범위 안에서만 보인다 */
+    @Column(nullable = false)
+    private boolean nationwide;
+
     /** 관리자 숨김: 목록에서 빠지고 작성자 본인만 상세를 볼 수 있다. */
     @Column(nullable = false)
     private boolean hidden;
 
     @Builder
     private Post(User author, Region region, PostCategory category, PostTopic topic, String title, String content,
-                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants) {
+                 List<String> imageKeys, LocalDateTime meetAt, String placeName, Double latitude, Double longitude, Integer maxParticipants,
+                 LocalDateTime careEndAt, Dog careDog, boolean nationwide) {
         this.author = author;
         this.region = region == null ? null : region.copy();
         this.category = category;
         this.topic = category == PostCategory.FREE ? (topic == null ? PostTopic.DAILY : topic) : null;
+        this.nationwide = category == PostCategory.FREE && nationwide;
         this.title = title;
         this.content = content;
         if (imageKeys != null) this.imageKeys.addAll(imageKeys);
@@ -129,6 +145,8 @@ public class Post extends BaseTimeEntity {
             this.longitude = longitude;
             this.maxParticipants = maxParticipants;
             this.recruitStatus = RecruitStatus.OPEN;
+            this.careEndAt = careEndAt;
+            this.careDog = careDog;
         }
     }
 
@@ -151,6 +169,11 @@ public class Post extends BaseTimeEntity {
         if (category == PostCategory.FREE && topic != null) this.topic = topic;
     }
 
+    /** 자유게시판 글만 공개 범위를 바꿀 수 있다 (다른 카테고리는 무시) */
+    public void changeNationwide(Boolean nationwide) {
+        if (category == PostCategory.FREE && nationwide != null) this.nationwide = nationwide;
+    }
+
     public void changeTitle(String title) { this.title = title; }
 
     public void changeContent(String content) { this.content = content; }
@@ -161,6 +184,9 @@ public class Post extends BaseTimeEntity {
     }
 
     public void changeMeetAt(LocalDateTime meetAt) { this.meetAt = meetAt; }
+
+    public void changeCareEndAt(LocalDateTime careEndAt) { this.careEndAt = careEndAt; }
+    public void changeCareDog(Dog careDog) { this.careDog = careDog; }
 
     public void changePlace(String placeName, Double latitude, Double longitude) {
         if (placeName != null) this.placeName = placeName;

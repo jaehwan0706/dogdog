@@ -20,7 +20,8 @@ export type RegionOptions = { level: RegionLevel; items: RegionOption[] };
 // 목록 범위: 내 동네 범위 반경(NEARBY, 앱 기본, 당근마켓처럼 반경 안의 다른 동네 글도 포함) /
 // 내 시 전체(CITY, 예전 버전과의 호환용) / 내 행정동만(DONG, 서버만 지원)
 // ALL: 지역 상관없이 전체 글 (관리자만)
-export type RegionScope = 'NEARBY' | 'CITY' | 'DONG' | 'ALL';
+// COUNTRY: 전국 공개로 쓴 자유게시판 글
+export type RegionScope = 'NEARBY' | 'CITY' | 'DONG' | 'COUNTRY' | 'ALL';
 
 export const MIN_REGION_RADIUS_KM = 1;
 export const MAX_REGION_RADIUS_KM = 20;
@@ -36,7 +37,13 @@ export type RecruitInfo = {
   maxParticipants: number;
   participantCount: number;
   status: RecruitStatus;
+  // 케어 품앗이만. 이 항목 이전의 글은 없음(null)
+  careEndAt?: string | null;
+  careDog?: CareDog | null;
 };
+
+// 맡길 반려견 (반려견을 지우면 null)
+export type CareDog = { id: number; name: string; breed: string | null; weightKg: number | null };
 
 export type PostSummary = {
   id: number;
@@ -71,6 +78,7 @@ export type PostDetail = {
   mine: boolean;
   participating: boolean;
   hidden: boolean;
+  nationwide: boolean; // 전국 공개 (자유게시판만). 아니면 동네 범위 안에서만 보인다
   recruit: RecruitInfo | null;
   createdAt: string;
   updatedAt: string;
@@ -79,6 +87,7 @@ export type PostDetail = {
 export type PostCreateInput = {
   category: PostCategory;
   topic?: PostTopic; // FREE 만. 생략하면 DAILY
+  nationwide?: boolean; // FREE 만. 전국에 공개
   title: string;
   content: string;
   imageKeys?: string[]; // uploadImage 로 받은 key (최대 10장, 순서대로 보여줌)
@@ -86,6 +95,8 @@ export type PostCreateInput = {
   meetAt?: string; // YYYY-MM-DDTHH:mm:ss
   placeName?: string;
   maxParticipants?: number;
+  careEndAt?: string; // CARE_SHARE: 돌봄이 끝나는 시간 (시작은 meetAt)
+  careDogId?: number; // CARE_SHARE: 맡길 내 반려견
   liabilityAgreed?: boolean; // CARE_SHARE 는 면책 동의 필수
 };
 

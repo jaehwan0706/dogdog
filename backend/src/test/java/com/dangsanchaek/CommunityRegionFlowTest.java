@@ -276,7 +276,11 @@ class CommunityRegionFlowTest {
         String onyang = signup();
         call(put("/users/me/region"), sinan, SINAN).andExpect(status().isOk());
         call(put("/users/me/region"), onyang, ONYANG).andExpect(status().isOk());
-        int onyangPost = createPost(onyang, "온양 산책");
+        // 자유게시판 글은 전국 목록으로도 볼 수 있어, 동네 안에서만 보이는 모집 글로 확인한다
+        int onyangPost = JsonPath.read(call(post("/posts"), onyang, """
+                {"category":"WALK_MATE","title":"온양 산책","content":"내용","meetAt":"%s","maxParticipants":2}"""
+                .formatted(java.time.LocalDateTime.now().plusDays(1).withNano(0))).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
 
         // 기본 범위(5km)에서는 아산시(온양)까지 닿지 않는다 (scope 생략 = NEARBY)
         call(get("/users/me/region"), sinan, null).andExpect(jsonPath("$.radiusKm").value(5.0));

@@ -24,6 +24,31 @@ export function FacilityDetailSheet({ facilityId, onClose }: { facilityId: numbe
   );
 }
 
+// 도시공원은 이름·종류·위치만 있어 즐겨찾기·신고·영업 정보 없이 보여준다
+function ParkDetailBody({ park, onClose }: { park: FacilityDetail; onClose: () => void }) {
+  return (
+    <>
+      <View style={styles.header}>
+        <View style={[styles.badge, { borderColor: FACILITY_MARKER_STYLE.PARK.color }]}><Text style={styles.badgeEmoji}>{FACILITY_MARKER_STYLE.PARK.emoji}</Text></View>
+        <View style={styles.headerCopy}>
+          <Text style={styles.name}>{park.name}</Text>
+          <Text style={styles.caption}>{park.categoryLabel}</Text>
+        </View>
+      </View>
+      <View style={styles.notice}>
+        <Ionicons name="information-circle" size={20} color={colors.orangeDeep} />
+        <Text style={styles.noticeText}>공원마다 반려견 출입 규칙이 달라요. 입구 안내판을 확인하고 목줄을 해 주세요.</Text>
+      </View>
+      <View style={styles.rows}>
+        <Row icon="map-marker-outline" text={park.address} />
+        <Row icon="home-city-outline" text={park.description && `편의시설: ${park.description}`} />
+        <Text style={styles.source}>출처: 전국도시공원정보표준데이터{park.sourceUpdatedAt ? ` (${park.sourceUpdatedAt} 기준)` : ''}</Text>
+      </View>
+      <AppButton label="닫기" onPress={onClose} />
+    </>
+  );
+}
+
 function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClose: () => void }) {
   const detail = useAsyncData(() => facilityService.getDetail(facilityId), [facilityId]);
   const facility = detail.data;
@@ -47,6 +72,8 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
   if (reporting) {
     return <FacilityReportForm facility={facility} onBack={() => setReporting(false)} onSent={() => { setReporting(false); setReported(true); }} />;
   }
+
+  if (facility.category === 'PARK') return <ParkDetailBody park={facility} onClose={onClose} />;
 
   const look = FACILITY_MARKER_STYLE[facility.category];
   return (

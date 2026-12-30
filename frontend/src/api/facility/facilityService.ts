@@ -21,16 +21,47 @@ export type FacilityService = {
 
 const joinCategories = (categories?: FacilityCategory[]) => (categories?.length ? categories.join(',') : undefined);
 
+type ParkSummary = { id: number; name: string; parkType: string; latitude: number; longitude: number; address: string | null };
+type ParkDetail = Omit<ParkSummary, 'address'> & { roadAddress: string | null; lotAddress: string | null; convenience: string | null; sourceUpdatedAt: string | null };
+
+const getFacilities = (bounds: MapBounds, categories?: FacilityCategory[]) =>
+  apiRequest<FacilityMapResult>('/facilities', { query: { ...bounds, categories: joinCategories(categories), limit: FACILITY_MAP_LIMIT } });
+
+// '공원' 칩: 도시공원 + 친화시설 가운데 이름이 공원인 곳(한강공원 등). 같은 공원이 겹치면 동반 정보가 있는 친화시설만 남긴다
+async function getParks(bounds: MapBounds): Promise<FacilityMapResult> {
+  const [cityParks, travel] = await Promise.all([
+    apiRequest<{ parks: ParkSummary[]; truncated: boolean }>('/facilities/parks', { query: { ...bounds } }),
+    getFacilities(bounds, ['TRAVEL']),
+  ]);
+  const petParks = travel.facilities.filter((facility) => facility.categoryLabel === '공원');
+  const names = new Set(petParks.map((facility) => facility.name.replace(/\s/g, '')));
+  return {
+    facilities: [
+      ...petParks,
+      ...cityParks.parks.filter((park) => !names.has(park.name.replace(/\s/g, '')))
+        .map(({ id, parkType, ...park }): FacilitySummary => ({ ...park, id: -id, category: 'PARK', categoryLabel: parkType })),
+    ],
+    truncated: cityParks.truncated || travel.truncated,
+  };
+}
+
+async function getParkDetail(id: number): Promise<FacilityDetail> {
+  const park = await apiRequest<ParkDetail>(`/facilities/parks/${id}`);
+  return {
+    id: -id, name: park.name, category: 'PARK', categoryLabel: park.parkType, latitude: park.latitude, longitude: park.longitude,
+    address: park.roadAddress ?? park.lotAddress, roadAddress: park.roadAddress, lotAddress: park.lotAddress, sourceUpdatedAt: park.sourceUpdatedAt,
+    description: park.convenience, phone: null, homepage: null, closedDays: null, openingHours: null, parking: null, indoor: null, outdoor: null,
+    petSize: null, petRestrictions: null, petExtraFee: null, entranceFee: null,
+  };
+}
+
 const httpFacilityService: FacilityService = {
-  getInBounds: (bounds, categories) =>
-    apiRequest<FacilityMapResult>('/facilities', {
-      query: { ...bounds, categories: joinCategories(categories), limit: FACILITY_MAP_LIMIT },
-    }),
+  getInBounds: (bounds, categories) => (categories?.includes('PARK') ? getParks(bounds) : getFacilities(bounds, categories)),
   search: (keyword, center, categories) =>
     apiRequest<FacilitySummary[]>('/facilities/search', {
       query: { q: keyword, lat: center.latitude, lng: center.longitude, categories: joinCategories(categories) },
     }),
-  getDetail: (id) => apiRequest<FacilityDetail>(`/facilities/${id}`),
+  getDetail: (id) => (id < 0 ? getParkDetail(-id) : apiRequest<FacilityDetail>(`/facilities/${id}`)),
   getFavorites: () => apiRequest<FacilitySummary[]>('/users/me/favorite-facilities'),
   addFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'PUT' }),
   removeFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'DELETE' }),
@@ -52,7 +83,8 @@ const mockFacilities: FacilityDetail[] = [
   mockFacility(2, '예시 애견카페', 'CAFE', '카페', 37.5659, 126.9772),
   mockFacility(3, '예시 동반식당', 'RESTAURANT', '식당', 37.5661, 126.9801),
   mockFacility(4, '예시 반려용품점', 'PET_SHOP', '반려동물용품', 37.5679, 126.9768),
-  mockFacility(5, '예시 공원', 'TRAVEL', '여행지', 37.5650, 126.9795),
+  mockFacility(5, '예시 한강공원', 'TRAVEL', '공원', 37.5650, 126.9795),
+  mockFacility(-6, '예시 근린공원', 'PARK', '근린공원', 37.5668, 126.9762),
 ];
 
 const toSummary = ({ id, name, category, categoryLabel, latitude, longitude, address }: FacilityDetail): FacilitySummary =>

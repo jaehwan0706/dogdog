@@ -13,10 +13,10 @@ const CHANNEL_ID = 'walk-reminder';
 const ID_PREFIX = 'walk-reminder-';
 const storageKey = (userId: number) => `dangsanchaek.walkReminder.${userId}`;
 
-// 앱을 보고 있을 때는 산책·생일 알림을 띄우지 않는다. 댓글·신청 푸시(postId 가 있음)는 화면만 봐서는 알 수 없어 띄운다
+// 앱을 보고 있을 때는 산책·생일 알림을 띄우지 않는다. 댓글·신청 푸시(postId 가 있음)와 예방접종·약 알림은 화면만 봐서는 알 수 없어 띄운다
 Notifications.setNotificationHandler({
   handleNotification: async ({ request }) => {
-    const show = request.content.data?.postId !== undefined;
+    const show = request.content.data?.postId !== undefined || request.content.data?.healthReminder === true;
     return { shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
   },
 });

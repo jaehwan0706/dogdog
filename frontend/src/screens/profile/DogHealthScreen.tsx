@@ -6,6 +6,7 @@ import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { LoadState } from '../../components/LoadState';
 import { Screen } from '../../components/Screen';
+import { HealthReminderCard } from '../../components/dog/HealthReminderCard';
 import { DogAvatar } from '../../components/dog/DogAvatar';
 import { HealthCalendarPeriodPicker, MIN_HEALTH_YEAR, type CalendarPeriod } from '../../components/dog/HealthCalendarPeriodPicker';
 import { useReturnHome } from '../../hooks/useReturnHome';
@@ -66,6 +67,7 @@ export function DogHealthScreen({ navigation, route }: ProfileScreenProps<'DogHe
           ) : null}
           <LocalRecordsCard key={`local-${userId}-${dog.id}`} userId={userId} dog={dog} onMoved={() => setMovedCount((count) => count + 1)} />
           <MonthBody key={`${userId}-${dog.id}-${toDateKey(month)}-${movedCount}`} userId={userId} dog={dog} month={month} date={date} onDate={setDate} onMonth={changeMonth} onEdit={() => navigation.navigate('DogEdit', { dogId: dog.id })} onAdd={multipleDogs ? undefined : addDog} />
+          <HealthReminderCard key={`reminder-${userId}-${dog.id}`} userId={userId} dog={dog} />
           <Text style={styles.localNotice}>건강 기록은 계정에 저장돼요. 기기를 바꿔도 같은 계정으로 로그인하면 볼 수 있고, 반려견을 삭제하거나 탈퇴하면 지워져요.</Text>
         </View>
       )}

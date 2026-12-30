@@ -17,6 +17,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -24,6 +25,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Getter
+/** 글 목록에서 맡길 반려견을 한 건씩 조회하지 않도록 묶어 읽는다 */
+@BatchSize(size = 50)
 @Entity
 @Table(name = "dogs")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

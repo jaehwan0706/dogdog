@@ -37,6 +37,9 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
   const isFocused = useIsFocused();
   const { status, request } = useLocationPermission({ askOnce: true });
   const hasLocation = status === 'granted';
+  const locationOff = status === 'denied' || status === 'blocked';
+  // 안내창이 지도를 계속 가리지 않게 닫을 수 있다. 내 위치 버튼을 누르면 다시 보여준다
+  const [bannerClosed, setBannerClosed] = useState(false);
   const [locationRefresh, setLocationRefresh] = useState(0);
   const myLocation = useCurrentLocation(hasLocation && isFocused, locationRefresh);
   const startCamera = useStartCamera(MAP_ZOOM);
@@ -303,10 +306,20 @@ export function MapScreen({ navigation, route }: MapScreenProps) {
               />
             </Pressable>
           )}
-          {!showWalk && (status === 'denied' || status === 'blocked') && (
+          {!showWalk && bannerClosed && locationOff && (
+            <Pressable style={styles.locationButton} onPress={() => setBannerClosed(false)} accessibilityRole="button" accessibilityLabel="내 위치 사용 안내 보기">
+              <Ionicons name="navigate-outline" size={22} color={colors.inkFaint} />
+            </Pressable>
+          )}
+          {!showWalk && !bannerClosed && locationOff && (
             <View style={styles.banner}>
               <AppCard>
-                <Text style={styles.bannerText}>위치를 사용하지 않아 기본 위치(서울시청)를 보여주고 있어요.</Text>
+                <View style={styles.bannerRow}>
+                  <Text style={[styles.bannerText, styles.bannerCopy]}>위치를 사용하지 않아 기본 위치(서울시청)를 보여주고 있어요.</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="위치 안내 닫기" hitSlop={8} onPress={() => setBannerClosed(true)} style={styles.bannerClose}>
+                    <Ionicons name="close-outline" size={22} color={colors.inkSoft} />
+                  </Pressable>
+                </View>
                 <View style={styles.bannerButton}>
                   <AppButton
                     label={status === 'blocked' ? '설정에서 허용하기' : '위치 사용하기'}
@@ -390,6 +403,9 @@ const styles = StyleSheet.create({
   locationButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 44, justifyContent: 'center', position: 'absolute', right: spacing.md, top: spacing.md, width: 44 },
   pinError: { backgroundColor: colors.white, borderColor: colors.line, borderRadius: 99, borderWidth: 1, left: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, position: 'absolute', top: spacing.md },
   pinErrorText: { color: colors.danger, ...typography.caption },
+  bannerRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm },
+  bannerCopy: { flex: 1 },
+  bannerClose: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
   banner: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md },
   bannerText: { ...typography.body, color: colors.ink },
   bannerButton: { marginTop: spacing.md },
