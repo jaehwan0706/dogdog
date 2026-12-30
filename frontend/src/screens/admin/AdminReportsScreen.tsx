@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { adminService } from '../../api/admin/adminService';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
@@ -47,6 +47,22 @@ export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminRepo
       },
     });
 
+  const remove = (report: AdminReport) =>
+    confirmAction({
+      title: `${reportTargetLabel[report.targetType]}을 삭제할까요?`,
+      message: `${report.targetType === 'POST' ? '사진과 댓글도 함께 삭제되고 ' : ''}되돌릴 수 없어요. 잠시 가리려면 숨김을 사용해 주세요.`,
+      confirmText: '삭제',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await (report.targetType === 'POST' ? adminService.deletePost(report.targetId) : adminService.deleteComment(report.targetId));
+          await reports.reload();
+        } catch (e) {
+          notify('삭제하지 못했어요', e instanceof Error ? e.message : undefined);
+        }
+      },
+    });
+
   return (
     <Screen title="신고 처리" onBack={navigation.goBack}>
       <FilterChips options={filters} value={status} onChange={setStatus} />
@@ -80,6 +96,11 @@ export function AdminReportsScreen({ navigation }: ProfileScreenProps<'AdminRepo
                   <View style={styles.flex}><AppButton label="문제 없음" variant="ghost" onPress={() => resolve(report, 'DISMISS')} /></View>
                 </View>
               ) : report.adminMemo ? <Text style={styles.meta}>메모: {report.adminMemo}</Text> : null}
+              {report.targetType !== 'USER' && report.target.exists ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`${reportTargetLabel[report.targetType]} 삭제`} hitSlop={8} onPress={() => remove(report)} style={styles.remove}>
+                  <Text style={styles.removeText}>삭제</Text>
+                </Pressable>
+              ) : null}
             </AppCard>
           ))
         : <LoadState loading={reports.loading} error={reports.error} empty emptyText="처리할 신고가 없어요." onRetry={reports.reload} />}
@@ -97,5 +118,7 @@ const styles = StyleSheet.create({
   preview: { color: colors.ink, marginTop: spacing.sm, ...typography.body },
   detail: { color: colors.inkSoft, marginTop: spacing.xs, ...typography.caption },
   meta: { color: colors.inkFaint, marginTop: spacing.xs, ...typography.caption },
+  remove: { alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, minHeight: 44 },
+  removeText: { color: colors.danger, ...typography.label },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
 });

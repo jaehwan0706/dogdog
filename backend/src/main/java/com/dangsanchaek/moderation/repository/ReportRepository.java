@@ -20,5 +20,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     /** 같은 대상에 대한 검토 대기 신고 (한 건을 처리하면 함께 처리) */
     List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
 
+    List<Report> findByTargetTypeAndTargetIdInAndStatus(ReportTargetType targetType, List<Long> targetIds, ReportStatus status);
+
     long countByTargetTypeAndTargetId(ReportTargetType targetType, Long targetId);
 }

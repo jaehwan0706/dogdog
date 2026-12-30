@@ -7,8 +7,11 @@ import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.common.response.PageResponse;
+import com.dangsanchaek.community.domain.Comment;
 import com.dangsanchaek.community.repository.CommentRepository;
 import com.dangsanchaek.community.repository.PostRepository;
+import com.dangsanchaek.community.service.CommentService;
+import com.dangsanchaek.community.service.PostService;
 import com.dangsanchaek.moderation.domain.Report;
 import com.dangsanchaek.moderation.domain.ReportStatus;
 import com.dangsanchaek.moderation.domain.ReportTargetType;
@@ -19,10 +22,14 @@ import com.dangsanchaek.moderation.dto.ModerationDtos.ReportResponse;
 import com.dangsanchaek.moderation.dto.ModerationDtos.ReportTarget;
 import com.dangsanchaek.moderation.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReportService {
@@ -35,6 +42,8 @@ public class ReportService {
     private final UserRepository userRepository;
     private final UserReader userReader;
     private final ModerationService moderationService;
+    private final PostService postService;
+    private final CommentService commentService;
 
     @Transactional
     public ReportResponse create(Long userId, ReportCreateRequest request) {
@@ -96,6 +105,30 @@ public class ReportService {
         }
         reportRepository.flush();
         return toAdminResponse(report);
+    }
+
+    /** 관리자 게시글 삭제. 글과 함께 사라지는 댓글의 신고까지 검토 대기 신고를 조치 완료로 닫는다. */
+    @Transactional
+    public void deletePost(Long adminId, Long postId) {
+        List<Long> commentIds = commentRepository.findAllByPostIdOrderByIdAsc(postId).stream().map(Comment::getId).toList();
+        postService.deleteByAdmin(postId);
+        closeReports(adminId, ReportTargetType.POST, List.of(postId));
+        closeReports(adminId, ReportTargetType.COMMENT, commentIds);
+        log.info("관리자 게시글 삭제 adminId={} postId={}", adminId, postId);
+    }
+
+    /** 관리자 댓글 삭제. 이 댓글의 검토 대기 신고를 조치 완료로 닫는다. */
+    @Transactional
+    public void deleteComment(Long adminId, Long commentId) {
+        commentService.deleteByAdmin(commentId);
+        closeReports(adminId, ReportTargetType.COMMENT, List.of(commentId));
+        log.info("관리자 댓글 삭제 adminId={} commentId={}", adminId, commentId);
+    }
+
+    private void closeReports(Long adminId, ReportTargetType type, List<Long> targetIds) {
+        if (targetIds.isEmpty()) return;
+        reportRepository.findByTargetTypeAndTargetIdInAndStatus(type, targetIds, ReportStatus.PENDING)
+                .forEach(report -> report.resolve(ReportStatus.ACTION_TAKEN, adminId, "관리자가 삭제"));
     }
 
     private AdminReportResponse toAdminResponse(Report r) {

@@ -51,6 +51,10 @@ export const adminService = {
   setPostHidden: (postId: number, hidden: boolean) => apiRequest<void>(`/admin/posts/${postId}/visibility`, { method: 'PATCH', body: { hidden } }),
   setCommentHidden: (commentId: number, hidden: boolean) => apiRequest<void>(`/admin/comments/${commentId}/visibility`, { method: 'PATCH', body: { hidden } }),
 
+  // 되돌릴 수 없는 삭제. 서버가 이 글·댓글의 검토 대기 신고도 함께 닫는다
+  deletePost: (postId: number) => apiRequest<void>(`/admin/posts/${postId}`, { method: 'DELETE' }),
+  deleteComment: (commentId: number) => apiRequest<void>(`/admin/comments/${commentId}`, { method: 'DELETE' }),
+
   getProducts: (query: { status?: ProductStatus; keyword?: string; page?: number } = {}) =>
     apiRequest<PageResponse<Product>>('/admin/products', { query: { ...query, size: 50 } }),
   createProduct: (input: ProductInput) => apiRequest<Product>('/admin/products', { method: 'POST', body: input }),

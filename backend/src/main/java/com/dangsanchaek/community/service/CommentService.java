@@ -107,15 +107,28 @@ public class CommentService {
 
     @Transactional
     public void delete(Long userId, Long commentId) {
-        Comment comment = getOwnComment(userId, commentId);
+        delete(getOwnComment(userId, commentId));
+    }
+
+    /** 관리자 삭제: 작성자가 지운 것과 같게 처리한다. 권한은 /admin/** 에서 확인한다 */
+    @Transactional
+    public void deleteByAdmin(Long commentId) {
+        delete(getComment(commentId));
+    }
+
+    private void delete(Comment comment) {
         comment.delete();
         postRepository.addCommentCount(comment.getPost().getId(), -1);
     }
 
-    private Comment getOwnComment(Long userId, Long commentId) {
-        Comment comment = commentRepository.findById(commentId)
+    private Comment getComment(Long commentId) {
+        return commentRepository.findById(commentId)
                 .filter(c -> !c.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+    }
+
+    private Comment getOwnComment(Long userId, Long commentId) {
+        Comment comment = getComment(commentId);
         if (!comment.isWrittenBy(userId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
