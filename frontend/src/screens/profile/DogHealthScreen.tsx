@@ -8,6 +8,7 @@ import { LoadState } from '../../components/LoadState';
 import { Screen } from '../../components/Screen';
 import { DogAvatar } from '../../components/dog/DogAvatar';
 import { HealthCalendarPeriodPicker, MIN_HEALTH_YEAR, type CalendarPeriod } from '../../components/dog/HealthCalendarPeriodPicker';
+import { useReturnHome } from '../../hooks/useReturnHome';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
 import { useAuthSession } from '../../store/authStore';
@@ -25,6 +26,7 @@ const indicatorColors = { vomit: colors.danger, attention: '#B88B50', treatment:
 const legends = [{ key: 'vomit', label: '구토' }, { key: 'attention', label: '컨디션 주의' }, { key: 'treatment', label: '병원/투약' }, { key: 'good', label: '양호' }] as const;
 
 export function DogHealthScreen({ navigation, route }: ProfileScreenProps<'DogHealth'>) {
+  useReturnHome(navigation, route.params?.fromHome);
   const { dogs } = useDogs();
   const userId = useAuthSession()?.user.id;
   const selectedDog = useSelectedDog();

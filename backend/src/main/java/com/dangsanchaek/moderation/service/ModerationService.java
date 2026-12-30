@@ -11,6 +11,7 @@ import com.dangsanchaek.community.domain.Comment;
 import com.dangsanchaek.community.domain.Post;
 import com.dangsanchaek.community.repository.CommentRepository;
 import com.dangsanchaek.community.repository.PostRepository;
+import com.dangsanchaek.facility.repository.FacilityRepository;
 import com.dangsanchaek.moderation.dto.ModerationDtos.AdminUserResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 관리자 조치: 게시글·댓글 숨김/해제, 회원 이용정지/해제.
+ * 관리자 조치: 게시글·댓글·시설 숨김/해제, 회원 이용정지/해제.
  */
 @Service
 @RequiredArgsConstructor
@@ -27,6 +28,7 @@ public class ModerationService {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
+    private final FacilityRepository facilityRepository;
     private final TokenService tokenService;
 
     @Transactional
@@ -41,6 +43,13 @@ public class ModerationService {
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         comment.changeHidden(hidden);
+    }
+
+    @Transactional
+    public void setFacilityHidden(Long facilityId, boolean hidden) {
+        facilityRepository.findById(facilityId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FACILITY_NOT_FOUND))
+                .changeHidden(hidden);
     }
 
     @Transactional(readOnly = true)

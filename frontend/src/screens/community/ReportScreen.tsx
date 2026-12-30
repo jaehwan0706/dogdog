@@ -6,10 +6,8 @@ import { AppCard } from '../../components/AppCard';
 import { Screen } from '../../components/Screen';
 import type { CommunityScreenProps } from '../../navigation/CommunityNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
-import { reportReasonLabel, reportTargetLabel, type ReportReason } from '../../types/moderation';
+import { contentReportReasons, reportReasonLabel, reportTargetLabel, type ReportReason } from '../../types/moderation';
 import { notify } from '../../utils/dialog';
-
-const reasons = Object.keys(reportReasonLabel) as ReportReason[];
 
 // 게시글·댓글 신고. 접수되면 관리자가 검토해 숨김·이용정지 등을 결정한다.
 export function ReportScreen({ navigation, route }: CommunityScreenProps<'Report'>) {
@@ -41,7 +39,7 @@ export function ReportScreen({ navigation, route }: CommunityScreenProps<'Report
       </AppCard>
       <Text style={styles.sectionTitle}>신고 사유를 선택해 주세요</Text>
       <View style={styles.reasons}>
-        {reasons.map((value) => (
+        {contentReportReasons.map((value) => (
           <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: reason === value }} onPress={() => setReason(value)} style={[styles.reason, reason === value && styles.reasonActive]}>
             <Text style={[styles.reasonText, reason === value && styles.reasonTextActive]}>{reportReasonLabel[value]}</Text>
           </Pressable>

@@ -2,12 +2,14 @@ import { Platform } from 'react-native';
 import { locationConsent, locationTerms } from './locationTerms';
 import { accountDeletion } from './accountDeletion';
 import { privacyPolicy } from './privacyPolicy';
+import { termsOfService } from './terms';
 import type { LegalDocument } from './types';
 
 // 문서 id = 웹 주소 경로. https://dogdog-frontend.vercel.app/privacy 처럼 로그인 없이 열린다.
-export type LegalDocId = 'privacy' | 'account-deletion' | 'location-terms' | 'location-consent';
+export type LegalDocId = 'terms' | 'privacy' | 'account-deletion' | 'location-terms' | 'location-consent';
 
 export const LEGAL_DOCUMENTS: Record<LegalDocId, LegalDocument> = {
+  terms: termsOfService,
   privacy: privacyPolicy,
   'account-deletion': accountDeletion,
   'location-terms': locationTerms,

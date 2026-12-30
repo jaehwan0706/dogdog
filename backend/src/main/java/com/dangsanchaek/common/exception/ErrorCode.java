@@ -88,6 +88,9 @@ public enum ErrorCode {
     MAX_PARTICIPANTS_TOO_SMALL(HttpStatus.BAD_REQUEST, "모집 인원은 현재 참여 인원보다 적을 수 없습니다."),
     INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "답글은 같은 게시글의 최상위 댓글에만 달 수 있습니다."),
 
+    // 공지
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "공지를 찾을 수 없습니다."),
+
     // 신고·차단·관리자
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고 내역을 찾을 수 없습니다."),
     REPORT_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "신고 대상을 찾을 수 없습니다."),

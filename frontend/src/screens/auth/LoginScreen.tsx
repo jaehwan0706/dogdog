@@ -21,7 +21,7 @@ export function LoginScreen() {
   const [mode, setMode] = useState<AuthMode>('landing');
   const [socialError, setSocialError] = useState<string | null>(null);
   const [socialBusy, setSocialBusy] = useState(false);
-  // 로그인 전에도 개인정보처리방침을 앱 화면으로 볼 수 있다 (Android 뒤로가기로 닫힘)
+  // 로그인 전에도 이용약관·개인정보처리방침을 앱 화면으로 볼 수 있다 (Android 뒤로가기로 닫힘)
   const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null);
 
   useEffect(() => {
@@ -88,7 +88,9 @@ export function LoginScreen() {
           </View>
 
           <Text style={styles.legal}>
-            계속하면 이용약관 및{' '}
+            계속하면{' '}
+            <Text accessibilityRole="link" onPress={() => setLegalDoc('terms')} style={styles.legalLink}>이용약관</Text>
+            {' '}및{' '}
             <Text accessibilityRole="link" onPress={() => setLegalDoc('privacy')} style={styles.legalLink}>개인정보처리방침</Text>
             에 동의하게 됩니다.
           </Text>

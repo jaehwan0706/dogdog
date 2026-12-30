@@ -101,6 +101,14 @@ public class AdminModerationController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 시설 숨김(폐업 등) / 다시 보이기 */
+    @PatchMapping("/facilities/{facilityId}/visibility")
+    public ResponseEntity<Void> facilityVisibility(@PathVariable Long facilityId,
+                                                   @Valid @RequestBody VisibilityRequest request) {
+        moderationService.setFacilityHidden(facilityId, request.hidden());
+        return ResponseEntity.noContent().build();
+    }
+
     private static Pageable pageable(int page, int size) {
         return PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "id"));
     }
