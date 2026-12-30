@@ -10,10 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 
 /**
  * 서버 로컬 디스크 저장소 (로컬 개발·테스트용). app.storage.s3.bucket 이 비어 있을 때만 쓴다.
@@ -34,11 +33,12 @@ public class LocalFileStorage implements FileStorage {
 
     @Override
     public String saveImage(String directory, MultipartFile file) {
-        String key = ImageFiles.newKey(directory, file);
+        ImageFiles.NewImage image = ImageFiles.prepare(directory, file);
+        String key = image.key();
         Path target = resolve(key);
-        try (InputStream in = file.getInputStream()) {
+        try {
             Files.createDirectories(target.getParent());
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(target, image.bytes());
         } catch (IOException e) {
             throw new IllegalStateException("이미지 저장 실패: " + key, e);
         }
@@ -68,6 +68,22 @@ public class LocalFileStorage implements FileStorage {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return new StoredFile(new FileSystemResource(path), ImageFiles.contentType(key));
+    }
+
+    @Override
+    public CleanupResult cleanMetadata(String key, boolean apply) {
+        if (!ImageFiles.isValidKey(key)) return CleanupResult.FAILED;
+        Path path = resolve(key);
+        try {
+            byte[] original = Files.readAllBytes(path);
+            byte[] cleaned = ImageSanitizer.sanitize(original).bytes();
+            if (Arrays.equals(original, cleaned)) return CleanupResult.CLEAN;
+            if (apply) Files.write(path, cleaned);
+            return CleanupResult.FOUND;
+        } catch (IOException | ImageSanitizer.InvalidImageException e) {
+            log.warn("사진 정리 실패: {} ({})", key, e.getClass().getSimpleName());
+            return CleanupResult.FAILED;
+        }
     }
 
     private Path resolve(String key) {

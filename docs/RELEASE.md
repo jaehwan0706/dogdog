@@ -63,7 +63,8 @@
 | `EMAIL_VERIFICATION_REQUIRED` | 반드시 `false` (또는 만들지 않음). `true` 면 앱에서 이메일 가입이 막힌다 |
 | `EXPO_ACCESS_TOKEN` | (선택) expo.dev 에서 'Enhanced Security for Push Notifications' 를 켰을 때만 넣는 푸시 발송 토큰 |
 | `PUBLIC_DATA_SERVICE_KEY`, `TMAP_APP_KEY` | 날씨·미세먼지, 보행자 경로 |
-| `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다. 자체 결제를 안 쓰면 주문 API 처리 방침을 정한다 |
+| `PAYMENT_MODE` | 기본 `toss` 는 토스 키가 없으면 서버가 안 켜진다 |
+| `APP_PAYMENT_ORDERS_ENABLED` | 만들지 않는다(기본: 주문·결제를 받지 않음). 자체 판매를 시작할 때만 `PAYMENT_MODE=toss` 와 토스 키를 먼저 넣고 `true` 로 바꾼다 (#92) |
 | `SUPABASE_STORAGE_ENDPOINT`, `SUPABASE_STORAGE_REGION` | 업로드 사진 저장소 Supabase Storage 의 S3 Endpoint·Region (Project Settings → Storage → S3 Connection) |
 | `SUPABASE_STORAGE_BUCKET` | `uploads` (비공개 버킷, 10MB, image/jpeg·png·webp·heic) |
 | `SUPABASE_STORAGE_ACCESS_KEY`, `SUPABASE_STORAGE_SECRET_KEY` | 같은 화면 S3 Access Keys 에서 만든 키. 모든 버킷에 접근하는 강한 키라 Render 에만 넣는다 |
@@ -73,6 +74,13 @@
 - Render 디스크는 재배포·재시작 때 지워지므로, 운영에서는 반드시 버킷 값을 넣는다. Render 는 Starter 요금제(잠들지 않음).
 - 공개 범위: 업로드하는 사진은 사진 핀(`photo-pins/`)과 반려견 프로필(`dog-profiles/`)뿐이고 둘 다 본인만 보므로 **비공개 버킷 하나**에
   폴더로 나눠 저장하고 1시간짜리 서명 주소로만 내려준다. 커뮤니티 글 사진 업로드 기능이 생기면 그때 공개 버킷을 따로 만든다.
+
+### 계정·사진 보호 (#92) 배포 뒤 할 일
+
+1. 관리자 계정으로 설정 → 운영 관리 → 사용 현황 → **사진 속 숨은 정보**에서 '사진 확인하기'를 누르고, 있으면 '숨은 정보 지우기'를 누른다.
+   사진 모습은 그대로지만 지운 정보는 되돌릴 수 없다.
+2. 카카오·구글 로그인을 새 앱과 1.1.0 앱에서 한 번씩 확인한다.
+3. 1.1.0 이하 사용자가 충분히 줄면 확인값(`challenge`) 없는 소셜 로그인을 서버에서 막는다. 그 전까지 예전 앱의 로그인은 예전 방식 그대로다.
 
 ### 서버 디스크에 남은 사진 옮기기 (버킷 값을 넣기 전에 한 번)
 

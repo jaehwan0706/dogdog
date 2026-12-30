@@ -18,9 +18,26 @@ export type ProductInput = {
   status: ProductStatus;
 };
 
+export type PhotoCleanupResult = { checked: number; found: number; failed: number };
+
 export const adminService = {
   getUsage: (days: number) => apiRequest<UsageSummary>('/admin/insights/usage', { query: { days } }),
   getClientErrors: () => apiRequest<ClientErrorReport[]>('/admin/insights/errors'),
+
+  // 예전 사진의 숨은 정보(촬영 위치 등) 확인·정리. 서버가 조금씩 처리하므로 끝날 때까지 이어서 부른다
+  async cleanPhotoMetadata(apply: boolean, onProgress: (result: PhotoCleanupResult) => void): Promise<PhotoCleanupResult> {
+    const total: PhotoCleanupResult = { checked: 0, found: 0, failed: 0 };
+    let cursor: string | null = null;
+    do {
+      const batch: PhotoCleanupResult & { nextCursor: string | null } = await apiRequest('/admin/photos/metadata-cleanup', { method: 'POST', body: { apply, cursor } });
+      total.checked += batch.checked;
+      total.found += batch.found;
+      total.failed += batch.failed;
+      cursor = batch.nextCursor;
+      onProgress({ ...total });
+    } while (cursor);
+    return total;
+  },
 
   getReports: (status?: ReportStatus, page = 0) => apiRequest<PageResponse<AdminReport>>('/admin/reports', { query: { status, page, size: 20 } }),
   resolveReport: (reportId: number, action: ReportAction, memo?: string) =>

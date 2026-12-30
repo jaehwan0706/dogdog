@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { adminService } from '../../api/admin/adminService';
+import { adminService, type PhotoCleanupResult } from '../../api/admin/adminService';
+import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { FilterChips } from '../../components/FilterChips';
 import { LoadState } from '../../components/LoadState';
 import { Screen } from '../../components/Screen';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { ProfileScreenProps } from '../../navigation/ProfileNavigator';
+import { confirmAction } from '../../utils/dialog';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const periods = [
@@ -45,6 +47,9 @@ export function AdminInsightsScreen({ navigation }: ProfileScreenProps<'AdminIns
         </AppCard>
       ) : <LoadState loading={usage.loading} error={usage.error} onRetry={usage.reload} />}
 
+      <Text accessibilityRole="header" style={styles.section}>사진 속 숨은 정보</Text>
+      <PhotoCleanupCard />
+
       <Text accessibilityRole="header" style={styles.section}>앱 오류</Text>
       {errors.data && errors.data.length > 0 && !errors.error
         ? errors.data.map((error) => (
@@ -60,6 +65,54 @@ export function AdminInsightsScreen({ navigation }: ProfileScreenProps<'AdminIns
           ))
         : <LoadState loading={errors.loading} error={errors.error} empty emptyText="모인 오류가 없어요" onRetry={errors.reload} />}
     </Screen>
+  );
+}
+
+// 새로 올리는 사진은 서버가 바로 지운다. 여기서는 그 전에 올라온 사진을 확인하고 정리한다
+function PhotoCleanupCard() {
+  const [running, setRunning] = useState<'check' | 'clean' | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [checked, setChecked] = useState<PhotoCleanupResult | null>(null);
+  const [message, setMessage] = useState('예전에 올라온 사진에 촬영 위치나 기기 정보가 남아 있는지 확인해요.');
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (apply: boolean) => {
+    setRunning(apply ? 'clean' : 'check');
+    setProgress(0);
+    setError(null);
+    try {
+      const result = await adminService.cleanPhotoMetadata(apply, ({ checked: count }) => setProgress(count));
+      const failed = result.failed > 0 ? ` ${result.failed}장은 읽지 못해 그대로 뒀어요.` : '';
+      setChecked(apply ? null : result);
+      setMessage(apply
+        ? `사진 ${result.found}장에서 숨은 정보를 지웠어요.${failed}`
+        : result.found > 0 ? `사진 ${result.checked}장 중 ${result.found}장에 숨은 정보가 있어요.${failed}` : `사진 ${result.checked}장에 숨은 정보가 없어요.${failed}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '사진을 확인하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      setRunning(null);
+    }
+  };
+
+  const clean = () => confirmAction({
+    title: '숨은 정보를 지울까요?',
+    message: '사진 모습은 그대로이고 촬영 위치·기기 정보만 지워요. 지운 정보는 되돌릴 수 없어요.',
+    confirmText: '지우기',
+    destructive: true,
+    onConfirm: () => run(true),
+  });
+
+  return (
+    <AppCard>
+      <View style={styles.list}>
+        <Text accessibilityLiveRegion="polite" style={styles.meta}>
+          {running ? `${running === 'clean' ? '지우는' : '확인하는'} 중이에요. ${progress}장 완료` : error ?? message}
+        </Text>
+        {checked && checked.found > 0
+          ? <AppButton label="숨은 정보 지우기" disabled={running !== null} onPress={clean} />
+          : <AppButton label="사진 확인하기" variant="ghost" disabled={running !== null} onPress={() => run(false)} />}
+      </View>
+    </AppCard>
   );
 }
 

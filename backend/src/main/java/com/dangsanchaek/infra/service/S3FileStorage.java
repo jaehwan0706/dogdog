@@ -24,8 +24,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
-import java.io.IOException;
-import java.io.InputStream;
+import java.util.Arrays;
 import java.net.URI;
 
 /**
@@ -54,18 +53,33 @@ public class S3FileStorage implements FileStorage {
 
     @Override
     public String saveImage(String directory, MultipartFile file) {
-        String key = ImageFiles.newKey(directory, file);
-        PutObjectRequest request = PutObjectRequest.builder()
-                .bucket(bucket)
-                .key(key)
-                .contentType(ImageFiles.contentType(key))
-                .build();
-        try (InputStream in = file.getInputStream()) {
-            s3.putObject(request, RequestBody.fromInputStream(in, file.getSize()));
-        } catch (IOException | SdkException e) {
-            throw new IllegalStateException("이미지 저장 실패: " + key, e);
+        ImageFiles.NewImage image = ImageFiles.prepare(directory, file);
+        try {
+            put(image.key(), image.bytes());
+        } catch (SdkException e) {
+            throw new IllegalStateException("이미지 저장 실패: " + image.key(), e);
         }
-        return key;
+        return image.key();
+    }
+
+    @Override
+    public CleanupResult cleanMetadata(String key, boolean apply) {
+        if (!ImageFiles.isValidKey(key)) return CleanupResult.FAILED;
+        try {
+            byte[] original = s3.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray();
+            byte[] cleaned = ImageSanitizer.sanitize(original).bytes();
+            if (Arrays.equals(original, cleaned)) return CleanupResult.CLEAN;
+            if (apply) put(key, cleaned);
+            return CleanupResult.FOUND;
+        } catch (SdkException | ImageSanitizer.InvalidImageException e) {
+            log.warn("사진 정리 실패: {} ({})", key, e.getClass().getSimpleName());
+            return CleanupResult.FAILED;
+        }
+    }
+
+    private void put(String key, byte[] bytes) {
+        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentType(ImageFiles.contentType(key)).build(),
+                RequestBody.fromBytes(bytes));
     }
 
     @Override

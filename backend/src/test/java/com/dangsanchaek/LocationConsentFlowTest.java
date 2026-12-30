@@ -1,5 +1,6 @@
 package com.dangsanchaek;
 
+import com.dangsanchaek.support.TestImages;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,7 +91,7 @@ class LocationConsentFlowTest {
     }
 
     private ResultActions upload(String token) throws Exception {
-        return call(multipart("/photo-pins").file(new MockMultipartFile("image", "a.jpg", "image/jpeg", new byte[]{1}))
+        return call(multipart("/photo-pins").file(new MockMultipartFile("image", "a.jpg", "image/jpeg", TestImages.plain("jpg", 0xAA0000)))
                 .param("latitude", "37.5").param("longitude", "127.0"), token);
     }
 

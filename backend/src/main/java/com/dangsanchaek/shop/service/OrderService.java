@@ -4,6 +4,7 @@ import com.dangsanchaek.auth.service.UserReader;
 import com.dangsanchaek.common.exception.BusinessException;
 import com.dangsanchaek.common.exception.ErrorCode;
 import com.dangsanchaek.common.response.PageResponse;
+import com.dangsanchaek.config.properties.PaymentProperties;
 import com.dangsanchaek.shop.domain.CartItem;
 import com.dangsanchaek.shop.domain.Order;
 import com.dangsanchaek.shop.domain.OrderItem;
@@ -53,9 +54,16 @@ public class OrderService {
     private final CartItemRepository cartItemRepository;
     private final PaymentGateway paymentGateway;
     private final UserReader userReader;
+    private final PaymentProperties paymentProperties;
+
+    /** 자체 판매를 하지 않는 동안에는 주문과 결제를 받지 않는다. 지난 주문 조회·취소는 그대로 된다 */
+    private void requireOrdersEnabled() {
+        if (!paymentProperties.ordersEnabled()) throw new BusinessException(ErrorCode.ORDERS_NOT_AVAILABLE);
+    }
 
     @Transactional
     public OrderResponse create(Long userId, OrderCreateRequest request) {
+        requireOrdersEnabled();
         userReader.getActiveUser(userId);
         boolean direct = request.items() != null && !request.items().isEmpty();
         boolean fromCart = request.cartItemIds() != null && !request.cartItemIds().isEmpty();
@@ -119,6 +127,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse confirmPayment(Long userId, String orderNo, String paymentKey, int amount) {
+        requireOrdersEnabled();
         Order order = getOwnOrderForUpdate(userId, orderNo);
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);

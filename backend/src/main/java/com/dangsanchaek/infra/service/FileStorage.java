@@ -10,7 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface FileStorage {
 
-    /** 이미지(jpeg/png/webp/heic)를 directory 아래에 새 이름으로 저장하고 key 를 돌려준다. */
+    /** 실제 사진(jpeg/png/webp/heic)인지 확인하고 촬영 위치 등 숨은 정보를 지운 뒤 새 이름으로 저장한다. key 를 돌려준다. */
     String saveImage(String directory, MultipartFile file);
 
     /** 없는 key 여도 오류 없이 넘어간다. */
@@ -21,6 +21,11 @@ public interface FileStorage {
 
     /** 서명을 검증하고 파일을 연다. 서명이 틀리거나 만료됐거나 파일이 없으면 NOT_FOUND. */
     StoredFile open(String key, long expires, String signature);
+
+    /** 이미 저장된 사진에 숨은 정보가 있는지 보고, apply 면 지운 사진으로 바꾼다. 읽지 못한 파일은 그대로 둔다. */
+    CleanupResult cleanMetadata(String key, boolean apply);
+
+    enum CleanupResult { CLEAN, FOUND, FAILED }
 
     record StoredFile(Resource resource, String contentType) {
     }
