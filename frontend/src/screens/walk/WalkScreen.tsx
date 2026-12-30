@@ -23,6 +23,7 @@ import { useWalkRecorder } from '../../hooks/useWalkRecorder';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { useDogs, useSelectedDog } from '../../store/dogStore';
 import { colors, radius, spacing, typography } from '../../theme';
+import { DEFAULT_FACILITY_CATEGORIES } from '../../types/facility';
 import type { PhotoPin, PickedPhoto } from '../../types/photoPin';
 import type { Dog } from '../../types/dog';
 import { confirmAction, notify } from '../../utils/dialog';
@@ -72,6 +73,7 @@ export function WalkScreen({ navigation, route }: RootScreenProps<'Walk'>) {
   const facilityView = useFacilitiesInView({
     enabled: showFacilities,
     viewport,
+    categories: DEFAULT_FACILITY_CATEGORIES,
     refetchDistanceMeters: FACILITY_REFETCH_METERS,
     padding: FACILITY_PADDING,
   });

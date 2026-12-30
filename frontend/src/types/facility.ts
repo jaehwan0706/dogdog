@@ -49,11 +49,15 @@ export type FacilityDetail = FacilitySummary & {
 export type MapBounds = { swLat: number; swLng: number; neLat: number; neLng: number };
 
 // 지도 화면의 분류 묶음 칩
-export type FacilityGroup = 'medical' | 'food' | 'care' | 'outing';
+export type FacilityGroup = 'hospital' | 'pharmacy' | 'food' | 'care' | 'outing';
 
 export const FACILITY_GROUPS: { value: FacilityGroup; label: string; categories: FacilityCategory[] }[] = [
-  { value: 'medical', label: '병원·약국', categories: ['HOSPITAL', 'PHARMACY'] },
+  { value: 'hospital', label: '동물병원', categories: ['HOSPITAL'] },
   { value: 'food', label: '카페·식당', categories: ['CAFE', 'RESTAURANT'] },
   { value: 'care', label: '용품·미용', categories: ['PET_SHOP', 'GROOMING', 'PET_CARE'] },
   { value: 'outing', label: '여행·숙소', categories: ['TRAVEL', 'STAY', 'CULTURE'] },
+  { value: 'pharmacy', label: '동물약국', categories: ['PHARMACY'] },
 ];
+
+// 분류를 고르지 않았을 때 보여줄 시설. 동물약국이 전체 시설의 약 70%라 함께 보이면 다른 시설이 묻히므로 '동물약국' 칩에서만 보여준다
+export const DEFAULT_FACILITY_CATEGORIES = FACILITY_GROUPS.filter((group) => group.value !== 'pharmacy').flatMap((group) => group.categories);

@@ -69,7 +69,7 @@ export function MarketScreen() {
             enterKeyHint="search"
             onChangeText={setSearchInput}
             onSubmitEditing={submitSearch}
-            placeholder="사료, 간식, 하네스를 검색해보세요"
+            placeholder="사료, 간식, 장난감을 검색해보세요"
             placeholderTextColor={colors.inkFaint}
             returnKeyType="search"
             style={styles.searchInput}

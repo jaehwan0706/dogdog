@@ -16,7 +16,7 @@ import { formatDistance } from '../../utils/geo';
 export function CourseMapScreen({ navigation, route }: RootScreenProps<'CourseMap'>) {
   const { guide, type, destination, address, estimated } = route.params;
   const focused = useIsFocused();
-  const { status, request } = useLocationPermission();
+  const { status, request } = useLocationPermission({ askOnce: true });
   const [refreshKey, setRefreshKey] = useState(0);
   const current = useCurrentLocation(focused && status === 'granted', refreshKey);
   const [moveTo, setMoveTo] = useState<MapMoveTo | null>(null);

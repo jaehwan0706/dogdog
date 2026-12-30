@@ -8,11 +8,12 @@ const MIN_LENGTH = 2;
 const MAX_LENGTH = 20;
 
 // 닉네임 입력 → 길이 확인 → 중복 확인 → 저장. 가입 직후 화면과 마이페이지 변경 화면이 같이 쓴다
-export function NicknameForm({ initialNickname, submitLabel, onSaved, saveUnchanged = false }: {
+export function NicknameForm({ initialNickname, submitLabel, onSaved, saveUnchanged = false, disabled = false }: {
   initialNickname: string;
   submitLabel: string;
   onSaved?: () => void;
   saveUnchanged?: boolean;
+  disabled?: boolean;
 }) {
   const [nickname, setNickname] = useState(initialNickname);
   const [saving, setSaving] = useState(false);
@@ -23,6 +24,7 @@ export function NicknameForm({ initialNickname, submitLabel, onSaved, saveUnchan
   const unchanged = trimmed === initialNickname.trim();
 
   const save = async () => {
+    if (disabled) return;
     if (!lengthOk) {
       setError(`닉네임은 ${MIN_LENGTH}~${MAX_LENGTH}자로 정해 주세요.`);
       return;
@@ -65,7 +67,7 @@ export function NicknameForm({ initialNickname, submitLabel, onSaved, saveUnchan
       />
       <Text style={styles.count}>{trimmed.length}/{MAX_LENGTH}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <AppButton disabled={!lengthOk || saving} label={saving ? '저장 중…' : submitLabel} onPress={save} />
+      <AppButton disabled={disabled || !lengthOk || saving} label={saving ? '저장 중…' : submitLabel} onPress={save} />
     </View>
   );
 }

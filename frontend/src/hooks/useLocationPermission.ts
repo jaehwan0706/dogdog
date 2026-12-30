@@ -23,19 +23,20 @@ function toStatus(
 }
 
 // 이 계정의 위치정보 동의(서버) → 기기 위치 권한 순서로 확인한다. 기기 권한이 이미 있어도 동의가 없으면 위치를 쓰지 않는다
-export function useLocationPermission() {
+// askOnce: 화면에 들어올 때 자동으로 묻되, 전에 거절한 계정에는 다시 묻지 않는다 (request 버튼을 누르면 묻는다)
+export function useLocationPermission({ askOnce = false } = {}) {
   const [status, setStatus] = useState<LocationPermissionStatus>('checking');
   const consentStatus = useLocationConsent().status;
   // 요청 진행 중에 버튼을 연타해도 동의 화면/시스템 팝업이 겹치지 않도록 막음
   const isRequesting = useRef(false);
 
-  const request = useCallback(async () => {
+  const ask = useCallback(async (auto: boolean) => {
     if (isRequesting.current) {
       return;
     }
     isRequesting.current = true;
     try {
-      if (!(await locationConsentStore.require())) {
+      if (!(await locationConsentStore.require({ auto }))) {
         setStatus('denied');
         return;
       }
@@ -54,9 +55,11 @@ export function useLocationPermission() {
     }
   }, []);
 
+  const request = useCallback(() => ask(false), [ask]);
+
   useEffect(() => {
-    request();
-  }, [request]);
+    ask(askOnce);
+  }, [ask, askOnce]);
 
   // 팝업 없이 지금 상태만 다시 확인 (설정에서 권한을 바꾸고 돌아온 경우, 다른 화면에서 동의한 경우)
   const recheck = useCallback(async () => {

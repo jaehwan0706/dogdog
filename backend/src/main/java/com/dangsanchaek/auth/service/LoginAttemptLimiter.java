@@ -78,6 +78,13 @@ public class LoginAttemptLimiter {
         }
     }
 
+    /** 비밀번호를 새로 정했으면 이 이메일로 틀린 기록을 지워 바로 로그인할 수 있게 한다. */
+    public synchronized void clear(String email, String ip) {
+        List<Limit> limits = limits(email, ip);
+        windows.remove(limits.getFirst().key());
+        windows.remove(limits.getLast().key());
+    }
+
     private static List<Limit> limits(String email, String ip) {
         String shortEmail = email.length() > 255 ? email.substring(0, 255) : email;
         return List.of(
