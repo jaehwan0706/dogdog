@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import { facilityService } from '../../api/facility/facilityService';
@@ -9,6 +9,8 @@ import { useFacilityFavorite } from '../../hooks/useFacilityFavorite';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { FacilityDetail } from '../../types/facility';
 import { facilityReportReasons, reportReasonLabel, type ReportReason } from '../../types/moderation';
+import { notify } from '../../utils/dialog';
+import { naverPlaceWebUrl, naverWalkAppUrl } from '../../utils/naverMap';
 import { AppButton } from '../AppButton';
 import { FACILITY_MARKER_STYLE } from './naverMapHtml';
 import { Sheet } from './PhotoPinSheets';
@@ -24,8 +26,34 @@ export function FacilityDetailSheet({ facilityId, onClose }: { facilityId: numbe
   );
 }
 
-// 도시공원은 이름·종류·위치만 있어 즐겨찾기·신고·영업 정보 없이 보여준다
-function ParkDetailBody({ park, onClose }: { park: FacilityDetail; onClose: () => void }) {
+type Favorite = ReturnType<typeof useFacilityFavorite>;
+
+function FavoriteButton({ favorite }: { favorite: Favorite }) {
+  return (
+    <Pressable
+      accessibilityLabel={favorite.favorite ? '즐겨찾기 해제' : '즐겨찾기에 추가'}
+      accessibilityRole="button"
+      accessibilityState={{ selected: favorite.favorite === true, disabled: favorite.favorite === null }}
+      disabled={favorite.favorite === null || favorite.saving}
+      hitSlop={8}
+      onPress={favorite.toggle}
+      style={({ pressed }) => [styles.favorite, pressed && styles.favoritePressed]}
+    >
+      <Ionicons name={favorite.favorite ? 'star' : 'star-outline'} size={24} color={favorite.favorite ? colors.orange : colors.inkSoft} />
+    </Pressable>
+  );
+}
+
+// 네이버 지도 앱이 있으면 도보 길찾기를 바로 열고, 웹이거나 앱이 없으면 네이버 지도 웹에서 그 장소를 연다
+function DirectionsButton({ place }: { place: FacilityDetail }) {
+  const openWeb = () => Linking.openURL(naverPlaceWebUrl(place));
+  const open = () => (Platform.OS === 'web' ? openWeb() : Linking.openURL(naverWalkAppUrl(place)).catch(openWeb))
+    .catch(() => notify('네이버 지도를 열지 못했어요', '잠시 후 다시 시도해 주세요.'));
+  return <AppButton icon="navigate-outline" label={Platform.OS === 'web' ? '네이버 지도에서 보기' : '네이버 지도로 길찾기'} variant="secondary" onPress={open} />;
+}
+
+// 도시공원은 이름·종류·위치만 있어 신고·영업 정보 없이 보여준다
+function ParkDetailBody({ park, favorite, onClose }: { park: FacilityDetail; favorite: Favorite; onClose: () => void }) {
   return (
     <>
       <View style={styles.header}>
@@ -34,6 +62,7 @@ function ParkDetailBody({ park, onClose }: { park: FacilityDetail; onClose: () =
           <Text style={styles.name}>{park.name}</Text>
           <Text style={styles.caption}>{park.categoryLabel}</Text>
         </View>
+        <FavoriteButton favorite={favorite} />
       </View>
       <View style={styles.notice}>
         <Ionicons name="information-circle" size={20} color={colors.orangeDeep} />
@@ -44,6 +73,7 @@ function ParkDetailBody({ park, onClose }: { park: FacilityDetail; onClose: () =
         <Row icon="home-city-outline" text={park.description && `편의시설: ${park.description}`} />
         <Text style={styles.source}>출처: 전국도시공원정보표준데이터{park.sourceUpdatedAt ? ` (${park.sourceUpdatedAt} 기준)` : ''}</Text>
       </View>
+      <DirectionsButton place={park} />
       <AppButton label="닫기" onPress={onClose} />
     </>
   );
@@ -53,6 +83,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
   const detail = useAsyncData(() => facilityService.getDetail(facilityId), [facilityId]);
   const facility = detail.data;
   const favorite = useFacilityFavorite(facilityId);
+  const { height } = useWindowDimensions(); // 작은 화면에서도 이름과 아래 버튼이 다 보이게 가운데만 줄인다
   const [reporting, setReporting] = useState(false);
   const [reported, setReported] = useState(false);
 
@@ -73,7 +104,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
     return <FacilityReportForm facility={facility} onBack={() => setReporting(false)} onSent={() => { setReporting(false); setReported(true); }} />;
   }
 
-  if (facility.category === 'PARK') return <ParkDetailBody park={facility} onClose={onClose} />;
+  if (facility.category === 'PARK') return <ParkDetailBody park={facility} favorite={favorite} onClose={onClose} />;
 
   const look = FACILITY_MARKER_STYLE[facility.category];
   return (
@@ -86,17 +117,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
           <Text style={styles.name}>{facility.name}</Text>
           <Text style={styles.caption}>{facility.categoryLabel}{facility.description && facility.description !== facility.categoryLabel ? ` · ${facility.description}` : ''}</Text>
         </View>
-        <Pressable
-          accessibilityLabel={favorite.favorite ? '즐겨찾기 해제' : '즐겨찾기에 추가'}
-          accessibilityRole="button"
-          accessibilityState={{ selected: favorite.favorite === true, disabled: favorite.favorite === null }}
-          disabled={favorite.favorite === null || favorite.saving}
-          hitSlop={8}
-          onPress={favorite.toggle}
-          style={({ pressed }) => [styles.favorite, pressed && styles.favoritePressed]}
-        >
-          <Ionicons name={favorite.favorite ? 'star' : 'star-outline'} size={24} color={favorite.favorite ? colors.orange : colors.inkSoft} />
-        </Pressable>
+        <FavoriteButton favorite={favorite} />
       </View>
 
       <View style={styles.notice}>
@@ -106,7 +127,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
         </Text>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
+      <ScrollView style={{ maxHeight: Math.min(360, height - 440) }} contentContainerStyle={styles.rows}>
         <Row icon="map-marker-outline" text={facility.roadAddress ?? facility.lotAddress} />
         <Row icon="clock-outline" text={joinText(facility.openingHours, facility.closedDays && `휴무 ${facility.closedDays}`)} />
         <Row icon="phone-outline" text={facility.phone} onPress={facility.phone ? () => Linking.openURL(`tel:${facility.phone}`) : undefined} />
@@ -126,6 +147,7 @@ function FacilityDetailBody({ facilityId, onClose }: { facilityId: number; onClo
         </Text>
       </ScrollView>
 
+      <DirectionsButton place={facility} />
       {reported ? (
         <Text style={styles.reported}>알려 주셔서 고마워요. 확인한 뒤 반영할게요.</Text>
       ) : (
@@ -218,7 +240,6 @@ const styles = StyleSheet.create({
   favoritePressed: { opacity: 0.6 },
   name: { color: colors.ink, ...typography.heading },
   caption: { color: colors.inkSoft, marginTop: 2, ...typography.caption },
-  scroll: { maxHeight: 360 },
   rows: { gap: spacing.sm },
   row: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm },
   rowText: { flex: 1 },

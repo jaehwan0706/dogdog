@@ -5,7 +5,7 @@ const SCREEN_TITLES: Record<string, string> = {
   WalkResult: '산책 결과',
   WalkHistory: '산책 기록',
   PhotoPins: '사진 핀',
-  FavoriteFacilities: '즐겨찾는 시설',
+  FavoriteFacilities: '즐겨찾는 장소',
   WalkTime: '추천 산책 시간',
   Course: '추천 코스',
   CourseMap: '코스 지도',
