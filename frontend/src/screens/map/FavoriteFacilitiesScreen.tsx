@@ -10,7 +10,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import type { RootScreenProps } from '../../navigation/RootNavigator';
 import { colors, radius, spacing, typography } from '../../theme';
 
-// 즐겨찾기한 반려견 동반 시설. 누르면 상세(여기서 즐겨찾기 해제도 가능)
+// 즐겨찾기한 공원과 반려견 동반 시설. 누르면 상세(여기서 즐겨찾기 해제도 가능)
 export function FavoriteFacilitiesScreen({ navigation }: RootScreenProps<'FavoriteFacilities'>) {
   const favorites = useAsyncData(() => facilityService.getFavorites(), []);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -52,7 +52,7 @@ export function FavoriteFacilitiesScreen({ navigation }: RootScreenProps<'Favori
             <Ionicons name="star-outline" size={24} color={colors.inkSoft} />
           </View>
           <Text style={styles.emptyTitle}>즐겨찾는 장소가 없어요</Text>
-          <Text style={styles.emptyText}>지도에서 반려견 동반 시설을 누르고 별 버튼을 눌러 보세요.</Text>
+          <Text style={styles.emptyText}>지도에서 공원이나 시설을 누르고 별 버튼을 눌러 보세요.</Text>
         </View>
       )}
       <FacilityDetailSheet facilityId={selectedId} onClose={closeDetail} />

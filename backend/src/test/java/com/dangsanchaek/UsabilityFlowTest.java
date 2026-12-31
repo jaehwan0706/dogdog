@@ -85,6 +85,36 @@ class UsabilityFlowTest extends PostLaunchTestSupport {
     }
 
     @Test
+    void 공원도_즐겨찾기할_수_있고_친화시설_즐겨찾기와_섞이지_않는다() throws Exception {
+        Member user = signup();
+        String res = fetch("/facilities/parks?swLat=37.4&swLng=126.9&neLat=37.6&neLng=127.1", null)
+                .andReturn().getResponse().getContentAsString();
+        int first = JsonPath.read(res, "$.parks[0].id");
+        int second = JsonPath.read(res, "$.parks[1].id");
+
+        fetch("/users/me/favorite-parks", null).andExpect(status().isUnauthorized());
+        for (int parkId : new int[]{first, first, second}) {
+            call(put("/users/me/favorite-parks/" + parkId), user, null).andExpect(status().isNoContent());
+        }
+        call(put("/users/me/favorite-parks/999999999"), user, null).andExpect(status().isNotFound());
+        // 같은 공원은 한 번만, 최근에 추가한 것부터
+        fetch("/users/me/favorite-parks", user).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(second)).andExpect(jsonPath("$[1].id").value(first))
+                .andExpect(jsonPath("$[0].parkType").exists()).andExpect(jsonPath("$[0].latitude").exists());
+        // 예전 앱이 읽는 시설 목록과 다른 회원 목록에는 나오지 않는다
+        fetch("/users/me/favorite-facilities", user).andExpect(jsonPath("$", hasSize(0)));
+        fetch("/users/me/favorite-parks", signup()).andExpect(jsonPath("$", hasSize(0)));
+
+        call(delete("/users/me/favorite-parks/" + second), user, null).andExpect(status().isNoContent());
+        call(delete("/users/me/favorite-parks/" + second), user, null).andExpect(status().isNoContent());
+        fetch("/users/me/favorite-parks", user).andExpect(jsonPath("$", hasSize(1)));
+
+        call(delete("/users/me"), user, null).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(0,
+                jdbc.queryForObject("SELECT COUNT(*) FROM park_favorites WHERE user_id = ?", Integer.class, user.id()));
+    }
+
+    @Test
     void 약속_시간이_지난_모집_글은_저절로_마감된다() throws Exception {
         Member author = signup();
         Member guest = signup();

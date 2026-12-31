@@ -2,7 +2,7 @@ import { ApiError, apiRequest } from '../client';
 import { isMockAuth } from '../auth/authService';
 import type { FacilityCategory, FacilityDetail, FacilityMapResult, FacilitySummary, MapBounds } from '../../types/facility';
 import { distanceMeters } from '../../utils/geo';
-import { mergeParks, type ParkSummary } from '../../utils/parks';
+import { mergeParks, toParkFacility, type ParkSummary } from '../../utils/parks';
 
 // 한 번에 지도에 그릴 최대 시설 수 (서버 최대 300)
 export const FACILITY_MAP_LIMIT = 200;
@@ -14,7 +14,7 @@ export type FacilityService = {
   // center: 보통 지도 가운데. 가까운 순으로 최대 30개
   search: (keyword: string, center: { latitude: number; longitude: number }, categories?: FacilityCategory[]) => Promise<FacilitySummary[]>;
   getDetail: (id: number) => Promise<FacilityDetail>;
-  // 내 즐겨찾기 (최근에 추가한 것부터). 추가·해제는 여러 번 해도 결과가 같다
+  // 내 즐겨찾기 (공원 먼저, 각각 최근에 추가한 것부터). 추가·해제는 여러 번 해도 결과가 같다
   getFavorites: () => Promise<FacilitySummary[]>;
   addFavorite: (id: number) => Promise<void>;
   removeFavorite: (id: number) => Promise<void>;
@@ -48,6 +48,8 @@ async function getParkDetail(id: number): Promise<FacilityDetail> {
   };
 }
 
+const favoritePath = (id: number) => (id < 0 ? `/users/me/favorite-parks/${-id}` : `/users/me/favorite-facilities/${id}`);
+
 const httpFacilityService: FacilityService = {
   getInBounds: (bounds, categories) => (categories?.includes('PARK') ? getWithParks(bounds, categories) : getFacilities(bounds, categories)),
   search: (keyword, center, categories) =>
@@ -55,9 +57,15 @@ const httpFacilityService: FacilityService = {
       query: { q: keyword, lat: center.latitude, lng: center.longitude, categories: joinCategories(categories) },
     }),
   getDetail: (id) => (id < 0 ? getParkDetail(-id) : apiRequest<FacilityDetail>(`/facilities/${id}`)),
-  getFavorites: () => apiRequest<FacilitySummary[]>('/users/me/favorite-facilities'),
-  addFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'PUT' }),
-  removeFavorite: (id) => apiRequest<void>(`/users/me/favorite-facilities/${id}`, { method: 'DELETE' }),
+  getFavorites: async () => {
+    const [parks, facilities] = await Promise.all([
+      apiRequest<ParkSummary[]>('/users/me/favorite-parks'),
+      apiRequest<FacilitySummary[]>('/users/me/favorite-facilities'),
+    ]);
+    return [...parks.map(toParkFacility), ...facilities];
+  },
+  addFavorite: (id) => apiRequest<void>(favoritePath(id), { method: 'PUT' }),
+  removeFavorite: (id) => apiRequest<void>(favoritePath(id), { method: 'DELETE' }),
 };
 
 // 서버 없이 실행할 때: 서울시청 주변 예시 시설
