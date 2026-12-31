@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeParks } from '../src/utils/parks.ts';
+import { naverPlaceWebUrl, naverWalkAppUrl } from '../src/utils/naverMap.ts';
 import { DEFAULT_FACILITY_CATEGORIES, FACILITY_GROUPS } from '../src/types/facility.ts';
 
 const at = { latitude: 37.5, longitude: 127, address: null };
@@ -27,4 +28,13 @@ test('전체에는 공원 칩에 나오는 곳이 모두 들어 있다', () => {
 test('둘 중 하나라도 잘렸으면 더 확대하라고 알린다', () => {
   assert.equal(mergeParks({ ...cityParks, truncated: true }, places, false).truncated, true);
   assert.equal(mergeParks(cityParks, { ...places, truncated: true }, false).truncated, true);
+});
+
+test('길찾기는 도착지 좌표와 이름을 넘기고, 웹은 주소로 찾는다', () => {
+  const park = { name: '정동 공원', latitude: 37.5668, longitude: 126.9716, address: '서울 중구 정동길 21-18' };
+  const url = new URL(naverWalkAppUrl(park).replace('nmap://', 'https://nmap/'));
+  assert.equal(url.pathname, '/route/walk');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { dlat: '37.5668', dlng: '126.9716', dname: '정동 공원', appname: 'com.dangsanchaek.app' });
+  assert.equal(decodeURIComponent(naverPlaceWebUrl(park)), 'https://map.naver.com/p/search/서울 중구 정동길 21-18');
+  assert.equal(decodeURIComponent(naverPlaceWebUrl({ ...park, address: null })), 'https://map.naver.com/p/search/정동 공원');
 });
